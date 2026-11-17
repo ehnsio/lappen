@@ -1,7 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Inter, Inter_Tight } from "next/font/google";
 import { Suspense } from "react";
-import { InstallLink } from "@/components/InstallLink";
 import { ServiceWorker } from "@/components/ServiceWorker";
 import "./globals.css";
 
@@ -40,7 +39,6 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         {children}
         <Suspense>
           <ServiceWorker />
-          <InstallLink />
         </Suspense>
       </body>
     </html>

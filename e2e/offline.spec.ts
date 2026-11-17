@@ -37,23 +37,25 @@ test("an installed list opens and works without a connection", async ({ page, co
   await expect(page.getByText("0 kvar · 1 avbockade")).toBeVisible();
   await expect(page.getByText("offline, sparas här")).toBeVisible({ timeout: 15_000 });
 
-  // The installed app's start address works offline too, and leads back to the list.
-  await page.goto("/?med=" + encodeURIComponent(JSON.stringify({ n: "Adin", l: [[slug, "Hemma"]] })));
+  // The home page is available offline too, and leads back to the list.
+  await page.goto("/");
   await expect(page).toHaveURL(new RegExp(`/l/${slug}$`), { timeout: 15_000 });
 
   await context.setOffline(false);
   await expect(page.getByText("offline, sparas här")).toBeHidden({ timeout: 15_000 });
 });
 
-test("an app installed with a list in its address starts offline the next time", async ({ browser, request }) => {
+test("a list reached from the start page, as in the installed app, starts offline the next time", async ({ browser, request }) => {
   const slug = await newList(request, "Stugan");
-  const start = "/?med=" + encodeURIComponent(JSON.stringify({ n: "Adin", l: [[slug, "Stugan"]] }));
 
-  // The installed app has storage of its own and has never loaded the list as a page.
+  // The installed app has storage of its own. The list gets in by pasting its link,
+  // so it is reached by moving inside the app, never loaded as a page of its own.
   const app = await browser.newContext({ ...test.info().project.use, serviceWorkers: "allow" });
   const page = await app.newPage();
-  await page.goto(start);
-  await expect(page).toHaveURL(new RegExp(`/l/${slug}$`));
+  await page.addInitScript(() => localStorage.setItem("lappen:name", "Adin"));
+  await page.goto("/");
+  await page.getByLabel("Har du en länk till en lista?").fill(`https://lappen.example/l/${slug}`);
+  await page.getByRole("button", { name: "Öppna" }).click();
   await expect(page.getByRole("heading", { name: "Stugan" })).toBeVisible({ timeout: 12_000 });
   const hasWorker = await page.evaluate(async () => {
     if (!("serviceWorker" in navigator)) return false;
@@ -62,9 +64,9 @@ test("an app installed with a list in its address starts offline the next time",
   test.skip(!hasWorker, "No service worker in a development server");
   await page.waitForTimeout(3000);
 
-  // Next time it is opened there is no connection.
+  // Next time the app is opened, at its start page, there is no connection.
   await app.setOffline(true);
-  await page.goto(start);
+  await page.goto("/");
   await expect(page).toHaveURL(new RegExp(`/l/${slug}$`), { timeout: 15_000 });
   await expect(page.getByRole("heading", { name: "Stugan" })).toBeVisible({ timeout: 15_000 });
   await app.close();
