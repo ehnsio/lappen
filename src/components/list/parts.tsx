@@ -1,0 +1,311 @@
+"use client";
+
+import { useState } from "react";
+import { DEPARTMENTS, type DepartmentId } from "@/core/departments";
+import type { Priority } from "@/core/text";
+import { PRIORITIES } from "@/core/types";
+import { placementNote, type ItemView } from "@/core/view";
+import { CheckIcon, NowBadge, PinIcon } from "../icons";
+import { ItemTags } from "./tags";
+import type { ListController, LiveHint, Pending } from "./use-list";
+
+export const PRIO_COLOR: Record<Priority, string> = {
+  1: "var(--color-now)",
+  2: "var(--color-normal)",
+  3: "var(--color-later)",
+};
+
+const PICKABLE = DEPARTMENTS.filter((d) => d.id !== "okand");
+
+/** The round checkbox at the start of a row. */
+export function Ring({ view, size }: { view: ItemView; size: number }) {
+  const { bought, prio } = view.item;
+  return (
+    <span
+      className={`ring-mark box-border flex items-center justify-center rounded-full text-white transition-all duration-100 ${
+        bought ? "border-accent bg-accent" : "border-[#A9A8AE] bg-transparent"
+      }`}
+      style={{ width: size, height: size, borderWidth: 1.75, borderStyle: prio === 3 && !bought ? "dashed" : "solid" }}
+    >
+      {bought && <CheckIcon size={Math.round(size * 0.55)} />}
+    </span>
+  );
+}
+
+/** Text of a row with its "!" and pin markers. */
+export function ItemName({ view, className = "" }: { view: ItemView; className?: string }) {
+  const { item } = view;
+  const done = !!item.bought;
+  return (
+    <span className="flex min-w-0 flex-1 items-center gap-1.5">
+      {item.prio === 1 && <NowBadge label="Behövs nu" />}
+      <span
+        className={`truncate ${className} ${
+          done ? "text-[#9A99A0] line-through decoration-[#9A99A0]" : item.prio === 3 ? "text-muted" : "text-ink"
+        } ${item.prio === 1 && !done ? "font-semibold" : "font-medium"}`}
+      >
+        {item.text}
+      </span>
+      {item.pinned && (
+        <PinIcon size={12} role="img" aria-label="Fäst" aria-hidden={undefined} className="flex-none text-faint" />
+      )}
+    </span>
+  );
+}
+
+/** "Var i butiken finns …?" — asked once for a text the register does not know. */
+export function PendingQuestion({
+  pending,
+  onPick,
+  compact = false,
+}: {
+  pending: Pending;
+  onPick(cat: DepartmentId | null): void;
+  compact?: boolean;
+}) {
+  return (
+    <div
+      role="group"
+      aria-label="Välj avdelning"
+      className="flex flex-col gap-2 rounded-xl border border-[#DCD8F7] bg-[#F7F6FE] px-3 py-2.5"
+    >
+      <div className="flex items-center justify-between gap-2">
+        <span className={compact ? "text-[13px]" : "text-sm"}>
+          Var i butiken finns <strong>”{pending.text}”</strong>?
+        </span>
+        <button
+          onClick={() => onPick(null)}
+          className={`flex-none rounded-lg px-1.5 text-xs text-muted ${compact ? "h-[26px]" : "h-9"}`}
+        >
+          Hoppa över
+        </button>
+      </div>
+      <div className="flex flex-wrap gap-[5px]">
+        {PICKABLE.map((d) => (
+          <button
+            key={d.id}
+            onClick={() => onPick(d.id)}
+            className={`inline-flex items-center gap-[5px] rounded-full border border-line bg-paper px-2.5 font-medium ${
+              compact ? "h-7 text-xs" : "h-9 text-[13px]"
+            }`}
+          >
+            <span className="size-1.5 rounded-xs" style={{ background: d.dot }} />
+            {d.name}
+          </button>
+        ))}
+      </div>
+      <span className="text-[11px] text-muted">Vi kommer ihåg ert val till nästa gång.</span>
+    </div>
+  );
+}
+
+export function LiveLine({ live, parens }: { live: LiveHint; parens: boolean }) {
+  return (
+    <>
+      {live.now && (
+        <span className="rounded-full bg-now-bg px-2 py-0.5 text-xs font-bold text-now-ink">! Behövs nu</span>
+      )}
+      <span>→ {live.where}</span>
+      {live.matches && <span className="text-muted">{parens ? `(matchar ${live.matches})` : `· matchar ${live.matches}`}</span>}
+    </>
+  );
+}
+
+export function Switch({ on, compact }: { on: boolean; compact: boolean }) {
+  const [w, h, knob] = compact ? [34, 18, 14] : [46, 28, 22];
+  const pad = (h - knob) / 2;
+  return (
+    <span
+      aria-hidden="true"
+      className="relative flex-none rounded-full transition-colors"
+      style={{ width: w, height: h, background: on ? "var(--color-accent)" : "#C9C9C2" }}
+    >
+      <span
+        className="absolute rounded-full bg-white shadow-[0_1px_3px_rgba(0,0,0,0.25)] transition-[left]"
+        style={{ top: pad, left: on ? w - knob - pad : pad, width: knob, height: knob }}
+      />
+    </span>
+  );
+}
+
+/**
+ * The fields for changing one item: text, pin, priority, department.
+ * `compact` is the desktop popover; otherwise it is sized for the mobile sheet.
+ */
+export function ItemEditor({
+  view,
+  list,
+  compact = false,
+  onClose,
+  onNewTag,
+}: {
+  view: ItemView;
+  list: ListController;
+  compact?: boolean;
+  onClose(): void;
+  /** Open the form for a new dish that this item should belong to. */
+  onNewTag(): void;
+}) {
+  const { item, placement } = view;
+  const [text, setText] = useState(item.text);
+  const save = () => list.setText(item.id, text);
+  const label = compact ? "text-[11px] font-semibold text-muted" : "text-[13px] font-semibold text-ink-2";
+
+  return (
+    <>
+      <label className={`flex flex-col gap-1.5 ${label}`}>
+        {compact ? <span className="sr-only">Vara</span> : "Vara"}
+        <input
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          onBlur={save}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              save();
+            }
+          }}
+          autoComplete="off"
+          className={`border-[1.5px] border-[#DADAD3] font-medium text-ink ${
+            compact ? "rounded-[10px] px-2.5 py-[9px] text-[15px]" : "h-[50px] rounded-xl px-3 text-base"
+          }`}
+        />
+      </label>
+
+      <button
+        role="switch"
+        aria-checked={item.pinned}
+        onClick={() => list.setPinned(item.id, !item.pinned)}
+        className={`flex items-center text-left ${
+          compact ? "gap-2.5 rounded-[10px] bg-[#F7F7F5] px-2.5 py-2" : "gap-3 rounded-[14px] bg-[#F4F4F1] px-3 py-2.5"
+        }`}
+      >
+        <PinIcon size={compact ? 15 : 18} />
+        <span className="flex-1">
+          <span className={`block font-semibold ${compact ? "text-[13px]" : "text-sm"}`}>Fäst i listan</span>
+          <span className={`block text-muted ${compact ? "text-[11px]" : "text-xs"}`}>
+            Blir kvar när avbockade rensas{compact ? "" : " i natt"}
+          </span>
+        </span>
+        <Switch on={item.pinned} compact={compact} />
+      </button>
+
+      <div className="flex flex-col gap-1.5">
+        {!compact && <span className={label}>Prioritet</span>}
+        <div
+          role="radiogroup"
+          aria-label="Prioritet"
+          className={`grid grid-cols-3 gap-[3px] bg-[#F0F0EC] p-[3px] ${compact ? "rounded-[10px]" : "rounded-xl"}`}
+        >
+          {([1, 2, 3] as const).map((p) => (
+            <button
+              key={p}
+              role="radio"
+              aria-checked={item.prio === p}
+              onClick={() => list.setPrio(item.id, p)}
+              className={`flex items-center justify-center px-1 font-semibold whitespace-nowrap ${
+                compact ? "h-[30px] gap-[5px] rounded-lg text-xs" : "h-[42px] gap-1.5 rounded-[10px] text-sm"
+              } ${item.prio === p ? "bg-paper shadow-[0_1px_3px_rgba(23,22,28,0.16)]" : ""}`}
+            >
+              <span className={`rounded-full ${compact ? "size-[7px]" : "size-2"}`} style={{ background: PRIO_COLOR[p] }} />
+              {PRIORITIES[p].label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="flex flex-col gap-1.5">
+        <span className={label}>Rätter &amp; bjudningar</span>
+        <ItemTags itemId={item.id} tagIds={item.tagIds} list={list} compact={compact} onNewTag={onNewTag} />
+      </div>
+
+      <div className={compact ? "flex flex-col gap-1.5" : "flex flex-col gap-2 rounded-[14px] bg-[#F4F4F1] p-3"}>
+        <div className={`flex items-baseline justify-between gap-2 ${label}`}>
+          <span>Avdelning</span>
+          <span className={`text-right font-medium text-muted ${compact ? "" : "text-xs"}`}>{placementNote(placement)}</span>
+        </div>
+        <div role="radiogroup" aria-label="Avdelning" className={`flex flex-wrap ${compact ? "gap-1" : "gap-1.5"}`}>
+          {PICKABLE.map((d) => {
+            const on = placement.cat === d.id;
+            return (
+              <button
+                key={d.id}
+                role="radio"
+                aria-checked={on}
+                onClick={() => list.setCat(item.id, d.id)}
+                className={`inline-flex items-center gap-[5px] rounded-full border font-medium ${
+                  compact ? "h-[26px] px-2 text-xs" : "h-[34px] px-2.5 text-[13px]"
+                } ${on ? "border-ink bg-ink text-white" : "border-[#E2E2DC] bg-paper text-ink"}`}
+              >
+                <span className="size-1.5 rounded-xs" style={{ background: d.dot }} />
+                {d.name}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {compact ? (
+        <div className="flex items-center justify-between">
+          <button
+            onClick={() => list.remove(item.id)}
+            className="hover-ghost h-8 rounded-lg px-2 text-[13px] font-semibold text-[#B42318]"
+          >
+            Ta bort
+          </button>
+          <button
+            onClick={() => {
+              save();
+              onClose();
+            }}
+            className="h-8 rounded-[9px] bg-accent px-4 text-[13px] font-semibold text-white hover:bg-[#36299F]"
+          >
+            Klar
+          </button>
+        </div>
+      ) : (
+        <div className="flex gap-2.5">
+          <button
+            onClick={() => {
+              onClose();
+              list.remove(item.id);
+            }}
+            className="h-[52px] flex-none rounded-[14px] border border-[#F1C4BF] bg-paper px-4 font-semibold text-[#B42318]"
+          >
+            Ta bort
+          </button>
+          <button
+            onClick={() => {
+              save();
+              onClose();
+            }}
+            className="h-[52px] flex-1 rounded-[14px] bg-ink text-base font-semibold text-white"
+          >
+            Klar
+          </button>
+        </div>
+      )}
+    </>
+  );
+}
+
+/** The dark bar that reports a change and offers to undo it. */
+export function UndoBar({ list, className = "" }: { list: ListController; className?: string }) {
+  if (!list.toast) return null;
+  return (
+    <div role="status" className={`flex items-center justify-between bg-ink text-white ${className}`}>
+      <span className="min-w-0 py-1.5 leading-tight">{list.toast.text}</span>
+      <button onClick={list.undo} className="flex-none px-3 font-semibold text-[#C3BDFF]">
+        Ångra
+      </button>
+    </div>
+  );
+}
+
+export function summary(list: ListController): string {
+  return `${list.view.openCount} kvar · ${list.view.boughtCount} avbockade`;
+}
+
+export function markAllLabel(list: ListController): string {
+  return list.view.filterLabel ? "Markera visade som köpta" : "Markera allt som köpt";
+}

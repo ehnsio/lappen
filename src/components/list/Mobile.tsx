@@ -1,0 +1,638 @@
+"use client";
+
+import Link from "next/link";
+import { useRef, useState, type PointerEvent } from "react";
+import type { ItemView } from "@/core/view";
+import { PRIORITIES, tagStyle } from "@/core/types";
+import { CheckIcon, ChevronDownIcon, DotsIcon, FilterIcon, NowBadge, PlusIcon, SearchIcon, TrashIcon } from "../icons";
+import {
+  ItemEditor,
+  ItemName,
+  LiveLine,
+  markAllLabel,
+  PendingQuestion,
+  PRIO_COLOR,
+  Ring,
+  summary,
+  Switch,
+  UndoBar,
+} from "./parts";
+import { Sheet } from "./Sheet";
+import { TagDots, TagForm, tagMeta } from "./tags";
+import { clock, type ListController } from "./use-list";
+
+/** How far a row slides left to show Ändra and Ta bort. */
+const REVEAL = -136;
+const BUY_AT = 90;
+const REVEAL_AT = -70;
+const MAX_DRAG = 230;
+
+interface Gesture {
+  x0: number;
+  y0: number;
+  base: number;
+  moving: boolean;
+}
+
+function SwipeRow({
+  view,
+  list,
+  revealed,
+  onReveal,
+  onOpen,
+}: {
+  view: ItemView;
+  list: ListController;
+  revealed: boolean;
+  onReveal(id: string | null): void;
+  onOpen(): void;
+}) {
+  const { item, placement } = view;
+  const done = !!item.bought;
+  const [drag, setDrag] = useState<number | null>(null);
+  const gesture = useRef<Gesture | null>(null);
+  const dx = drag ?? (revealed ? REVEAL : 0);
+
+  const down = (e: PointerEvent<HTMLDivElement>) => {
+    if (!revealed) onReveal(null);
+    gesture.current = { x0: e.clientX, y0: e.clientY, base: revealed ? REVEAL : 0, moving: false };
+  };
+  const move = (e: PointerEvent<HTMLDivElement>) => {
+    const g = gesture.current;
+    if (!g) return;
+    const mx = e.clientX - g.x0;
+    const my = e.clientY - g.y0;
+    if (!g.moving) {
+      if (Math.abs(mx) > 8 && Math.abs(mx) > Math.abs(my)) {
+        g.moving = true;
+        // From here on the row owns the gesture, so the buttons inside it do not click.
+        e.currentTarget.setPointerCapture(e.pointerId);
+      } else if (Math.abs(my) > 8) {
+        gesture.current = null;
+        return;
+      } else return;
+    }
+    setDrag(Math.max(-MAX_DRAG, Math.min(MAX_DRAG, g.base + mx)));
+  };
+  const up = () => {
+    const g = gesture.current;
+    gesture.current = null;
+    if (!g?.moving) return;
+    const v = drag ?? 0;
+    setDrag(null);
+    if (v > BUY_AT) {
+      onReveal(null);
+      list.toggleBought(item.id);
+    } else onReveal(v < REVEAL_AT ? item.id : null);
+  };
+
+  return (
+    <li className="relative overflow-hidden">
+      {dx > 0 && (
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 flex items-center gap-2 pl-[18px] text-sm font-semibold text-white"
+          style={{ background: dx > BUY_AT ? "var(--color-accent)" : "#8C82DE" }}
+        >
+          <CheckIcon size={18} strokeWidth={3} />
+          {done ? "Ångra" : "Köpt"}
+        </div>
+      )}
+      {dx < 0 && (
+        <div className="absolute inset-y-0 right-0 flex">
+          <button onClick={onOpen} className="w-[68px] bg-ink-2 text-xs font-semibold text-white">
+            Ändra
+          </button>
+          <button onClick={() => list.remove(item.id)} className="w-[68px] bg-[#B42318] text-xs font-semibold text-white">
+            Ta bort
+          </button>
+        </div>
+      )}
+      <div
+        onPointerDown={down}
+        onPointerMove={move}
+        onPointerUp={up}
+        onPointerCancel={up}
+        className="relative flex min-h-[46px] touch-pan-y items-center bg-paper pl-1 select-none"
+        style={{
+          transform: `translateX(${dx}px)`,
+          transition: drag === null ? "transform 240ms cubic-bezier(.2,.8,.2,1)" : "none",
+        }}
+      >
+        <span
+          aria-hidden="true"
+          className="absolute top-3 bottom-3 left-0 w-[3px] rounded-r-xs"
+          style={{ background: done ? "transparent" : PRIO_COLOR[item.prio] }}
+        />
+        <button
+          onClick={() => list.toggleBought(item.id)}
+          aria-label={`${done ? "Ångra avbockning av" : "Bocka av"} ${item.text}`}
+          aria-pressed={done}
+          className="flex h-[46px] w-11 flex-none items-center justify-center"
+        >
+          <Ring view={view} size={20} />
+        </button>
+        <button
+          onClick={onOpen}
+          className="flex h-[46px] min-w-0 flex-1 items-center gap-2 border-b border-[#F2F2EF] pr-0.5 text-left"
+        >
+          <ItemName view={view} className="text-[15px]" />
+          <span className="flex flex-none items-center gap-[5px] text-[11px]">
+            {item.bought && (
+              <span className="whitespace-nowrap text-faint">
+                {item.bought.by} {clock(item.bought.at)}
+              </span>
+            )}
+            {view.tags.length > 0 && !done && <TagDots tags={view.tags} />}
+            {placement.unsure && !done && (
+              <span className="font-semibold whitespace-nowrap text-accent">Välj avdelning</span>
+            )}
+          </span>
+        </button>
+        <button
+          onClick={onOpen}
+          aria-label={`Ändra ${item.text}`}
+          className="flex h-[46px] w-[38px] flex-none items-center justify-center border-b border-[#F2F2EF] text-[#A9A8AE]"
+        >
+          <DotsIcon />
+        </button>
+      </div>
+    </li>
+  );
+}
+
+function AddSheet({ list, onClose, onNewTag }: { list: ListController; onClose(): void; onNewTag(): void }) {
+  const input = useRef<HTMLInputElement>(null);
+  const add = (raw: string) => {
+    list.add(raw);
+    input.current?.focus();
+  };
+
+  return (
+    <Sheet label="Lägg till vara" onClose={onClose} initialFocus={input} className="h-[90dvh]">
+      <div className="flex flex-col gap-3 px-4 pt-3">
+        <div className="flex items-center justify-between">
+          <h2 className="font-display text-[22px] font-bold tracking-[-0.02em]">Lägg till</h2>
+          <button onClick={onClose} className="h-9 rounded-full bg-accent-soft px-3.5 font-semibold text-accent-ink">
+            Klar
+          </button>
+        </div>
+        <div className="flex h-[50px] items-center gap-2 rounded-[14px] border-[1.5px] border-accent px-3 shadow-[0_0_0_3px_rgba(69,55,200,0.14)]">
+          <SearchIcon size={18} className="flex-none text-muted" />
+          <label htmlFor="add-mobile" className="sr-only">
+            Sök eller skriv vara
+          </label>
+          <input
+            id="add-mobile"
+            ref={input}
+            value={list.query}
+            onChange={(e) => list.setQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                add(list.query);
+              }
+            }}
+            placeholder="Skriv fritt, t.ex. ”mjölk laktosfri!”"
+            autoComplete="off"
+            enterKeyHint="done"
+            className="min-w-0 flex-1 bg-transparent text-base outline-none"
+          />
+        </div>
+
+        <div className="-mx-4 flex items-center gap-1.5 overflow-x-auto px-4 [scrollbar-width:none]">
+          <span className="mr-0.5 flex-none text-[13px] text-muted">Läggs i</span>
+          <button
+            onClick={() => list.setTarget(null)}
+            aria-pressed={!list.target}
+            className={`h-[34px] flex-none rounded-full border px-3 text-[13px] font-semibold ${
+              list.target ? "border-[#E2E2DC] bg-paper" : "border-ink bg-ink text-white"
+            }`}
+          >
+            Bara listan
+          </button>
+          {list.state.tags.map((t) => {
+            const on = list.target?.id === t.id;
+            const style = tagStyle(t);
+            return (
+              <button
+                key={t.id}
+                onClick={() => list.setTarget(t.id)}
+                aria-pressed={on}
+                className="h-[34px] flex-none rounded-full border px-3 text-[13px] font-semibold"
+                style={on ? { background: style.bg, color: style.fg, borderColor: style.fg } : { background: "#FFFFFF", borderColor: "#E2E2DC" }}
+              >
+                {t.name}
+              </button>
+            );
+          })}
+          <button
+            onClick={onNewTag}
+            className="h-[34px] flex-none rounded-full border border-dashed border-[#B9B9B2] px-3 text-[13px] font-medium text-ink-2"
+          >
+            + Ny rätt
+          </button>
+        </div>
+
+        {list.pending && <PendingQuestion pending={list.pending} onPick={list.resolvePending} />}
+
+        {list.live && (
+          <div className="flex flex-wrap items-center gap-1.5 text-[13px] text-[#4A4A45]">
+            <LiveLine live={list.live} parens />
+          </div>
+        )}
+        {!list.live?.now && (
+          <div className="flex items-center gap-2 rounded-[10px] bg-[#FDF1EF] px-2.5 py-[7px] text-[13px] text-ink-2">
+            <NowBadge size={18} />
+            <span>
+              <strong>Tips:</strong> lägg till ett <strong className="text-now-ink">!</strong> för att markera som
+              extra viktig, t.ex. ”mjölk!”. Den hamnar överst som Behövs nu.
+            </span>
+          </div>
+        )}
+        {list.showCustom && (
+          <button
+            onClick={() => add(list.query)}
+            className="flex h-12 items-center gap-2 rounded-xl bg-accent-soft px-3.5 text-left font-semibold text-accent-ink"
+          >
+            <PlusIcon size={18} />
+            <span className="truncate">Lägg till ”{list.query}”</span>
+          </button>
+        )}
+        <h3 className="mt-0.5 text-xs font-bold tracking-[0.06em] text-ink-2 uppercase">
+          {list.query.trim() ? "Förslag" : "Brukar köpa"}
+        </h3>
+      </div>
+      <div className="min-h-0 flex-1 overflow-y-auto px-4 pt-2 pb-6">
+        {list.suggestions.length === 0 ? (
+          <p className="text-[13px] text-muted">
+            {list.query.trim() ? "Inga tidigare köp matchar." : "Det ni köper ofta dyker upp här."}
+          </p>
+        ) : (
+          <div className="grid grid-cols-2 gap-2">
+            {list.suggestions.map((s) => (
+              <button
+                key={s.text}
+                onClick={() => add(s.text)}
+                aria-pressed={s.inList}
+                className={`flex min-h-[66px] flex-col items-start gap-[5px] rounded-[14px] border px-3 py-2.5 text-left ${
+                  s.inList ? "border-accent bg-accent-soft" : "border-[#E7E7E2] bg-paper"
+                }`}
+              >
+                <span className="flex w-full items-center justify-between gap-1.5 text-sm font-semibold">
+                  {s.text}
+                  <span
+                    className={`flex size-[22px] flex-none items-center justify-center rounded-full ${
+                      s.inList ? "bg-accent text-white" : "bg-[#F1F1ED] text-[#3A3A36]"
+                    }`}
+                  >
+                    {s.inList ? <CheckIcon size={11} /> : <PlusIcon size={12} />}
+                  </span>
+                </span>
+                <span className="text-xs text-muted">Köpt {s.count} ggr</span>
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+    </Sheet>
+  );
+}
+
+const sectionLabel = "text-xs font-bold tracking-[0.06em] text-ink-2 uppercase";
+const PRIO_SOFT = {
+  1: { bg: "var(--color-now-bg)", fg: "var(--color-now-ink)" },
+  2: { bg: "var(--color-normal-bg)", fg: "var(--color-normal-ink)" },
+  3: { bg: "var(--color-later-bg)", fg: "var(--color-later-ink)" },
+} as const;
+const chip = "flex h-8 flex-none items-center gap-[5px] rounded-full border px-3 text-[13px] font-semibold";
+const iconButton =
+  "flex size-10 flex-none items-center justify-center rounded-xl bg-paper shadow-[0_1px_2px_rgba(23,22,28,0.08)]";
+
+export function MobileList({ list }: { list: ListController }) {
+  const [sheet, setSheet] = useState<
+    | { kind: "add" }
+    | { kind: "item"; id: string }
+    | { kind: "filter" }
+    | { kind: "newtag"; forItem?: string }
+    | null
+  >(null);
+  const [menu, setMenu] = useState(false);
+  const tagName = useRef<HTMLInputElement>(null);
+  const [revealed, setRevealed] = useState<string | null>(null);
+  const { view, filters } = list;
+
+  const allViews = view.departments.flatMap((d) => d.items);
+  const editing = sheet?.kind === "item" ? allViews.find((v) => v.item.id === sheet.id) : undefined;
+  const closeSheet = () => {
+    setSheet(null);
+    list.setQuery("");
+    // The question is only visible in the add sheet; closing it counts as "Hoppa över".
+    list.resolvePending(null);
+  };
+  const fromMenu = (action: () => void) => () => {
+    setMenu(false);
+    action();
+  };
+  const openNewTag = () => setSheet({ kind: "newtag" });
+  const focused = view.tags.filter((t) => t.focused);
+  const focusCard =
+    focused.length === 1
+      ? {
+          name: focused[0].tag.when ? `${focused[0].tag.name} · ${focused[0].tag.when}` : focused[0].tag.name,
+          meta: `${focused[0].bought} av ${focused[0].total} avbockade`,
+          bg: tagStyle(focused[0].tag).bg,
+          fg: tagStyle(focused[0].tag).fg,
+          tagId: focused[0].tag.id,
+        }
+      : filters.onlyNow && focused.length === 0
+        ? { name: "Behövs nu", meta: "Det här ska med idag", bg: "var(--color-now-bg)", fg: "var(--color-now-ink)", tagId: null }
+        : null;
+  const everything = !filters.onlyNow && focused.length === 0;
+
+  return (
+    <div className="flex h-dvh flex-col text-[15px] leading-[1.35]">
+      <header className="flex flex-col gap-2.5 pt-3.5 pr-3 pb-2 pl-4">
+        <div className="flex items-center gap-3">
+          <Link href="/" className="flex min-w-0 flex-1 flex-col items-start">
+            <div className="flex max-w-full items-center gap-[5px] font-display text-2xl leading-[1.1] font-bold tracking-[-0.035em]">
+              <h1 className="truncate">{list.state.name}</h1>
+              <ChevronDownIcon size={14} className="flex-none text-faint" />
+            </div>
+            <span className="text-xs text-muted">{summary(list)}</span>
+          </Link>
+          <button onClick={() => setSheet({ kind: "filter" })} aria-label="Filter" className={`relative ${iconButton}`}>
+            <FilterIcon size={19} />
+            {view.hiddenCount > 0 && (
+              <span className="absolute -top-[3px] -right-[3px] flex h-[17px] min-w-[17px] items-center justify-center rounded-full border-2 border-surface bg-accent px-1 text-[10px] font-bold text-white">
+                {view.hiddenCount}
+              </span>
+            )}
+          </button>
+          <div className="relative">
+            <button onClick={() => setMenu(!menu)} aria-label="Fler val" aria-expanded={menu} className={iconButton}>
+              <DotsIcon size={18} />
+            </button>
+            {menu && (
+              <>
+                <button aria-label="Stäng menyn" tabIndex={-1} onClick={() => setMenu(false)} className="fixed inset-0 z-10 cursor-default" />
+                <div
+                  role="menu"
+                  className="absolute top-12 right-0 z-20 flex w-60 flex-col rounded-[14px] border border-[#E2E2DC] bg-paper p-1.5 shadow-[0_12px_32px_rgba(0,0,0,0.16)]"
+                >
+                  <button role="menuitem" onClick={fromMenu(list.markAll)} className="h-11 rounded-lg px-3 text-left">
+                    {markAllLabel(list)}
+                  </button>
+                  <button role="menuitem" onClick={fromMenu(list.clearBought)} className="h-11 rounded-lg px-3 text-left">
+                    Rensa avbockade nu
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+        <div className="-mr-3 -ml-4 flex gap-1.5 overflow-x-auto pr-3 pl-4 [scrollbar-width:none]">
+          <button
+            onClick={list.clearFilters}
+            aria-pressed={everything}
+            className={`${chip} ${everything ? "border-ink bg-ink text-white" : "border-[#E2E2DC] bg-paper"}`}
+          >
+            Alla <span className="font-medium opacity-70">{view.allOpenCount}</span>
+          </button>
+          {(view.nowCount > 0 || filters.onlyNow) && (
+            <button
+              onClick={list.toggleOnlyNow}
+              aria-pressed={filters.onlyNow}
+              className={`${chip} px-2.5 ${
+                filters.onlyNow ? "border-now-ink bg-now-bg text-now-ink" : "border-[#E2E2DC] bg-paper"
+              }`}
+            >
+              <NowBadge size={14} />
+              Nu <span className="font-bold text-[#B42318]">{view.nowCount}</span>
+            </button>
+          )}
+          {view.tags
+            .filter((t) => !t.hidden)
+            .map((t) => {
+              const style = tagStyle(t.tag);
+              return (
+                <button
+                  key={t.tag.id}
+                  onClick={() => list.toggleFocus(t.tag.id)}
+                  aria-pressed={t.focused}
+                  className={`${chip} gap-1.5 px-2.5`}
+                  style={
+                    t.focused
+                      ? { background: style.bg, color: style.fg, borderColor: style.fg }
+                      : { background: "#FFFFFF", borderColor: "#E2E2DC" }
+                  }
+                >
+                  <span className="size-[7px] rounded-full" style={{ background: style.dot }} />
+                  {t.tag.name}{" "}
+                  <span className="font-medium opacity-70">
+                    {t.bought}/{t.total}
+                  </span>
+                </button>
+              );
+            })}
+          <button
+            onClick={openNewTag}
+            aria-label="Ny rätt eller bjudning"
+            className="flex size-8 flex-none items-center justify-center rounded-full border border-dashed border-[#BDBCC2] text-ink-2"
+          >
+            <PlusIcon size={14} />
+          </button>
+        </div>
+      </header>
+
+      <main className="min-h-0 flex-1 overflow-y-auto px-2.5 pb-28">
+        {focusCard && (
+          <div
+            className="mt-0.5 mb-2 flex items-center justify-between gap-3 rounded-[14px] py-2.5 pr-2 pl-3.5"
+            style={{ background: focusCard.bg, color: focusCard.fg }}
+          >
+            <div className="min-w-0">
+              <div className="truncate text-sm font-bold">{focusCard.name}</div>
+              <div className="text-xs">{focusCard.meta}</div>
+            </div>
+            <div className="flex flex-none gap-1.5">
+              {focusCard.tagId && (
+                <button
+                  onClick={() => list.removeTag(focusCard.tagId)}
+                  aria-label="Ta bort rätten"
+                  className="flex size-9 items-center justify-center rounded-[10px] bg-white/70"
+                >
+                  <TrashIcon size={16} />
+                </button>
+              )}
+              <button onClick={list.markAll} className="h-9 rounded-[10px] bg-paper px-3 text-[13px] font-semibold">
+                Bocka av alla
+              </button>
+            </div>
+          </div>
+        )}
+        <div className="overflow-clip rounded-[18px] bg-paper shadow-[0_1px_0_rgba(23,22,28,0.03),0_10px_30px_-18px_rgba(23,22,28,0.2)]">
+          {view.departments.map(({ department, items, openCount }) => (
+            <section key={department.id} aria-label={department.name}>
+              <div className="sticky top-0 z-[2] flex items-center gap-[7px] bg-white/[0.94] px-3.5 pt-2.5 pb-1 backdrop-blur-sm">
+                <span className="size-[7px] rounded-xs" style={{ background: department.dot }} />
+                <h2 className="text-[11px] font-bold tracking-[0.07em] text-ink-2 uppercase">{department.name}</h2>
+                <span className="text-[11px] text-faint">{openCount || "klart"}</span>
+              </div>
+              <ul>
+                {items.map((v) => (
+                  <SwipeRow
+                    key={v.item.id}
+                    view={v}
+                    list={list}
+                    revealed={revealed === v.item.id}
+                    onReveal={setRevealed}
+                    onOpen={() => {
+                      setRevealed(null);
+                      setSheet({ kind: "item", id: v.item.id });
+                    }}
+                  />
+                ))}
+              </ul>
+            </section>
+          ))}
+          {view.departments.length === 0 && (
+            <p className="px-6 py-10 text-center text-muted">
+              {list.state.items.length === 0 ? "Listan är tom. Tryck på + för att lägga till." : "Inget kvar att handla här."}
+            </p>
+          )}
+        </div>
+      </main>
+
+      <UndoBar
+        list={list}
+        className="fixed right-[84px] bottom-6 left-3 z-[4] min-h-[46px] rounded-[14px] py-0.5 pr-1 pl-4 text-sm shadow-[0_12px_28px_-8px_rgba(23,22,28,0.4)] [&>button]:h-10"
+      />
+
+      <button
+        onClick={() => setSheet({ kind: "add" })}
+        aria-label="Lägg till vara"
+        className="fixed right-4 bottom-6 z-[3] flex size-14 items-center justify-center rounded-[18px] bg-accent text-white shadow-[0_10px_24px_-8px_rgba(69,55,200,0.6),0_2px_6px_rgba(23,22,28,0.12)]"
+      >
+        <PlusIcon size={24} strokeWidth={2.6} />
+        {list.target && (
+          <span
+            aria-hidden="true"
+            className="absolute -top-[3px] -right-[3px] size-4 rounded-full border-[3px] border-surface"
+            style={{ background: tagStyle(list.target).dot }}
+          />
+        )}
+      </button>
+
+      {sheet?.kind === "add" && <AddSheet list={list} onClose={closeSheet} onNewTag={openNewTag} />}
+      {sheet?.kind === "newtag" && (
+        <Sheet label="Ny rätt eller bjudning" onClose={closeSheet} initialFocus={tagName}>
+          <div className="flex flex-col gap-4 overflow-y-auto px-4 pt-3 pb-5">
+            <div className="flex items-center justify-between">
+              <h2 className="font-display text-[22px] font-bold tracking-[-0.02em]">Ny rätt eller bjudning</h2>
+              <button onClick={closeSheet} className="h-10 px-1 text-sm text-ink-2">
+                Avbryt
+              </button>
+            </div>
+            <TagForm
+              list={list}
+              nameRef={tagName}
+              forItem={sheet.forItem}
+              onCancel={closeSheet}
+              // A dish made from an item goes back to that item; otherwise straight to adding what it needs.
+              onDone={() => setSheet(sheet.forItem ? { kind: "item", id: sheet.forItem } : { kind: "add" })}
+            />
+          </div>
+        </Sheet>
+      )}
+      {sheet?.kind === "filter" && (
+        <Sheet label="Filter" onClose={closeSheet} className="max-h-[94dvh]">
+          <div className="flex flex-col gap-4 overflow-y-auto px-4 pt-3 pb-5">
+            <div className="flex items-center justify-between">
+              <h2 className="font-display text-[22px] font-bold tracking-[-0.02em]">Vad vill du se?</h2>
+              <button onClick={list.resetFilters} className="h-10 px-1 text-sm font-semibold text-accent-ink">
+                Återställ
+              </button>
+            </div>
+            {view.tags.length > 0 && (
+              <div className="flex flex-col gap-2">
+                <h3 className={sectionLabel}>Rätter &amp; bjudningar</h3>
+                <ul className="overflow-hidden rounded-[14px] border border-[#E9E9E4]">
+                  {view.tags.map((t) => (
+                    <li key={t.tag.id} className="flex min-h-[60px] items-center gap-3 border-b border-[#F1F1ED] pr-2 pl-3.5 last:border-0">
+                      <span className="size-2.5 flex-none rounded-full" style={{ background: tagStyle(t.tag).dot }} />
+                      <div className="min-w-0 flex-1">
+                        <div className={`truncate font-semibold ${t.hidden ? "text-[#7A7A73] line-through" : ""}`}>{t.tag.name}</div>
+                        <div className="text-xs text-muted">{tagMeta(t, " avbockade")}</div>
+                      </div>
+                      <button
+                        role="switch"
+                        aria-checked={!t.hidden}
+                        aria-label={`Visa ${t.tag.name}`}
+                        onClick={() => list.toggleHidden(t.tag.id)}
+                        className="flex h-11 w-16 items-center justify-center"
+                      >
+                        <Switch on={!t.hidden} compact={false} />
+                      </button>
+                      <button
+                        onClick={() => list.removeTag(t.tag.id)}
+                        aria-label={`Ta bort rätten ${t.tag.name}`}
+                        className="flex h-11 w-10 items-center justify-center text-[#B42318]"
+                      >
+                        <TrashIcon size={18} />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            <div className="flex flex-col gap-2">
+              <h3 className={sectionLabel}>Prioritet</h3>
+              <div className="grid grid-cols-3 gap-2">
+                {([1, 2, 3] as const).map((p) => {
+                  const on = !filters.hiddenPrios.includes(p);
+                  return (
+                    <button
+                      key={p}
+                      onClick={() => list.togglePrio(p)}
+                      aria-pressed={on}
+                      aria-label={`Visa ${PRIORITIES[p].label}`}
+                      className="flex min-h-[60px] flex-col items-center gap-1 rounded-xl border-[1.5px] px-1 py-2.5 text-sm font-semibold"
+                      style={
+                        on
+                          ? { borderColor: PRIO_COLOR[p], background: PRIO_SOFT[p].bg, color: PRIO_SOFT[p].fg }
+                          : { borderColor: "#E2E2DC", background: "#FFFFFF", color: "var(--color-muted)" }
+                      }
+                    >
+                      <span className="flex items-center gap-1.5">
+                        <span className="size-2.5 rounded-full" style={{ background: PRIO_COLOR[p], opacity: on ? 1 : 0.35 }} />
+                        {PRIORITIES[p].label}
+                      </span>
+                      <span className={`text-xs font-medium ${on ? "" : "line-through"}`}>{view.prioCounts[p]} varor</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+            <button onClick={closeSheet} className="h-[52px] rounded-[14px] bg-ink text-base font-semibold text-white">
+              Visa {view.openCount} varor
+            </button>
+          </div>
+        </Sheet>
+      )}
+      {editing && (
+        <Sheet label="Ändra vara" onClose={closeSheet} className="max-h-[94dvh]">
+          <div className="flex flex-col gap-4 overflow-y-auto px-4 pt-3 pb-[18px]">
+            <ItemEditor
+              key={editing.item.id}
+              view={editing}
+              list={list}
+              onClose={closeSheet}
+              onNewTag={() => setSheet({ kind: "newtag", forItem: editing.item.id })}
+            />
+          </div>
+        </Sheet>
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,124 @@
+import type { DepartmentId } from "./departments";
+import { fold, tokenize } from "./text";
+
+export interface Product {
+  key: string;
+  name: string;
+  cat: DepartmentId;
+  /** Synonyms and inflections, folded. May contain two-word phrases. */
+  words: string[];
+}
+
+/** How the match was found. "stavning" and "sammansatt" are guesses the UI may flag. */
+export type MatchHow = "exakt" | "böjning" | "sammansatt" | "stavning";
+
+export interface Match {
+  key: string;
+  score: number;
+  how: MatchHow;
+  /** The part of the free text that matched. */
+  word: string;
+}
+
+export interface Matcher {
+  match(text: string): Match | null;
+  product(key: string): Product | undefined;
+}
+
+/** Levenshtein distance, short-circuited to 9 when the lengths differ by more than two. */
+export function lev(a: string, b: string): number {
+  if (Math.abs(a.length - b.length) > 2) return 9;
+  let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const row = [i];
+    for (let j = 1; j <= b.length; j++) {
+      row[j] = Math.min(
+        prev[j] + 1,
+        row[j - 1] + 1,
+        prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1),
+      );
+    }
+    prev = row;
+  }
+  return prev[b.length];
+}
+
+/**
+ * Filler words in a shopping note. They are never matched on their own, so
+ * "present till mormor" is not read as a misspelt "dill".
+ */
+const STOPWORDS = new Set(
+  "till för och med om det den en ett inte eller som på av är var vi du jag ni har ska kan men så bara gärna helst typ ca st pkt kg gram liter burk burkar paket påse flaska bitar stor stora liten små lite mycket ny nya finns extra".split(
+    " ",
+  ),
+);
+
+/** Each word further into the text counts a little less: "Avokado till tacos" is avocado. */
+const POSITION_PENALTY = 3;
+
+export function createMatcher(products: readonly Product[]): Matcher {
+  const byKey = new Map<string, Product>();
+  const singles: { word: string; key: string }[] = [];
+  const phrases: { word: string; key: string }[] = [];
+  const exact = new Map<string, string>();
+
+  for (const p of products) {
+    byKey.set(p.key, p);
+    for (const raw of p.words) {
+      const word = fold(raw);
+      (word.includes(" ") ? phrases : singles).push({ word, key: p.key });
+      if (!exact.has(word)) exact.set(word, p.key);
+    }
+  }
+
+  function match(text: string): Match | null {
+    const tokens = tokenize(text);
+    let best: Match | null = null;
+    const consider = (key: string, score: number, how: MatchHow, word: string) => {
+      if (!best || score > best.score) best = { key, score, how, word };
+    };
+
+    tokens.forEach((t, pos) => {
+      const penalty = pos * POSITION_PENALTY;
+
+      const next = tokens[pos + 1];
+      if (next) {
+        const phrase = `${t} ${next}`;
+        const hit = exact.get(phrase);
+        if (hit) consider(hit, 110 - penalty, "exakt", phrase);
+        else
+          for (const { word, key } of phrases) {
+            if (lev(phrase, word) <= 2) consider(key, 105 - penalty, "stavning", phrase);
+          }
+      }
+
+      if (STOPWORDS.has(t)) return;
+      const hit = exact.get(t);
+      if (hit) {
+        consider(hit, 100 - penalty, "exakt", t);
+        return;
+      }
+      for (const { word, key } of singles) {
+        if (
+          t.length >= 4 &&
+          (t.startsWith(word) || word.startsWith(t)) &&
+          Math.abs(t.length - word.length) <= 3
+        ) {
+          consider(key, 85 - penalty, "böjning", t);
+        } else if (word.length >= 4) {
+          const d = lev(t, word);
+          // Four-letter words are one typo away from each other too often (salt/saft).
+          if (d === 1 && word.length >= 5) consider(key, 70 - penalty, "stavning", t);
+          else if (t.length > word.length + 1 && t.endsWith(word))
+            // Swedish compounds carry their meaning last: "vaniljglass" is a glass.
+            consider(key, 60 - penalty, "sammansatt", t);
+          else if (d === 2 && word.length >= 8) consider(key, 55 - penalty, "stavning", t);
+        }
+      }
+    });
+
+    return best;
+  }
+
+  return { match, product: (key) => byKey.get(key) };
+}

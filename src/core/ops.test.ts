@@ -1,0 +1,239 @@
+import { describe, expect, it } from "vitest";
+import { applyOp, emptyList, type ListState, type Op } from "./ops";
+import { matcher } from "./register";
+import type { Item } from "./types";
+import { buildView, NO_FILTERS, planAdd, suggestions } from "./view";
+
+const item = (id: string, text: string, extra: Partial<Item> = {}): Item => ({
+  id,
+  text,
+  prio: 2,
+  cat: null,
+  pinned: false,
+  tagIds: [],
+  bought: null,
+  ...extra,
+});
+
+const run = (ops: Op[], start: ListState = emptyList()) => ops.reduce(applyOp, start);
+const bought = (at: string) => ({ by: "Du", at });
+
+describe("applyOp", () => {
+  it("adds items and replaces them by id", () => {
+    const s = run([
+      { type: "putItems", items: [item("a", "Mjölk"), item("b", "Bröd")] },
+      { type: "putItems", items: [item("a", "Mjölk 2 l")] },
+    ]);
+    expect(s.items.map((i) => i.text)).toEqual(["Mjölk 2 l", "Bröd"]);
+  });
+
+  it("checks off and un-checks", () => {
+    let s = run([{ type: "putItems", items: [item("a", "Mjölk")] }]);
+    s = applyOp(s, { type: "setBought", ids: ["a"], bought: bought("2026-11-17T17:42:00Z") });
+    expect(s.items[0].bought?.by).toBe("Du");
+    s = applyOp(s, { type: "setBought", ids: ["a"], bought: null });
+    expect(s.items[0].bought).toBeNull();
+  });
+
+  it("ignores an empty text edit", () => {
+    const s = run([
+      { type: "putItems", items: [item("a", "Mjölk")] },
+      { type: "setText", id: "a", text: "" },
+    ]);
+    expect(s.items[0].text).toBe("Mjölk");
+  });
+
+  it("remembers a hand-picked department for the same text", () => {
+    const s = run([
+      { type: "putItems", items: [item("a", "Present till mormor")] },
+      { type: "setCat", id: "a", cat: "hushall" },
+    ]);
+    expect(s.items[0].cat).toBe("hushall");
+    expect(s.learned).toEqual({ "present till mormor": "hushall" });
+  });
+
+  it("clears bought items, keeps pinned ones unchecked, and counts purchases", () => {
+    const at = "2026-11-17T17:42:00Z";
+    const s = run([
+      {
+        type: "putItems",
+        items: [
+          item("a", "Mjölk", { bought: bought(at) }),
+          item("b", "Bregott", { bought: bought(at), pinned: true }),
+          item("c", "Bröd"),
+        ],
+      },
+      { type: "clearBought", at },
+    ]);
+    expect(s.items.map((i) => [i.text, i.bought])).toEqual([
+      ["Bregott", null],
+      ["Bröd", null],
+    ]);
+    expect(s.purchases.mjölk).toEqual({ text: "Mjölk", count: 1, last: at });
+    expect(s.purchases.bregott.count).toBe(1);
+    expect(s.purchases.bröd).toBeUndefined();
+  });
+
+  it("does not change the state it was given", () => {
+    const start = run([{ type: "putItems", items: [item("a", "Mjölk")] }]);
+    const frozen = JSON.stringify(start);
+    applyOp(start, { type: "setPrio", id: "a", prio: 1 });
+    applyOp(start, { type: "removeItems", ids: ["a"] });
+    expect(JSON.stringify(start)).toBe(frozen);
+  });
+});
+
+describe("buildView", () => {
+  const s = run([
+    {
+      type: "putItems",
+      items: [
+        item("1", "Diskmedel", { prio: 3 }),
+        item("2", "Mjölk"),
+        item("3", "Ägg", { prio: 1 }),
+        item("4", "Yoghurt", { bought: bought("2026-11-17T17:38:00Z") }),
+        item("5", "Avokado"),
+        item("6", "Present till mormor"),
+      ],
+    },
+  ]);
+
+  it("groups by department in walking order with Osorterat last", () => {
+    const v = buildView(s, NO_FILTERS, matcher);
+    expect(v.departments.map((d) => d.department.id)).toEqual(["frukt", "mejeri", "hushall", "okand"]);
+  });
+
+  it("sorts by priority and puts bought items last", () => {
+    const mejeri = buildView(s, NO_FILTERS, matcher).departments[1];
+    expect(mejeri.items.map((v) => v.item.text)).toEqual(["Ägg", "Mjölk", "Yoghurt"]);
+    expect(mejeri.openCount).toBe(2);
+  });
+
+  it("counts open and bought", () => {
+    expect(buildView(s, NO_FILTERS, matcher)).toMatchObject({ openCount: 5, boughtCount: 1, nowCount: 1 });
+  });
+
+  it("filters to Behövs nu", () => {
+    const v = buildView(s, { ...NO_FILTERS, onlyNow: true }, matcher);
+    expect(v.shownOpenIds).toEqual(["3"]);
+    expect(v.allOpenCount).toBe(5);
+  });
+});
+
+describe("planAdd", () => {
+  const s = run([{ type: "putItems", items: [item("a", "Mjölk")] }]);
+
+  it("adds a known product directly", () => {
+    expect(planAdd("avokado 3 st", s, matcher)).toEqual({ kind: "add", text: "Avokado 3 st", prio: 2 });
+  });
+
+  it("asks for a department when the text is unknown", () => {
+    expect(planAdd("grillhandske!", s, matcher)).toEqual({ kind: "ask", text: "Grillhandske", prio: 1 });
+  });
+
+  it("does not ask again once the list has learned it", () => {
+    const learned = applyOp(s, { type: "learn", text: "Grillhandske", cat: "hushall" });
+    expect(planAdd("grillhandske", learned, matcher).kind).toBe("add");
+  });
+
+  it("raises priority instead of adding a duplicate", () => {
+    const plan = planAdd("mjölk!", s, matcher);
+    expect(plan).toMatchObject({ kind: "existing", item: { id: "a", prio: 1 } });
+  });
+
+  it("ignores empty input", () => {
+    expect(planAdd("  ", s, matcher)).toEqual({ kind: "empty" });
+  });
+});
+
+describe("suggestions", () => {
+  it("lists the most bought first and marks what is already on the list", () => {
+    const s: ListState = {
+      ...run([{ type: "putItems", items: [item("a", "Bananer")] }]),
+      purchases: {
+        bananer: { text: "Bananer", count: 12, last: "2026-11-10" },
+        mjölk: { text: "Mjölk", count: 14, last: "2026-11-10" },
+        kaffe: { text: "Kaffe", count: 6, last: "2026-11-10" },
+      },
+    };
+    expect(suggestions(s, "")).toEqual([
+      { text: "Mjölk", count: 14, inList: false },
+      { text: "Bananer", count: 12, inList: true },
+      { text: "Kaffe", count: 6, inList: false },
+    ]);
+    expect(suggestions(s, "ka!").map((x) => x.text)).toEqual(["Kaffe"]);
+  });
+});
+
+describe("dishes", () => {
+  const tacos = { id: "t1", name: "Tacokväll", when: "lör 21/11", style: 0 };
+  const dinner = { id: "t2", name: "Middag", when: "", style: 1 };
+  const s = run([
+    { type: "putTag", tag: tacos },
+    { type: "putTag", tag: dinner },
+    {
+      type: "putItems",
+      items: [
+        item("1", "Avokado", { tagIds: ["t1"] }),
+        item("2", "Nötfärs", { tagIds: ["t1"], prio: 1, bought: bought("2026-11-17T17:42:00Z") }),
+        item("3", "Lax", { tagIds: ["t2"] }),
+        item("4", "Citron", { tagIds: ["t1", "t2"] }),
+        item("5", "Mjölk", { prio: 3 }),
+      ],
+    },
+  ]);
+  const texts = (f: Partial<typeof NO_FILTERS>) =>
+    buildView(s, { ...NO_FILTERS, ...f }, matcher)
+      .departments.flatMap((d) => d.items)
+      .map((v) => v.item.text)
+      .sort();
+
+  it("counts progress per dish", () => {
+    const v = buildView(s, NO_FILTERS, matcher);
+    expect(v.tags.map((t) => [t.tag.name, t.bought, t.total])).toEqual([
+      ["Tacokväll", 1, 3],
+      ["Middag", 0, 2],
+    ]);
+  });
+
+  it("focuses on one or several dishes", () => {
+    expect(texts({ focus: ["t2"] })).toEqual(["Citron", "Lax"]);
+    expect(texts({ focus: ["t1", "t2"] })).toEqual(["Avokado", "Citron", "Lax", "Nötfärs"]);
+    expect(buildView(s, { ...NO_FILTERS, focus: ["t1"], onlyNow: true }, matcher).filterLabel).toBe("Tacokväll, behövs nu");
+  });
+
+  it("hides a dish, but keeps items that also belong to a visible one", () => {
+    expect(texts({ hiddenTags: ["t1"] })).toEqual(["Citron", "Lax", "Mjölk"]);
+    expect(buildView(s, { ...NO_FILTERS, hiddenTags: ["t1"], hiddenPrios: [3] }, matcher).hiddenCount).toBe(2);
+  });
+
+  it("hides open items by priority but still shows bought ones", () => {
+    expect(texts({ hiddenPrios: [1, 3] })).toEqual(["Avokado", "Citron", "Lax", "Nötfärs"]);
+  });
+
+  it("ignores filters that point at a removed dish", () => {
+    const without = applyOp(s, { type: "removeTag", id: "t1" });
+    const v = buildView(without, { ...NO_FILTERS, focus: ["t1"], hiddenTags: ["t1"] }, matcher);
+    expect(v.openCount).toBe(4);
+    expect(v.filterLabel).toBeNull();
+    expect(v.hiddenCount).toBe(0);
+  });
+
+  it("removing a dish keeps its items", () => {
+    const without = applyOp(s, { type: "removeTag", id: "t1" });
+    expect(without.items).toHaveLength(5);
+    expect(without.items.find((i) => i.id === "4")?.tagIds).toEqual(["t2"]);
+  });
+
+  it("tags and untags an item", () => {
+    let next = applyOp(s, { type: "setItemTag", id: "5", tagId: "t2", on: true });
+    next = applyOp(next, { type: "setItemTag", id: "5", tagId: "t2", on: true });
+    expect(next.items.find((i) => i.id === "5")?.tagIds).toEqual(["t2"]);
+    next = applyOp(next, { type: "setItemTag", id: "5", tagId: "t2", on: false });
+    expect(next.items.find((i) => i.id === "5")?.tagIds).toEqual([]);
+  });
+
+  it("adding an existing item for a dish tags it instead of duplicating", () => {
+    expect(planAdd("mjölk", s, matcher, "t1")).toMatchObject({ kind: "existing", item: { id: "5", tagIds: ["t1"] } });
+  });
+});

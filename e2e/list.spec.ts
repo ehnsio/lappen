@@ -1,0 +1,233 @@
+import { expect, test, type Page } from "@playwright/test";
+
+const isMobile = () => test.info().project.name === "mobile";
+
+async function openList(page: Page) {
+  // Any slug is a new, empty list on this device.
+  await page.goto(`/l/e2e${Date.now()}${Math.floor(Math.random() * 1e6)}`);
+  await expect(page.getByRole("heading", { name: "Hemma" })).toBeVisible();
+}
+
+/** Types items the way a person would on this screen size. */
+async function add(page: Page, ...texts: string[]) {
+  if (isMobile()) await page.getByRole("button", { name: "Lägg till vara" }).click();
+  const field = page.getByLabel(isMobile() ? "Sök eller skriv vara" : "Lägg till vara");
+  for (const text of texts) {
+    await field.fill(text);
+    await field.press("Enter");
+  }
+  if (isMobile()) await page.getByRole("button", { name: "Klar" }).click();
+}
+
+const department = (page: Page, name: string) => page.getByRole("region", { name, exact: true });
+
+test("sorts free text into departments and marks ! as needed now", async ({ page }) => {
+  await openList(page);
+  await add(page, "Avokado 3 st", "mjölk laktosfri!", "Krosade tomater x2");
+
+  await expect(department(page, "Frukt & grönt")).toContainText("Avokado 3 st");
+  await expect(department(page, "Mejeri & ägg")).toContainText("Mjölk laktosfri");
+  await expect(department(page, "Mejeri & ägg").getByLabel("Behövs nu")).toBeVisible();
+  await expect(department(page, "Skafferi")).toContainText("Krosade tomater x2");
+  await expect(page.getByText("3 kvar · 0 avbockade")).toBeVisible();
+});
+
+test("asks once where an unknown item is, then remembers", async ({ page }) => {
+  await openList(page);
+  if (isMobile()) await page.getByRole("button", { name: "Lägg till vara" }).click();
+  const field = page.getByLabel(isMobile() ? "Sök eller skriv vara" : "Lägg till vara");
+
+  await field.fill("Grillhandske");
+  await field.press("Enter");
+  const question = page.getByRole("group", { name: "Välj avdelning" });
+  await expect(question).toContainText("Var i butiken finns ”Grillhandske”?");
+  await question.getByRole("button", { name: "Hushåll & övrigt" }).click();
+
+  await field.fill("grillhandske!");
+  await field.press("Enter");
+  await expect(question).toBeHidden();
+  if (isMobile()) await page.getByRole("button", { name: "Klar" }).click();
+
+  // The second one raised the priority of the first instead of adding a duplicate.
+  const household = department(page, "Hushåll & övrigt");
+  await expect(household.getByRole("listitem")).toHaveCount(1);
+  await expect(household.getByLabel("Behövs nu")).toBeVisible();
+});
+
+test("an unanswered question does not lose the item", async ({ page }) => {
+  await openList(page);
+  await add(page, "Grillhandske", "Bananer");
+  await expect(department(page, "Osorterat")).toContainText("Grillhandske");
+  await expect(department(page, "Osorterat")).toContainText("Välj avdelning");
+  await expect(department(page, "Frukt & grönt")).toContainText("Bananer");
+});
+
+test("checks off with undo, and survives a reload", async ({ page }) => {
+  await openList(page);
+  await add(page, "Bananer", "Ägg");
+
+  await page.getByRole("button", { name: "Bocka av Bananer" }).click();
+  await expect(page.getByText("1 kvar · 1 avbockade")).toBeVisible();
+  await expect(page.getByRole("status")).toContainText("Bananer avbockad");
+
+  await page.getByRole("button", { name: "Ångra", exact: true }).click();
+  await expect(page.getByText("2 kvar · 0 avbockade")).toBeVisible();
+
+  await page.getByRole("button", { name: "Bocka av Ägg" }).click();
+  await page.reload();
+  await expect(page.getByText("1 kvar · 1 avbockade")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Ångra avbockning av Ägg" })).toBeVisible();
+});
+
+test("edits an item: priority, department and pin; clearing keeps pinned items", async ({ page }) => {
+  await openList(page);
+  await add(page, "Bregott", "Kaffe");
+
+  await page.getByRole("button", { name: "Ändra Bregott" }).click();
+  const editor = page.getByRole("dialog", { name: "Ändra vara" });
+  await editor.getByRole("radio", { name: "Kan vänta" }).click();
+  await editor.getByRole("radio", { name: "Fryst" }).click();
+  await editor.getByRole("switch", { name: /Fäst i listan/ }).click();
+  await editor.getByRole("button", { name: "Klar" }).click();
+
+  await expect(department(page, "Fryst")).toContainText("Bregott");
+  await expect(department(page, "Fryst").getByLabel("Fäst")).toBeVisible();
+
+  await page.getByRole("button", { name: "Bocka av Bregott" }).click();
+  await page.getByRole("button", { name: "Bocka av Kaffe" }).click();
+  if (isMobile()) {
+    await page.getByRole("button", { name: "Fler val" }).click();
+    await page.getByRole("menuitem", { name: "Rensa avbockade nu" }).click();
+  } else await page.getByRole("button", { name: "Rensa avbockade" }).click();
+
+  await expect(page.getByText("1 kvar · 0 avbockade")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Bocka av Bregott" })).toBeVisible();
+  await expect(department(page, "Skafferi")).toBeHidden();
+
+  // What was bought and cleared comes back as a suggestion.
+  if (isMobile()) await page.getByRole("button", { name: "Lägg till vara" }).click();
+  await expect(page.getByText("Brukar köpa")).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Kaffe/ })).toBeVisible();
+});
+
+test("swipe right buys, swipe left offers edit and delete", async ({ page }) => {
+  test.skip(!isMobile(), "Swipe is the mobile way of working");
+  await openList(page);
+  await add(page, "Bananer", "Ägg");
+
+  const swipe = async (text: string, dx: number) => {
+    const box = (await page.getByText(text, { exact: true }).boundingBox())!;
+    const y = box.y + box.height / 2;
+    await page.mouse.move(box.x + 40, y);
+    await page.mouse.down();
+    await page.mouse.move(box.x + 40 + dx / 2, y, { steps: 4 });
+    await page.mouse.move(box.x + 40 + dx, y, { steps: 4 });
+    await page.mouse.up();
+  };
+
+  await swipe("Bananer", 160);
+  await expect(page.getByRole("button", { name: "Ångra avbockning av Bananer" })).toBeVisible();
+
+  await swipe("Ägg", -120);
+  await page.getByRole("button", { name: "Ta bort", exact: true }).click();
+  await expect(page.getByText("Ägg", { exact: true })).toBeHidden();
+  await expect(page.getByRole("status")).toContainText("Ägg borttagen");
+});
+
+async function newDish(page: Page, name: string, when = "") {
+  await page.getByRole("button", { name: "Ny rätt eller bjudning" }).first().click();
+  await page.getByLabel("Namn").fill(name);
+  if (when) await page.getByLabel("När (valfritt)").fill(when);
+  await page.getByRole("button", { name: /^Skapa/ }).click();
+}
+
+test("a new dish collects the items added for it", async ({ page }) => {
+  await openList(page);
+  await add(page, "Mjölk", "Diskmedel");
+  await newDish(page, "Tacokväll", "lör 21/11");
+
+  // Creating a dish goes straight to adding what it needs: no extra tap on mobile.
+  const field = page.getByLabel(isMobile() ? "Sök eller skriv vara" : "Lägg till vara");
+  if (isMobile()) await expect(field).toBeFocused();
+  for (const text of ["Avokado", "nötfärs!", "diskmedel"]) {
+    await field.fill(text);
+    await field.press("Enter");
+  }
+  if (isMobile()) await page.getByRole("button", { name: "Klar" }).click();
+
+  // The list is focused on the dish; Diskmedel was tagged, not duplicated.
+  await expect(page.getByText("3 kvar · 0 avbockade")).toBeVisible();
+  await expect(page.getByRole("button", { name: /Tacokväll/, pressed: true })).toContainText(isMobile() ? "0/3" : "lör 21/11 · 0/3");
+  await expect(page.getByRole("button", { name: "Bocka av Mjölk" })).toBeHidden();
+
+  await page.getByRole("button", { name: isMobile() ? /^Alla/ : "Hela listan" }).click();
+  await expect(page.getByText("4 kvar · 0 avbockade")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Bocka av Diskmedel" })).toHaveCount(1);
+  await expect(page.getByRole("img", { name: "Tacokväll" })).toHaveCount(3);
+});
+
+test("hides a dish and a priority, and resets", async ({ page }) => {
+  await openList(page);
+  await add(page, "Mjölk");
+  await newDish(page, "Tacokväll");
+  const field = page.getByLabel(isMobile() ? "Sök eller skriv vara" : "Lägg till vara");
+  await field.fill("Avokado");
+  await field.press("Enter");
+  if (isMobile()) await page.getByRole("button", { name: "Klar" }).click();
+  await page.getByRole("button", { name: isMobile() ? /^Alla/ : "Hela listan" }).click();
+  await expect(page.getByText("2 kvar · 0 avbockade")).toBeVisible();
+
+  if (isMobile()) {
+    await page.getByRole("button", { name: "Filter" }).click();
+    const sheet = page.getByRole("dialog", { name: "Filter" });
+    await sheet.getByRole("switch", { name: "Visa Tacokväll" }).click();
+    await expect(sheet.getByRole("button", { name: "Visa 1 varor" })).toBeVisible();
+    await sheet.getByRole("button", { name: "Visa Normal" }).click();
+    await sheet.getByRole("button", { name: "Visa 0 varor" }).click();
+    await expect(page.getByText("Inget kvar att handla här.")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Filter" })).toContainText("2");
+
+    await page.getByRole("button", { name: "Filter" }).click();
+    await sheet.getByRole("button", { name: "Återställ" }).click();
+    await sheet.getByRole("button", { name: "Visa 2 varor" }).click();
+  } else {
+    await page.getByRole("button", { name: "Dölj Tacokväll" }).click();
+    await expect(page.getByText("1 kvar · 0 avbockade")).toBeVisible();
+    await expect(page.getByText("1 dold")).toBeVisible();
+    await page.getByRole("button", { name: "Visa Normal" }).click();
+    await expect(page.getByText("Inget kvar att handla här.")).toBeVisible();
+    await expect(page.getByText("2 dolda")).toBeVisible();
+
+    await page.getByRole("button", { name: "Visa Tacokväll" }).click();
+    await page.getByRole("button", { name: "Visa Normal" }).click();
+  }
+  await expect(page.getByText("2 kvar · 0 avbockade")).toBeVisible();
+});
+
+test("tags an item from its editor and removes a dish with undo", async ({ page }) => {
+  await openList(page);
+  await add(page, "Lax");
+
+  await page.getByRole("button", { name: "Ändra Lax" }).click();
+  await page.getByRole("dialog", { name: "Ändra vara" }).getByRole("button", { name: "+ Ny" }).click();
+  await page.getByLabel("Namn").fill("Middag med vänner");
+  await page.getByRole("button", { name: "Skapa", exact: true }).click();
+
+  // Back in the editor, with the item on the new dish.
+  const editor = page.getByRole("dialog", { name: "Ändra vara" });
+  await expect(editor.getByRole("checkbox", { name: /Middag med vänner/ })).toBeChecked();
+  await editor.getByRole("button", { name: "Klar" }).click();
+  await expect(page.getByRole("img", { name: "Middag med vänner" })).toBeVisible();
+
+  if (isMobile()) {
+    await page.getByRole("button", { name: /^Middag med vänner/ }).click();
+    await page.getByRole("button", { name: "Ta bort rätten" }).click();
+  } else await page.getByRole("button", { name: "Ta bort rätten Middag med vänner" }).click();
+
+  await expect(page.getByRole("status")).toContainText("Rätten ”Middag med vänner” borttagen");
+  await expect(page.getByRole("img", { name: "Middag med vänner" })).toBeHidden();
+  await expect(page.getByRole("button", { name: "Bocka av Lax" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Ångra", exact: true }).click();
+  await expect(page.getByRole("img", { name: "Middag med vänner" })).toBeVisible();
+});
