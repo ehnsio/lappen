@@ -42,7 +42,17 @@ GitHub Actions (weekly)  scrapers -> match() -> deals + unmatched
   `match`, the register, department list, op types and the op reducer.
 - The same reducer applies ops optimistically on the client and authoritatively on the server.
 
-## Data model
+## As built: differences from this plan
+
+- **One JSON document per list** instead of rows per item. Every change is an op; the server applies ops
+  in order under a row lock and bumps a version. Devices keep the last confirmed document plus an outbox
+  and re-apply the outbox on top. Far less code than per-row revisions, and lists are small.
+- **localStorage instead of IndexedDB** for the device copy: synchronous and small enough.
+- **PGlite for local development and tests**, so nothing depends on Neon being set up.
+- **Deals come from a JSON endpoint**, not from scraping HTML, so no headless browser is needed.
+  Willys and Hemköp are both scheduled; see the note on Hemköp's terms in `.github/workflows/deals.yml`.
+
+## Data model (original plan, superseded for lists)
 
 - `lists` — id, slug, name, cat_order (jsonb), chains (jsonb), version (bigint), cleared_on (date), created_at
 - `items` — id (client UUID), list_id, text, prio (1–3), cat (manual override, nullable), pinned, tag_ids (uuid[]),

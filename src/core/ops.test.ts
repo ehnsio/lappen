@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { applyOp, emptyList, type ListState, type Op } from "./ops";
 import { matcher } from "./register";
 import type { Item } from "./types";
-import { buildView, NO_FILTERS, planAdd, suggestions } from "./view";
+import { buildView, exploreDeals, NO_FILTERS, planAdd, suggestions } from "./view";
 
 const item = (id: string, text: string, extra: Partial<Item> = {}): Item => ({
   id,
@@ -52,7 +52,7 @@ describe("applyOp", () => {
     expect(s.learned).toEqual({ "present till mormor": "hushall" });
   });
 
-  it("clears bought items, keeps pinned ones unchecked, and counts purchases", () => {
+  it("clears bought items and keeps pinned ones unchecked", () => {
     const at = "2026-11-17T17:42:00Z";
     const s = run([
       {
@@ -69,9 +69,54 @@ describe("applyOp", () => {
       ["Bregott", null],
       ["Bröd", null],
     ]);
-    expect(s.purchases.mjölk).toEqual({ text: "Mjölk", count: 1, last: at });
-    expect(s.purchases.bregott.count).toBe(1);
-    expect(s.purchases.bröd).toBeUndefined();
+  });
+
+  it("counts what people add, whether or not it is ever checked off", () => {
+    const at = "2026-11-17T10:00:00Z";
+    let s = run([
+      { type: "putItems", items: [item("a", "Mjölk")], added: true, at },
+      // Deleted a few days later without being checked off: it was still needed once.
+      { type: "removeItems", ids: ["a"] },
+      { type: "putItems", items: [item("b", "mjölk")], added: true, at: "2026-11-24T10:00:00Z" },
+    ]);
+    expect(s.purchases.mjölk).toEqual({ text: "mjölk", count: 2, last: "2026-11-24T10:00:00Z" });
+
+    // Undo, and edits that replace an item, are not new additions.
+    s = applyOp(s, { type: "putItems", items: [item("b", "mjölk", { prio: 1 })] });
+    s = applyOp(s, { type: "setBought", ids: ["b"], bought: bought(at) });
+    s = applyOp(s, { type: "clearBought", at });
+    expect(s.purchases.mjölk.count).toBe(2);
+  });
+
+  it("moves the count when a text is corrected", () => {
+    const s = run([
+      { type: "putItems", items: [item("a", "Mjlök")], added: true, at: "2026-11-17T10:00:00Z" },
+      { type: "setText", id: "a", text: "Mjölk" },
+    ]);
+    expect(Object.keys(s.purchases)).toEqual(["mjölk"]);
+    expect(s.purchases.mjölk.count).toBe(1);
+  });
+
+  it("the morning clear only takes what was bought on an earlier shopping day", () => {
+    const s = run([
+      {
+        type: "putItems",
+        items: [
+          item("a", "Mjölk", { bought: bought("2026-11-16T17:00:00Z") }),
+          // 01:30 Swedish time on the 17th still belongs to the evening of the 16th.
+          item("b", "Chips", { bought: bought("2026-11-17T00:30:00Z") }),
+          item("c", "Bröd", { bought: bought("2026-11-17T09:00:00Z") }),
+          item("d", "Bregott", { bought: bought("2026-11-16T17:00:00Z"), pinned: true }),
+          item("e", "Kaffe"),
+        ],
+      },
+      { type: "clearBought", at: "2026-11-17T09:05:00Z", beforeDay: "2026-11-17" },
+    ]);
+    expect(s.items.map((i) => [i.text, !!i.bought])).toEqual([
+      ["Bröd", true],
+      ["Bregott", false],
+      ["Kaffe", false],
+    ]);
   });
 
   it("does not change the state it was given", () => {
@@ -235,5 +280,124 @@ describe("dishes", () => {
 
   it("adding an existing item for a dish tags it instead of duplicating", () => {
     expect(planAdd("mjölk", s, matcher, "t1")).toMatchObject({ kind: "existing", item: { id: "5", tagIds: ["t1"] } });
+  });
+});
+
+describe("deals", () => {
+  const deal = (chain: string, productKey: string | null, title: string, offer = "10 kr/st") => ({
+    chain,
+    productKey,
+    title,
+    offer,
+    brand: null,
+    volume: null,
+    memberOnly: false,
+    validTo: "2026-11-22",
+  });
+  const deals = [
+    deal("Willys", "kaffe", "Bryggkaffe", "2 för 89 kr"),
+    deal("Hemköp", "kaffe", "Kaffe", "2 för 129 kr"),
+    deal("Hemköp", "avokado", "Avokado 3-pack"),
+    deal("Willys", "banan", "Bananer"),
+    deal("Willys", null, "Tomtebloss"),
+  ];
+  const s: ListState = {
+    ...run([{ type: "putItems", items: [item("1", "Kaffe mellanrost"), item("2", "Mjölk"), item("3", "Avokado", { bought: bought("2026-11-17T10:00:00Z") })] }]),
+    purchases: { bananer: { text: "Bananer", count: 4, last: "2026-11-10" } },
+  };
+
+  it("attaches this week's offers to matching items", () => {
+    const v = buildView(s, NO_FILTERS, matcher, deals);
+    const kaffe = v.departments.flatMap((d) => d.items).find((x) => x.item.id === "1")!;
+    expect(kaffe.deals.map((d) => `${d.chain} ${d.offer}`)).toEqual(["Willys 2 för 89 kr", "Hemköp 2 för 129 kr"]);
+    expect(v.dealCount).toBe(1);
+  });
+
+  it("filters the list to items on offer", () => {
+    const v = buildView(s, { ...NO_FILTERS, onlyDeals: true }, matcher, deals);
+    expect(v.shownOpenIds).toEqual(["1"]);
+    expect(v.filterLabel).toBe("kampanjvaror");
+  });
+
+  it("does not show an offer on a different product from the same register entry", () => {
+    const dairy = [
+      deal("Hemköp", "kvarg", "Kesella kvarg naturell", "12,95 kr/st"),
+      deal("Willys", "yoghurt", "Turkisk yoghurt", "16,90 kr/st"),
+      deal("Willys", "ost", "Hushållsost", "69,90 kr/kg"),
+      deal("Willys", "ost", "Mozzarella", "2 för 30 kr"),
+      deal("Willys", "disk", "Handdiskmedel", "29,90 kr/st"),
+      deal("Willys", "maskindisk", "Maskindiskmedel", "69,90 kr/st"),
+    ];
+    const offersOn = (text: string) =>
+      buildView(run([{ type: "putItems", items: [item("x", text)] }]), NO_FILTERS, matcher, dairy)
+        .departments[0].items[0].deals.map((d) => d.title);
+
+    expect(offersOn("Kvarg")).toEqual(["Kesella kvarg naturell"]);
+    expect(offersOn("Yoghurt naturell")).toEqual(["Turkisk yoghurt"]);
+    // The general word gets the specific kinds that contain it, but not unrelated ones.
+    expect(offersOn("Ost")).toEqual(["Hushållsost"]);
+    expect(offersOn("Mozzarella")).toEqual(["Mozzarella"]);
+    expect(offersOn("Diskmedel")).toEqual(["Handdiskmedel"]);
+    expect(offersOn("Disktabletter")).toEqual([]);
+  });
+
+  it("only uses the chains the list follows", () => {
+    const willysOnly = applyOp(s, { type: "setChain", chain: "Hemköp", on: false });
+    const v = buildView(willysOnly, NO_FILTERS, matcher, deals);
+    expect(v.departments.flatMap((d) => d.items).find((x) => x.item.id === "1")!.deals).toHaveLength(1);
+    expect([...v.deals.relevant, ...v.deals.others].every((r) => r.deal.chain === "Willys")).toBe(true);
+    const none = applyOp(willysOnly, { type: "setChain", chain: "Willys", on: false });
+    expect(buildView(none, NO_FILTERS, matcher, deals).dealCount).toBe(0);
+  });
+
+  it("puts offers on what the list has or usually buys first", () => {
+    const v = buildView(s, NO_FILTERS, matcher, deals);
+    expect(v.deals.relevant.map((r) => [r.deal.title, r.inList])).toEqual([
+      ["Bryggkaffe", true],
+      ["Kaffe", true],
+      ["Bananer", false],
+    ]);
+    // Avokado is bought already, so its offer is no longer about this trip.
+    expect(v.deals.others.map((r) => r.deal.title)).toEqual(["Avokado 3-pack", "Tomtebloss"]);
+    expect(v.deals.newCount).toBe(1);
+  });
+
+  describe("exploring", () => {
+    const rows = buildView(s, NO_FILTERS, matcher, deals).deals.all;
+    const titles = (e: ReturnType<typeof exploreDeals>) => e.groups.map((g) => [g.department?.name ?? "För er", g.rows.map((r) => r.deal.title)]);
+
+    it("starts with offers for this list", () => {
+      expect(titles(exploreDeals(rows, "for-you", ""))).toEqual([["För er", ["Bananer", "Bryggkaffe", "Kaffe"]]]);
+    });
+
+    it("groups everything by department, with unknown products under Övrigt", () => {
+      expect(titles(exploreDeals(rows, "all", ""))).toEqual([
+        ["Frukt & grönt", ["Avokado 3-pack", "Bananer"]],
+        ["Skafferi", ["Bryggkaffe", "Kaffe"]],
+        ["Övrigt", ["Tomtebloss"]],
+      ]);
+    });
+
+    it("shows one department", () => {
+      expect(titles(exploreDeals(rows, "skafferi", ""))).toEqual([["Skafferi", ["Bryggkaffe", "Kaffe"]]]);
+    });
+
+    it("counts what each choice would show", () => {
+      expect(exploreDeals(rows, "all", "").counts.map((c) => `${c.label} ${c.count}`)).toEqual([
+        "För er 3",
+        "Alla 5",
+        "Frukt & grönt 2",
+        "Skafferi 2",
+        "Övrigt 1",
+      ]);
+    });
+
+    it("searches every offer, forgiving a typo, even from the for-you view", () => {
+      const e = exploreDeals(rows, "for-you", "avokaod");
+      expect(titles(e)).toEqual([["Frukt & grönt", ["Avokado 3-pack"]]]);
+      expect(e.total).toBe(1);
+      expect(exploreDeals(rows, "all", "hemköp").total).toBe(2);
+      expect(exploreDeals(rows, "all", "xyzzy").groups).toEqual([]);
+    });
   });
 });

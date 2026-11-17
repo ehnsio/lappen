@@ -1,0 +1,31 @@
+name: Weekly deals
+
+# The stores' robots.txt asks for visits between 04:00 and 08:45 UTC.
+# Offers change on Mondays, so this runs early Monday inside that window.
+on:
+  schedule:
+    - cron: "15 5 * * 1"
+  workflow_dispatch:
+    inputs:
+      chains:
+        description: Chains to import, separated by spaces
+        default: Willys Hemköp
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # One request per chain per week. Hemköp's terms of use limit its content to
+      # personal use and its robots.txt disallows this URL pattern; the owner has chosen
+      # to include it. Remove a chain here if the store asks.
+      - run: pnpm deals:import ${{ inputs.chains || 'Willys Hemköp' }}
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}

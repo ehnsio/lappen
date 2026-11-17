@@ -1,19 +1,47 @@
 import { describe, expect, it } from "vitest";
 import { place } from "./classify";
 import { isDepartmentId } from "./departments";
-import { lev } from "./match";
+import { fuzzyIncludes, lev } from "./match";
 import { matcher, REGISTER } from "./register";
 import { fold } from "./text";
 
 describe("lev", () => {
   it("counts edits", () => {
     expect(lev("tvätmedel", "tvättmedel")).toBe(1);
-    expect(lev("kycklnig", "kyckling")).toBe(2);
+    // Two swapped letters are one slip, not two.
+    expect(lev("kycklnig", "kyckling")).toBe(1);
+    expect(lev("kvrag", "kvarg")).toBe(1);
+    expect(lev("mjölk", "mjöl")).toBe(1);
+    expect(lev("glass", "gurka")).toBe(4);
     expect(lev("ost", "ost")).toBe(0);
   });
 
   it("gives up early when lengths differ a lot", () => {
     expect(lev("ost", "ostbågar")).toBe(9);
+  });
+});
+
+describe("fuzzyIncludes", () => {
+  it.each([
+    ["kyckl", "Svensk kycklinginnerfilé"],
+    ["kycklnig", "Kycklingfilé"],
+    ["yogurt", "Turkisk yoghurt"],
+    ["kvrag", "Kesella kvarg naturell"],
+    ["riven ost", "Riven ost Garant"],
+    ["ost garant", "Riven ost Garant"],
+    ["zoegas", "Kaffe Zoégas"],
+    ["", "Vad som helst"],
+  ])("%j finds %j", (query, text) => {
+    expect(fuzzyIncludes(query, text)).toBe(true);
+  });
+
+  it.each([
+    ["ost", "Yoghurt"],
+    ["kaffe", "Kakao"],
+    ["riven kaffe", "Riven ost"],
+    ["must", "Senap"],
+  ])("%j does not find %j", (query, text) => {
+    expect(fuzzyIncludes(query, text)).toBe(false);
   });
 });
 
@@ -71,6 +99,10 @@ describe("matching free text", () => {
     // The examples on the canvas note.
     ["tvätmedel!", "tvattmedel", "stavning"],
     ["kycklnig", "kyckling", "stavning"],
+    ["kvrag", "kvarg", "stavning"],
+    ["yogurt", "yoghurt", "exakt"],
+    ["bannaner", "banan", "stavning"],
+    ["avocado 3 st", "avokado", "exakt"],
     // Inflections and compounds.
     ["gurkor", "gurka", "exakt"],
     ["citronerna", "citron", "böjning"],

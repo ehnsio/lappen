@@ -6,6 +6,7 @@ import type { Priority } from "@/core/text";
 import { PRIORITIES } from "@/core/types";
 import { placementNote, type ItemView } from "@/core/view";
 import { CheckIcon, NowBadge, PinIcon } from "../icons";
+import { DealLines } from "./deals";
 import { ItemTags } from "./tags";
 import type { ListController, LiveHint, Pending } from "./use-list";
 
@@ -243,7 +244,10 @@ export function ItemEditor({
             );
           })}
         </div>
+        {!compact && <DealLines deals={view.deals} boxed={false} />}
       </div>
+
+      {compact && <DealLines deals={view.deals} boxed />}
 
       {compact ? (
         <div className="flex items-center justify-between">
@@ -304,6 +308,17 @@ export function UndoBar({ list, className = "" }: { list: ListController; classN
 
 export function summary(list: ListController): string {
   return `${list.view.openCount} kvar · ${list.view.boughtCount} avbockade`;
+}
+
+/** A note next to the summary while changes have not reached the server. */
+export function OfflineNote({ list }: { list: ListController }) {
+  if (list.status !== "offline") return null;
+  return (
+    <span title="Ändringarna sparas på enheten och skickas när du är online igen." className="text-[#B05E00]">
+      {" "}
+      · offline, sparas här
+    </span>
+  );
 }
 
 export function markAllLabel(list: ListController): string {

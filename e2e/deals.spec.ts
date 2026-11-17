@@ -1,0 +1,144 @@
+import { expect, test, type Page } from "@playwright/test";
+
+const isMobile = () => test.info().project.name === "mobile";
+const newSlug = () => `e2e${Date.now()}${Math.floor(Math.random() * 1e9)}`;
+
+const deal = (chain: string, productKey: string | null, title: string, offer: string, memberOnly = false) => ({
+  chain,
+  productKey,
+  title,
+  offer,
+  memberOnly,
+  brand: null,
+  volume: null,
+  validTo: "2099-12-31",
+});
+const DEALS = [
+  deal("Willys", "kaffe", "Bryggkaffe", "2 för 89 kr"),
+  deal("Hemköp", "kaffe", "Kaffe", "2 för 129 kr", true),
+  {
+    ...deal("Willys", "banan", "Bananer", "19,90 kr/kg"),
+    description: "Klass 1",
+    comparePrice: "19,90 kr/kg",
+    regularPrice: "27,90 kr/kg",
+    limit: "Max 2 köp",
+    validFrom: "2026-11-16",
+  },
+  deal("Willys", null, "Tomtebloss", "3 för 30 kr"),
+];
+
+/** A list on a device that knows its name, with a fixed set of this week's deals. */
+async function openList(page: Page) {
+  await page.addInitScript(() => localStorage.setItem("lappen:name", "Testare"));
+  await page.route("**/api/deals", (route) => route.fulfill({ json: { deals: DEALS } }));
+  await page.goto(`/l/${newSlug()}`);
+  await expect(page.getByRole("heading", { name: "Hemma" })).toBeVisible();
+}
+
+async function add(page: Page, ...texts: string[]) {
+  if (isMobile()) await page.getByRole("button", { name: "Lägg till vara" }).click();
+  const field = page.getByLabel(isMobile() ? "Sök eller skriv vara" : "Lägg till vara");
+  for (const text of texts) {
+    await field.fill(text);
+    await field.press("Enter");
+  }
+  if (isMobile()) await page.getByRole("button", { name: "Klar" }).click();
+}
+
+/** The row of an unbought item on the list (not an offer with a similar name). */
+const row = (page: Page, text: string) =>
+  page.getByRole("listitem").filter({ has: page.getByRole("button", { name: `Bocka av ${text}`, exact: true }) });
+
+const openDeals = async (page: Page) => {
+  await page.getByRole("button", { name: isMobile() ? /^Kampanjer/ : /^Veckans kampanjer/ }).click();
+};
+const backToList = async (page: Page) => {
+  await page.getByRole("button", { name: isMobile() ? "Lista" : "Tillbaka till listan", exact: true }).click();
+};
+
+test("items on offer are marked, and the list can be narrowed to them", async ({ page }) => {
+  await openList(page);
+  await add(page, "Kaffe mellanrost", "Mjölk");
+
+  const kaffe = row(page, "Kaffe mellanrost");
+  await expect(kaffe).toContainText("Willys 2 för 89 kr");
+  await expect(kaffe).toContainText("+1");
+  await expect(row(page, "Mjölk")).not.toContainText("Kampanj");
+
+  await page.getByRole("button", { name: isMobile() ? /^Kampanj 1/ : /^På kampanj/ }).click();
+  await expect(page.getByText("1 kvar · 0 avbockade")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Bocka av Mjölk" })).toBeHidden();
+
+  // The editor lists every offer on the item.
+  await page.getByRole("button", { name: "Ändra Kaffe mellanrost" }).click();
+  const editor = page.getByRole("dialog", { name: "Ändra vara" });
+  await expect(editor).toContainText("På kampanj");
+  await expect(editor).toContainText("2 för 129 kr");
+  await expect(editor).toContainText("(medlem)");
+});
+
+test("exploring offers: for this list, by department, and by search", async ({ page }) => {
+  await openList(page);
+  await add(page, "Kaffe");
+  await openDeals(page);
+  const chip = (name: RegExp) => page.getByRole("group", { name: "Visa" }).getByRole("button", { name });
+  const offers = (group: string) => page.getByRole("list", { name: group }).getByRole("listitem");
+
+  // It opens on what concerns this list.
+  await expect(chip(/^För er 2/)).toHaveAttribute("aria-pressed", "true");
+  await expect(offers("För er")).toHaveCount(2);
+
+  // Everything, grouped by where it is in the store.
+  await chip(/^Alla 4/).click();
+  await expect(offers("Skafferi")).toHaveCount(2);
+  await expect(offers("Frukt & grönt")).toHaveCount(1);
+  await expect(offers("Övrigt")).toContainText("Tomtebloss");
+
+  await chip(/^Frukt & grönt 1/).click();
+  await expect(offers("Skafferi")).toHaveCount(0);
+
+  // Search looks through everything and forgives a typo.
+  await page.getByLabel("Sök bland kampanjer").fill("tomteblsos");
+  await expect(chip(/^Alla 1/)).toBeVisible();
+  await page.getByRole("button", { name: /^Alla 1/ }).click();
+  await expect(offers("Övrigt")).toHaveCount(1);
+  await page.getByLabel("Sök bland kampanjer").fill("finns inte");
+  await expect(page.getByText("Inga kampanjer matchar ”finns inte”.")).toBeVisible();
+});
+
+test("an offer shows its details and can be put on the list", async ({ page }) => {
+  await openList(page);
+  await add(page, "Kaffe");
+  await openDeals(page);
+  await page.getByRole("group", { name: "Visa" }).getByRole("button", { name: /^Alla/ }).click();
+
+  await page.getByRole("button", { name: /^Visa Bananer/ }).click();
+  const detail = page.getByRole("dialog", { name: "Kampanj: Bananer" });
+  await expect(detail).toContainText("19,90 kr/kg");
+  await expect(detail).toContainText("Klass 1");
+  await expect(detail).toContainText("Jämförpris");
+  await expect(detail).toContainText("Max 2 köp");
+  await detail.getByRole("button", { name: "Lägg till i listan" }).click();
+
+  await expect(page.getByRole("status")).toContainText("Bananer tillagd");
+  // Bananas are on the list now, so their offer concerns this list.
+  await expect(page.getByRole("group", { name: "Visa" }).getByRole("button", { name: /^För er 3/ })).toBeVisible();
+
+  // Turning off a chain removes its offers everywhere.
+  await page.getByRole("button", { name: "Hemköp", pressed: true }).click();
+  await expect(page.getByRole("group", { name: "Visa" }).getByRole("button", { name: /^För er 2/ })).toBeVisible();
+  await backToList(page);
+  await expect(row(page, "Kaffe")).not.toContainText("+1");
+  await expect(page.getByRole("button", { name: "Bocka av Bananer" })).toBeVisible();
+});
+
+test("with no chain chosen there are no deals", async ({ page }) => {
+  await openList(page);
+  await add(page, "Kaffe");
+  await openDeals(page);
+  await page.getByRole("button", { name: "Hemköp", pressed: true }).click();
+  await page.getByRole("button", { name: "Willys", pressed: true }).click();
+  await expect(page.getByRole("main").getByText("Välj minst en butik.")).toBeVisible();
+  await backToList(page);
+  await expect(row(page, "Kaffe")).not.toContainText("Willys");
+});

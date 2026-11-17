@@ -3,10 +3,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { place } from "@/core/classify";
 import { DEPARTMENT_BY_ID, type DepartmentId } from "@/core/departments";
-import type { ListState, Op } from "@/core/ops";
+import { chainsOf, type ListState, type Op } from "@/core/ops";
 import { matcher } from "@/core/register";
-import { parseText, type Priority } from "@/core/text";
-import type { Item, Tag } from "@/core/types";
+import { parseText, shoppingDay, type Priority } from "@/core/text";
+import type { Deal, Item, Tag } from "@/core/types";
 import {
   buildView,
   NO_FILTERS,
@@ -16,8 +16,9 @@ import {
   type ListView,
   type Suggestion,
 } from "@/core/view";
-import { newId, rememberList } from "@/store/device";
-import { listStore, useListState } from "@/store/list-store";
+import { newId, rememberList, useDeviceName } from "@/store/device";
+import { useDeals } from "@/store/deals";
+import { listStore, useListSnapshot, type SyncStatus } from "@/store/list-store";
 
 export interface Toast {
   text: string;
@@ -42,7 +43,12 @@ export interface LiveHint {
 }
 
 export interface ListController {
+  slug: string;
   state: ListState;
+  status: SyncStatus;
+  /** The name this device signs check-offs with; empty if not given yet. */
+  myName: string;
+  rename(name: string): void;
   view: ListView;
   filters: Filters;
   query: string;
@@ -74,6 +80,12 @@ export interface ListController {
   toggleHidden(tagId: string): void;
   togglePrio(prio: Priority): void;
   toggleOnlyNow(): void;
+  toggleOnlyDeals(): void;
+  /** The chains whose deals this list shows. Shared with everyone on the list. */
+  chains: string[];
+  setChain(chain: string, on: boolean): void;
+  /** Put the product of an offer on the list. */
+  addDeal(deal: Deal): void;
   /** Back to the whole list. Hidden dishes and priorities stay hidden. */
   clearFilters(): void;
   /** Show everything, hidden dishes and priorities included. */
@@ -97,7 +109,9 @@ const toggle = <T,>(list: T[], value: T): T[] =>
   list.includes(value) ? list.filter((v) => v !== value) : [...list, value];
 
 export function useListController(slug: string): ListController | null {
-  const state = useListState(slug);
+  const snapshot = useListSnapshot(slug);
+  const state = snapshot?.state ?? null;
+  const myName = useDeviceName();
   const [filters, setFilters] = useState<Filters>(NO_FILTERS);
   const [query, setQuery] = useState("");
   const [pending, setPending] = useState<Pending | null>(null);
@@ -105,7 +119,11 @@ export function useListController(slug: string): ListController | null {
   const [toast, setToast] = useState<Toast | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
-  const view = useMemo(() => (state ? buildView(state, filters, matcher) : null), [state, filters]);
+  const deals = useDeals();
+  const view = useMemo(
+    () => (state ? buildView(state, filters, matcher, deals) : null),
+    [state, filters, deals],
+  );
   const sugs = useMemo(() => (state ? suggestions(state, query) : []), [state, query]);
 
   const name = state?.name;
@@ -115,18 +133,35 @@ export function useListController(slug: string): ListController | null {
 
   useEffect(() => () => clearTimeout(toastTimer.current), []);
 
-  if (!state || !view) return null;
+  // Each morning, what was bought on an earlier day leaves the list and is counted
+  // under "Brukar köpa". It happens when someone has the list open, not on a timer on the server.
+  useEffect(() => {
+    if (!state) return;
+    const clearOld = () => {
+      const today = shoppingDay(new Date());
+      const stale = listStore(slug)
+        .get()
+        .state.items.some((i) => i.bought && shoppingDay(i.bought.at) < today);
+      if (stale) listStore(slug).dispatch({ type: "clearBought", at: new Date().toISOString(), beforeDay: today });
+    };
+    clearOld();
+    document.addEventListener("visibilitychange", clearOld);
+    return () => document.removeEventListener("visibilitychange", clearOld);
+  }, [slug, state]);
+
+  if (!snapshot || !state || !view) return null;
 
   const store = listStore(slug);
-  const find = (id: string) => store.get().items.find((i) => i.id === id);
+  const find = (id: string) => store.get().state.items.find((i) => i.id === id);
 
   const showToast = (next: Toast) => {
     setToast(next);
     clearTimeout(toastTimer.current);
     toastTimer.current = setTimeout(() => setToast(null), TOAST_MS);
   };
-  // "Du" until the device has a name; the name prompt arrives with sharing.
-  const boughtNow = () => ({ by: "Du", at: new Date().toISOString() });
+  /** Marks a putItems as a person adding to the list, which is what "Brukar köpa" counts. */
+  const addedNow = () => ({ added: true, at: new Date().toISOString() });
+  const boughtNow = () => ({ by: myName, at: new Date().toISOString() });
 
   const target = state.tags.find((t) => t.id === targetId) ?? null;
   const typed = parseText(query);
@@ -143,7 +178,11 @@ export function useListController(slug: string): ListController | null {
   const typedLower = typed.text.toLowerCase();
 
   return {
+    slug,
     state,
+    status: snapshot.status,
+    myName,
+    rename: (name) => store.dispatch({ type: "setName", name }),
     view,
     filters,
     query,
@@ -156,23 +195,28 @@ export function useListController(slug: string): ListController | null {
 
     add(raw) {
       const tagId = target?.id ?? null;
-      const plan = planAdd(raw, store.get(), matcher, tagId);
+      const plan = planAdd(raw, store.get().state, matcher, tagId);
       if (plan.kind === "empty") return;
       setQuery("");
       // An unanswered question must not swallow what was typed: it goes to Osorterat.
       if (pending) {
-        store.dispatch({ type: "putItems", items: [newItem(pending.text, pending.prio, "okand", pending.tagId)] });
+        store.dispatch({
+          type: "putItems",
+          items: [newItem(pending.text, pending.prio, "okand", pending.tagId)],
+          ...addedNow(),
+        });
       }
       setPending(null);
       if (plan.kind === "ask") setPending({ text: plan.text, prio: plan.prio, tagId });
       else if (plan.kind === "existing") store.dispatch({ type: "putItems", items: [plan.item] });
-      else store.dispatch({ type: "putItems", items: [newItem(plan.text, plan.prio, null, tagId)] });
+      else store.dispatch({ type: "putItems", items: [newItem(plan.text, plan.prio, null, tagId)], ...addedNow() });
     },
 
     resolvePending(cat) {
       if (!pending) return;
       setPending(null);
       const add: Op = { type: "putItems", items: [newItem(pending.text, pending.prio, cat ?? "okand", pending.tagId)],
+        ...addedNow(),
       };
       if (cat) store.dispatch(add, { type: "learn", text: pending.text, cat });
       else store.dispatch(add);
@@ -218,7 +262,7 @@ export function useListController(slug: string): ListController | null {
     },
 
     clearBought() {
-      const before = store.get().items.filter((i) => i.bought);
+      const before = store.get().state.items.filter((i) => i.bought);
       if (before.length === 0) return;
       store.dispatch({ type: "clearBought", at: new Date().toISOString() });
       showToast({
@@ -243,7 +287,7 @@ export function useListController(slug: string): ListController | null {
     },
 
     removeTag(id) {
-      const before = store.get();
+      const before = store.get().state;
       const tag = before.tags.find((t) => t.id === id);
       if (!tag) return;
       store.dispatch({ type: "removeTag", id });
@@ -275,8 +319,17 @@ export function useListController(slug: string): ListController | null {
       })),
     togglePrio: (prio) => setFilters((f) => ({ ...f, hiddenPrios: toggle(f.hiddenPrios, prio) })),
     toggleOnlyNow: () => setFilters((f) => ({ ...f, onlyNow: !f.onlyNow })),
+    toggleOnlyDeals: () => setFilters((f) => ({ ...f, onlyDeals: !f.onlyDeals })),
+    chains: chainsOf(state),
+    setChain: (chain, on) => store.dispatch({ type: "setChain", chain, on }),
+    addDeal(deal) {
+      // An offer the register does not know has no department: it lands in Osorterat.
+      const item = newItem(deal.title, 2, deal.productKey ? null : "okand", null);
+      store.dispatch({ type: "putItems", items: [item], ...addedNow() });
+      showToast({ text: `${deal.title} tillagd`, undo: [{ type: "removeItems", ids: [item.id] }] });
+    },
     clearFilters() {
-      setFilters((f) => ({ ...f, onlyNow: false, focus: [] }));
+      setFilters((f) => ({ ...f, onlyNow: false, onlyDeals: false, focus: [] }));
       setTargetId(null);
     },
     resetFilters() {
@@ -293,7 +346,8 @@ export function useListController(slug: string): ListController | null {
   };
 }
 
-/** "17:42" in the device's time zone. */
-export function clock(iso: string): string {
-  return new Date(iso).toLocaleTimeString("sv-SE", { hour: "2-digit", minute: "2-digit" });
+/** "Sambon 17:42", or "Du 17:38" for what this device checked off. Times are in the device's time zone. */
+export function boughtLabel(bought: { by: string; at: string }, myName: string): string {
+  const who = !bought.by ? "Någon" : bought.by === myName ? "Du" : bought.by;
+  return `${who} ${new Date(bought.at).toLocaleTimeString("sv-SE", { hour: "2-digit", minute: "2-digit" })}`;
 }

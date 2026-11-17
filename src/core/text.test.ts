@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fold, norm, parseText, tokenize } from "./text";
+import { fold, norm, parseText, shoppingDay, tokenize } from "./text";
 
 describe("parseText", () => {
   it("keeps the text as written and capitalises it", () => {
@@ -48,5 +48,18 @@ describe("tokenize", () => {
   it("drops numbers, punctuation and single letters", () => {
     expect(tokenize("Krosade tomater x2")).toEqual(["krosade", "tomater"]);
     expect(tokenize("Kycklingfile – en stor")).toEqual(["kycklingfile", "en", "stor"]);
+  });
+});
+
+describe("shoppingDay", () => {
+  it("runs from 04:00 to 04:00 Swedish time", () => {
+    expect(shoppingDay("2026-11-17T02:59:00Z")).toBe("2026-11-16"); // 03:59 in Sweden
+    expect(shoppingDay("2026-11-17T03:00:00Z")).toBe("2026-11-17"); // 04:00 in Sweden
+    expect(shoppingDay("2026-11-17T22:30:00Z")).toBe("2026-11-17"); // 23:30 in Sweden
+  });
+
+  it("follows summer time", () => {
+    expect(shoppingDay("2026-07-01T01:59:00Z")).toBe("2026-06-30"); // 03:59 in Sweden
+    expect(shoppingDay("2026-07-01T02:00:00Z")).toBe("2026-07-01"); // 04:00 in Sweden
   });
 });

@@ -50,6 +50,39 @@ export const PRIORITIES: Readonly<
   3: { label: "Kan vänta", short: "Sen" },
 };
 
-/** Supermarket chains that deals are collected for. */
+/** Supermarket chains Lappen knows about. */
 export const CHAINS = ["Willys", "Hemköp", "Lidl", "ICA", "Coop"] as const;
 export type Chain = (typeof CHAINS)[number];
+
+/** The chains deals are actually collected for today: the ones a list can pick from. */
+export const DEAL_CHAINS: readonly Chain[] = ["Willys", "Hemköp"];
+
+/** One offer from a chain this week. */
+export interface Deal {
+  chain: string;
+  /** Register product the offer is for, or null if the title was not recognised. */
+  productKey: string | null;
+  title: string;
+  brand: string | null;
+  volume: string | null;
+  /** As shown to people: "2 för 89 kr". */
+  offer: string;
+  /** Only for members of the chain's loyalty programme. */
+  memberOnly: boolean;
+  /** Last day of the offer, ISO date. */
+  validTo: string;
+  /** First day of the offer, ISO date. */
+  validFrom?: string;
+  /** Product picture on the store's own image server. */
+  image?: string | null;
+  /** The store's small print: "flera sorter, malet, gäller ej ekologiskt". */
+  description?: string | null;
+  /** Price per kilo or litre at the offer: "139,80 kr/kg". */
+  comparePrice?: string | null;
+  /** What it costs without the offer: "78,90 kr/st". */
+  regularPrice?: string | null;
+  /** "Spara 9 kr". */
+  save?: string | null;
+  /** "Max 3 köp". */
+  limit?: string | null;
+}

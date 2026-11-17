@@ -1,0 +1,1123 @@
+{
+ "results": [
+  {
+   "offlinePromotionLowestHistoricalPrice": null,
+   "showGoodPriceIcon": false,
+   "manufacturer": "PICADELI",
+   "image": {
+    "imageType": "PRIMARY",
+    "format": "product",
+    "url": "https://res.cloudinary.com/willys-eu/image/upload/w_198,h_198,c_fill,f_auto,q_auto/v1/promotionImagesWillys/27104431570974",
+    "altText": null,
+    "galleryIndex": null,
+    "width": null
+   },
+   "solrSearchScore": 320.88623,
+   "potentialPromotions": [
+    {
+     "validUntil": 1795388399000,
+     "mainProductCode": "101186592_KG",
+     "discountPrice": null,
+     "splashTitleText": "",
+     "realMixAndMatch": false,
+     "qualifyingCount": null,
+     "comparePrice": "109:00 kr/kg",
+     "brands": [
+      "PICADELI"
+     ],
+     "cartLabel": "109/kg",
+     "timesUsed": null,
+     "conditionLabel": null,
+     "rewardLabel": "109/kg",
+     "textLabel": "",
+     "redeemLimitLabel": "Max 3 köp",
+     "promotionRedeemLimit": 3,
+     "promotionPercentage": null,
+     "promotionType": "SubtotalOrderPromotion",
+     "startDate": "16/11-2026",
+     "textLabelGenerated": "",
+     "weightVolume": null,
+     "sorting": null,
+     "redeemLimit": 3,
+     "productCodes": null,
+     "campaignType": "LOYALTY",
+     "textLabelManual": null,
+     "offerStatus": null,
+     "promotionTheme": {
+      "code": "Z020",
+      "visible": null
+     },
+     "savePrice": "Spara 20,00 kr",
+     "code": "2500325734",
+     "threshold": null,
+     "price": null,
+     "endDate": "22/11-2026",
+     "name": "Salladsbar",
+     "priority": null,
+     "description": "Max 1 kg vid 3 köptillfällen"
+    }
+   ],
+   "ranking": 320.8862348021,
+   "promotionProductOrdinaryComparePrice": null,
+   "promotionProductOrdinaryComparePriceUnit": null,
+   "productBasketType": {
+    "code": "VIKT",
+    "type": "ProductBasketTypeEnum"
+   },
+   "energyDeclaration": null,
+   "inactivePotentialPromotions": [],
+   "googleAnalyticsCategory": "",
+   "displayVolume": null,
+   "priceNoUnit": "129,00",
+   "originalImage": {
+    "imageType": "PRIMARY",
+    "format": "original",
+    "url": "https://res.cloudinary.com/willys-eu/image/upload/f_auto,q_auto/v1/promotionImagesWillys/27104431570974",
+    "altText": null,
+    "galleryIndex": null,
+    "width": null
+   },
+   "priceUnit": "kr/kg",
+   "online": false,
+   "lowestHistoricalPrice": null,
+   "title": "2647 W+ SALLADSBAREN WIL",
+   "price": "129,00 kr",
+   "thumbnail": {
+    "imageType": "PRIMARY",
+    "format": "thumbnail",
+    "url": "https://res.cloudinary.com/willys-eu/image/upload/w_100,h_100,c_fill,f_auto,q_auto/v1/promotionImagesWillys/27104431570974",
+    "altText": null,
+    "galleryIndex": null,
+    "width": null
+   },
+   "labels": null,
+   "name": "Salladsbar"
+  },
+  {
+   "offlinePromotionLowestHistoricalPrice": "106,90 kr/kg",
+   "showGoodPriceIcon": false,
+   "manufacturer": "ARLA",
+   "image": {
+    "imageType": "PRIMARY",
+    "format": "product",
+    "url": "https://assets.axfood.se/image/upload/f_auto,t_200/02340375300007_C1C1_s05",
+    "altText": null,
+    "galleryIndex": null,
+    "width": null
+   },
+   "solrSearchScore": 320.88623,
+   "potentialPromotions": [
+    {
+     "validUntil": 1795388399000,
+     "mainProductCode": "101197478_KG",
+     "discountPrice": null,
+     "splashTitleText": "Kampanj",
+     "realMixAndMatch": false,
+     "qualifyingCount": null,
+     "comparePrice": "69:90 kr/kg",
+     "brands": [
+      "ARLA"
+     ],
+     "cartLabel": "69,90/kg",
+     "timesUsed": null,
+     "conditionLabel": null,
+     "rewardLabel": "69,90/kg",
+     "textLabel": "",
+     "redeemLimitLabel": "Max 2 köp",
+     "promotionRedeemLimit": 2,
+     "promotionPercentage": null,
+     "promotionType": "SubtotalOrderPromotion",
+     "startDate": "16/11-2026",
+     "textLabelGenerated": "",
+     "weightVolume": "Ca 2,2kg",
+     "sorting": null,
+     "redeemLimit": 2,
+     "productCodes": null,
+     "campaignType": "LOYALTY",
+     "textLabelManual": null,
+     "offerStatus": null,
+     "promotionTheme": {
+      "code": "Z060",
+      "visible": null
+     },
+     "savePrice": "Spara 37,00 kr",
+     "code": "2500325844",
+     "threshold": null,
+     "price": null,
+     "endDate": "22/11-2026",
+     "name": "Hushållsost",
+     "priority": null,
+     "description": null
+    }
+   ],
+   "ranking": 320.88623086994,
+   "promotionProductOrdinaryComparePrice": null,
+   "promotionProductOrdinaryComparePriceUnit": null,
+   "productBasketType": {
+    "code": "VIKT",
+    "type": "ProductBasketTypeEnum"
+   },
+   "energyDeclaration": null,
+   "inactivePotentialPromotions": [],
+   "googleAnalyticsCategory": "",
+   "displayVolume": "Ca 2,2kg",
+   "priceNoUnit": "106,90",
+   "originalImage": {
+    "imageType": "PRIMARY",
+    "format": "original",
+    "url": "https://assets.axfood.se/image/upload/f_auto/02340375300007_C1C1_s05",
+    "altText": null,
+    "galleryIndex": null,
+    "width": null
+   },
+   "priceUnit": "kr/kg",
+   "online": false,
+   "lowestHistoricalPrice": null,
+   "title": "2647 W+ LOJALITET WIL",
+   "price": "106,90 kr",
+   "thumbnail": {
+    "imageType": "PRIMARY",
+    "format": "thumbnail",
+    "url": "https://assets.axfood.se/image/upload/f_auto,t_100/02340375300007_C1C1_s05",
+    "altText": null,
+    "galleryIndex": null,
+    "width": null
+   },
+   "labels": null,
+   "name": "Hushållsost"
+  },
+  {
+   "offlinePromotionLowestHistoricalPrice": null,
+   "showGoodPriceIcon": false,
+   "manufacturer": "GARANT",
+   "image": {
+    "imageType": "PRIMARY",
+    "format": "product",
+    "url": "https://assets.axfood.se/image/upload/f_auto,t_200/07340045504167_C1N1_s02",
+    "altText": null,
+    "galleryIndex": null,
+    "width": null
+   },
+   "solrSearchScore": 320.87625,
+   "potentialPromotions": [
+    {
+     "validUntil": 1795042799000,
+     "mainProductCode": "101106287_ST",
+     "discountPrice": null,
+     "splashTitleText": "Kampanj",
+     "realMixAndMatch": false,
+     "qualifyingCount": 1,
+     "comparePrice": "139:80 kr/kg",
+     "brands": [
+      "GARANT"
+     ],
+     "cartLabel": "69,90/st ",
+     "timesUsed": null,
+     "conditionLabel": null,
+     "rewardLabel": "69,90/st",
+     "textLabel": "",
+     "redeemLimitLabel": "Max 3 köp",
+     "promotionRedeemLimit": 3,
+     "promotionPercentage": null,
+     "promotionType": "MixMatchPricePromotion",
+     "startDate": "16/11-2026",
+     "textLabelGenerated": "",
+     "weightVolume": "500g",
+     "sorting": null,
+     "redeemLimit": 3,
+     "productCodes": null,
+     "campaignType": "LOYALTY",
+     "textLabelManual": null,
+     "offerStatus": null,
+     "promotionTheme": {
+      "code": "Z061",
+      "visible": null
+     },
+     "savePrice": "Spara 9,00 kr",
+     "code": "2500329953",
+     "threshold": null,
+     "price": 69.9,
+     "endDate": "18/11-2026",
+     "name": "Svensk nötfärs",
+     "priority": null,
+     "description": "Sverige • 12% • Gäller endast 16-18 november"
+    }
+   ],
+   "ranking": 320.87624397714,
+   "promotionProductOrdinaryComparePrice": null,
+   "promotionProductOrdinaryComparePriceUnit": null,
+   "productBasketType": {
+    "code": "ST",
+    "type": "ProductBasketTypeEnum"
+   },
+   "energyDeclaration": null,
+   "inactivePotentialPromotions": [],
+   "googleAnalyticsCategory": "",
+   "displayVolume": "500g",
+   "priceNoUnit": "78,90",
+   "originalImage": {
+    "imageType": "PRIMARY",
+    "format": "original",
+    "url": "https://assets.axfood.se/image/upload/f_auto/07340045504167_C1N1_s02",
+    "altText": null,
+    "galleryIndex": null,
+    "width": null
+   },
+   "priceUnit": "kr/st",
+   "online": false,
+   "lowestHistoricalPrice": null,
+   "title": "2647 W+ LOJALITET SIDA 1 MÅN-ONS WIL",
+   "price": "78,90 kr",
+   "thumbnail": {
+    "imageType": "PRIMARY",
+    "format": "thumbnail",
+    "url": "https://assets.axfood.se/image/upload/f_auto,t_100/07340045504167_C1N1_s02",
+    "altText": null,
+    "galleryIndex": null,
+    "width": null
+   },
+   "labels": [
+    "swedish_flag",
+    "meat_from_sweden"
+   ],
+   "name": "Svensk nötfärs"
+  },
+  {
+   "offlinePromotionLowestHistoricalPrice": null,
+   "showGoodPriceIcon": false,
+   "manufacturer": "SVERIGE",
+   "image": {
+    "imageType": "PRIMARY",
+    "format": "product",
+    "url": "https://assets.axfood.se/image/upload/f_auto,t_200/07311042010128_C1L1_s01",
+    "altText": null,
+    "galleryIndex": null,
+    "width": null
+   },
+   "solrSearchScore": 320.86627,
+   "potentialPromotions": [
+    {
+     "validUntil": 1795388399000,
+     "mainProductCode": "101301935_ST",
+     "discountPrice": null,
+     "splashTitleText": "",
+     "realMixAndMatch": false,
+     "qualifyingCount": 1,
+     "comparePrice": "11:00 kr/kg",
+     "brands": [
+      "SVERIGE"
+     ],
+     "cartLabel": "9,90/st ",
+     "timesUsed": null,
+     "conditionLabel": null,
+     "rewardLabel": "9,90/st",
+     "textLabel": "",
+     "redeemLimitLabel": "Max 3 köp",
+     "promotionRedeemLimit": 3,
+     "promotionPercentage": null,
+     "promotionType": "MixMatchPricePromotion",
+     "startDate": "16/11-2026",
+     "textLabelGenerated": "",
+     "weightVolume": "Styck",
+     "sorting": null,
+     "redeemLimit": 3,
+     "productCodes": null,
+     "campaignType": "GENERAL",
+     "textLabelManual": null,
+     "offerStatus": null,
+     "promotionTheme": {
+      "code": "Z084",
+      "visible": null
+     },
+     "savePrice": null,
+     "code": "2500334438",
+     "threshold": null,
+     "price": 9.9,
+     "endDate": "22/11-2026",
+     "name": "Potatis 900g",
+     "priority": null,
+     "description": "Klass 1 • Fast • Mjölig"
+    }
+   ],
+   "ranking": 320.86626036114,
+   "promotionProductOrdinaryComparePrice": null,
+   "promotionProductOrdinaryComparePriceUnit": null,
+   "productBasketType": {
+    "code": "ST",
+    "type": "ProductBasketTypeEnum"
+   },
+   "energyDeclaration": null,
+   "inactivePotentialPromotions": [],
+   "googleAnalyticsCategory": "",
+   "displayVolume": "Styck",
+   "priceNoUnit": "16,90",
+   "originalImage": {
+    "imageType": "PRIMARY",
+    "format": "original",
+    "url": "https://assets.axfood.se/image/upload/f_auto/07311042010128_C1L1_s01",
+    "altText": null,
+    "galleryIndex": null,
+    "width": null
+   },
+   "priceUnit": "kr/st",
+   "online": false,
+   "lowestHistoricalPrice": null,
+   "title": "2647 F&G + BLOMMOR DR WIL",
+   "price": "16,90 kr",
+   "thumbnail": {
+    "imageType": "PRIMARY",
+    "format": "thumbnail",
+    "url": "https://assets.axfood.se/image/upload/f_auto,t_100/07311042010128_C1L1_s01",
+    "altText": null,
+    "galleryIndex": null,
+    "width": null
+   },
+   "labels": [
+    "swedish_flag",
+    "from_sweden",
+    "keyhole"
+   ],
+   "name": "Potatis 900g"
+  },
+  {
+   "offlinePromotionLowestHistoricalPrice": "52,90 kr/kg",
+   "showGoodPriceIcon": false,
+   "manufacturer": "DALSJÖFORS",
+   "image": {
+    "imageType": "PRIMARY",
+    "format": "product",
+    "url": "https://assets.axfood.se/image/upload/f_auto,t_200/02330142100008_C1N1_s01",
+    "altText": null,
+    "galleryIndex": null,
+    "width": null
+   },
+   "solrSearchScore": 320.85623,
+   "potentialPromotions": [
+    {
+     "validUntil": 1795388399000,
+     "mainProductCode": "101779192_KG",
+     "discountPrice": null,
+     "splashTitleText": "Kampanj",
+     "realMixAndMatch": false,
+     "qualifyingCount": null,
+     "comparePrice": "29:90 kr/kg",
+     "brands": [
+      "DALSJÖFORS"
+     ],
+     "cartLabel": "29,90/kg",
+     "timesUsed": null,
+     "conditionLabel": null,
+     "rewardLabel": "29,90/kg",
+     "textLabel": "",
+     "redeemLimitLabel": "Max 3 köp",
+     "promotionRedeemLimit": 3,
+     "promotionPercentage": null,
+     "promotionType": "SubtotalOrderPromotion",
+     "startDate": "16/11-2026",
+     "textLabelGenerated": "",
+     "weightVolume": "Ca 3,2kg",
+     "sorting": null,
+     "redeemLimit": 3,
+     "productCodes": null,
+     "campaignType": "LOYALTY",
+     "textLabelManual": null,
+     "offerStatus": null,
+     "promotionTheme": {
+      "code": "Z060",
+      "visible": null
+     },
+     "savePrice": "Spara 23,00 kr",
+     "code": "2500323076",
+     "threshold": null,
+     "price": null,
+     "endDate": "22/11-2026",
+     "name": "Fryst rimmad julskinka",
+     "priority": null,
+     "description": "Sverige • Begränsat parti"
+    }
+   ],
+   "ranking": 320.85622955922,
+   "promotionProductOrdinaryComparePrice": null,
+   "promotionProductOrdinaryComparePriceUnit": null,
+   "productBasketType": {
+    "code": "VIKT",
+    "type": "ProductBasketTypeEnum"
+   },
+   "energyDeclaration": null,
+   "inactivePotentialPromotions": [],
+   "googleAnalyticsCategory": "",
+   "displayVolume": "Ca 3,2kg",
+   "priceNoUnit": "52,90",
+   "originalImage": {
+    "imageType": "PRIMARY",
+    "format": "original",
+    "url": "https://assets.axfood.se/image/upload/f_auto/02330142100008_C1N1_s01",
+    "altText": null,
+    "galleryIndex": null,
+    "width": null
+   },
+   "priceUnit": "kr/kg",
+   "online": false,
+   "lowestHistoricalPrice": null,
+   "title": "2647 W+ LOJALITET WIL",
+   "price": "52,90 kr",
+   "thumbnail": {
+    "imageType": "PRIMARY",
+    "format": "thumbnail",
+    "url": "https://assets.axfood.se/image/upload/f_auto,t_100/02330142100008_C1N1_s01",
+    "altText": null,
+    "galleryIndex": null,
+    "width": null
+   },
+   "labels": [
+    "swedish_flag",
+    "meat_from_sweden"
+   ],
+   "name": "Fryst rimmad julskinka"
+  },
+  {
+   "offlinePromotionLowestHistoricalPrice": "99,00 kr/st",
+   "showGoodPriceIcon": false,
+   "manufacturer": "FIXA",
+   "image": {
+    "imageType": "PRIMARY",
+    "format": "product",
+    "url": "https://assets.axfood.se/image/upload/f_auto,t_200/07340083456466_C1L1_s02",
+    "altText": null,
+    "galleryIndex": null,
+    "width": null
+   },
+   "solrSearchScore": 320.84625,
+   "potentialPromotions": [
+    {
+     "validUntil": 1795388399000,
+     "mainProductCode": "101263170_ST",
+     "discountPrice": null,
+     "splashTitleText": "Kampanj",
+     "realMixAndMatch": false,
+     "qualifyingCount": 1,
+     "comparePrice": "2:66 kr/st",
+     "brands": [
+      "FIXA"
+     ],
+     "cartLabel": "79,90/st ",
+     "timesUsed": null,
+     "conditionLabel": null,
+     "rewardLabel": "79,90/st",
+     "textLabel": "",
+     "redeemLimitLabel": "Max 3 köp",
+     "promotionRedeemLimit": 3,
+     "promotionPercentage": null,
+     "promotionType": "MixMatchPricePromotion",
+     "startDate": "16/11-2026",
+     "textLabelGenerated": "",
+     "weightVolume": "30p",
+     "sorting": null,
+     "redeemLimit": 3,
+     "productCodes": null,
+     "campaignType": "LOYALTY",
+     "textLabelManual": null,
+     "offerStatus": null,
+     "promotionTheme": {
+      "code": "Z060",
+      "visible": null
+     },
+     "savePrice": null,
+     "code": "2500325816",
+     "threshold": null,
+     "price": 79.9,
+     "endDate": "22/11-2026",
+     "name": "Vita kronljus 30-pack",
+     "priority": null,
+     "description": "20cm"
+    }
+   ],
+   "ranking": 320.84624004498,
+   "promotionProductOrdinaryComparePrice": null,
+   "promotionProductOrdinaryComparePriceUnit": null,
+   "productBasketType": {
+    "code": "ST",
+    "type": "ProductBasketTypeEnum"
+   },
+   "energyDeclaration": null,
+   "inactivePotentialPromotions": [],
+   "googleAnalyticsCategory": "",
+   "displayVolume": "30p",
+   "priceNoUnit": "129,00",
+   "originalImage": {
+    "imageType": "PRIMARY",
+    "format": "original",
+    "url": "https://assets.axfood.se/image/upload/f_auto/07340083456466_C1L1_s02",
+    "altText": null,
+    "galleryIndex": null,
+    "width": null
+   },
+   "priceUnit": "kr/st",
+   "online": false,
+   "lowestHistoricalPrice": null,
+   "title": "2647 W+ LOJALITET WIL",
+   "price": "129,00 kr",
+   "thumbnail": {
+    "imageType": "PRIMARY",
+    "format": "thumbnail",
+    "url": "https://assets.axfood.se/image/upload/f_auto,t_100/07340083456466_C1L1_s02",
+    "altText": null,
+    "galleryIndex": null,
+    "width": null
+   },
+   "labels": [
+    "swan",
+    "environmental_facet"
+   ],
+   "name": "Vita kronljus 30-pack"
+  },
+  {
+   "offlinePromotionLowestHistoricalPrice": "66,90 kr/st",
+   "showGoodPriceIcon": false,
+   "manufacturer": "ELDORADO",
+   "image": {
+    "imageType": "PRIMARY",
+    "format": "product",
+    "url": "https://res.cloudinary.com/willys-eu/image/upload/w_198,h_198,c_fill,f_auto,q_auto/v1/promotionImagesWillys/27227846475806",
+    "altText": null,
+    "galleryIndex": null,
+    "width": null
+   },
+   "solrSearchScore": 320.8362,
+   "potentialPromotions": [
+    {
+     "validUntil": 1795388399000,
+     "mainProductCode": "101301928_ST",
+     "discountPrice": null,
+     "splashTitleText": "Kampanj",
+     "realMixAndMatch": false,
+     "qualifyingCount": 2,
+     "comparePrice": "63:57 kr/kg",
+     "brands": [
+      "ELDORADO"
+     ],
+     "cartLabel": "2 för 89,00",
+     "timesUsed": null,
+     "conditionLabel": "2 för",
+     "rewardLabel": "89,00",
+     "textLabel": "",
+     "redeemLimitLabel": "Max 2 köp",
+     "promotionRedeemLimit": 2,
+     "promotionPercentage": null,
+     "promotionType": "MixMatchPricePromotion",
+     "startDate": "16/11-2026",
+     "textLabelGenerated": "",
+     "weightVolume": "700g",
+     "sorting": null,
+     "redeemLimit": 2,
+     "productCodes": null,
+     "campaignType": "LOYALTY",
+     "textLabelManual": null,
+     "offerStatus": null,
+     "promotionTheme": {
+      "code": "Z060",
+      "visible": null
+     },
+     "savePrice": "Spara 44,80 kr",
+     "code": "2500330863",
+     "threshold": null,
+     "price": 89.0,
+     "endDate": "22/11-2026",
+     "name": "Kycklingkebab",
+     "priority": null,
+     "description": "Djupfryst"
+    }
+   ],
+   "ranking": 320.83622398866,
+   "promotionProductOrdinaryComparePrice": null,
+   "promotionProductOrdinaryComparePriceUnit": null,
+   "productBasketType": {
+    "code": "ST",
+    "type": "ProductBasketTypeEnum"
+   },
+   "energyDeclaration": null,
+   "inactivePotentialPromotions": [],
+   "googleAnalyticsCategory": "",
+   "displayVolume": "700g",
+   "priceNoUnit": "66,90",
+   "originalImage": {
+    "imageType": "PRIMARY",
+    "format": "original",
+    "url": "https://res.cloudinary.com/willys-eu/image/upload/f_auto,q_auto/v1/promotionImagesWillys/27227846475806",
+    "altText": null,
+    "galleryIndex": null,
+    "width": null
+   },
+   "priceUnit": "kr/st",
+   "online": false,
+   "lowestHistoricalPrice": null,
+   "title": "2647 W+ LOJALITET WIL",
+   "price": "66,90 kr",
+   "thumbnail": {
+    "imageType": "PRIMARY",
+    "format": "thumbnail",
+    "url": "https://res.cloudinary.com/willys-eu/image/upload/w_100,h_100,c_fill,f_auto,q_auto/v1/promotionImagesWillys/27227846475806",
+    "altText": null,
+    "galleryIndex": null,
+    "width": null
+   },
+   "labels": [
+    "keyhole",
+    "frozen"
+   ],
+   "name": "Kycklingkebab"
+  },
+  {
+   "offlinePromotionLowestHistoricalPrice": "59,90-99,90 kr/st",
+   "showGoodPriceIcon": false,
+   "manufacturer": "COCA-COLA ZERO • COCA-COLA",
+   "image": {
+    "imageType": "PRIMARY",
+    "format": "product",
+    "url": "https://assets.axfood.se/image/upload/f_auto,t_200/05449000273550_C1L1_s02",
+    "altText": null,
+    "galleryIndex": null,
+    "width": null
+   },
+   "solrSearchScore": 320.82623,
+   "potentialPromotions": [
+    {
+     "validUntil": 1795388399000,
+     "mainProductCode": "101904519_ST",
+     "discountPrice": null,
+     "splashTitleText": "Kampanj",
+     "realMixAndMatch": false,
+     "qualifyingCount": 1,
+     "comparePrice": "12:10 kr/l +pant",
+     "brands": [
+      "COCA-COLA ZERO • COCA-COLA"
+     ],
+     "cartLabel": "59,90/st  +pant",
+     "timesUsed": null,
+     "conditionLabel": null,
+     "rewardLabel": "59,90/st  +pant",
+     "textLabel": "",
+     "redeemLimitLabel": "Max 3 köp",
+     "promotionRedeemLimit": 3,
+     "promotionPercentage": null,
+     "promotionType": "MixMatchPricePromotion",
+     "startDate": "16/11-2026",
+     "textLabelGenerated": "",
+     "weightVolume": "15p/33cl",
+     "sorting": null,
+     "redeemLimit": 3,
+     "productCodes": null,
+     "campaignType": "LOYALTY",
+     "textLabelManual": null,
+     "offerStatus": null,
+     "promotionTheme": {
+      "code": "Z060",
+      "visible": null
+     },
+     "savePrice": "Spara 40,00 kr",
+     "code": "2500325676",
+     "threshold": null,
+     "price": 59.9,
+     "endDate": "22/11-2026",
+     "name": "Läsk 15-pack",
+     "priority": null,
+     "description": null
+    }
+   ],
+   "ranking": 320.8262413557,
+   "promotionProductOrdinaryComparePrice": null,
+   "promotionProductOrdinaryComparePriceUnit": null,
+   "productBasketType": {
+    "code": "ST",
+    "type": "ProductBasketTypeEnum"
+   },
+   "energyDeclaration": null,
+   "inactivePotentialPromotions": [],
+   "googleAnalyticsCategory": "",
+   "displayVolume": "15p/33cl",
+   "priceNoUnit": "99,90",
+   "originalImage": {
+    "imageType": "PRIMARY",
+    "format": "original",
+    "url": "https://assets.axfood.se/image/upload/f_auto/05449000273550_C1L1_s02",
+    "altText": null,
+    "galleryIndex": null,
+    "width": null
+   },
+   "priceUnit": "kr/st",
+   "online": false,
+   "lowestHistoricalPrice": null,
+   "title": "2647 W+ LOJALITET WIL",
+   "price": "99,90 kr",
+   "thumbnail": {
+    "imageType": "PRIMARY",
+    "format": "thumbnail",
+    "url": "https://assets.axfood.se/image/upload/f_auto,t_100/05449000273550_C1L1_s02",
+    "altText": null,
+    "galleryIndex": null,
+    "width": null
+   },
+   "labels": null,
+   "name": "Läsk 15-pack"
+  },
+  {
+   "offlinePromotionLowestHistoricalPrice": "39,90-42,90 kr/st",
+   "showGoodPriceIcon": false,
+   "manufacturer": "VALIO",
+   "image": {
+    "imageType": "PRIMARY",
+    "format": "product",
+    "url": "https://res.cloudinary.com/willys-eu/image/upload/w_198,h_198,c_fill,f_auto,q_auto/v1/promotionImagesWillys/27227846279198",
+    "altText": null,
+    "galleryIndex": null,
+    "width": null
+   },
+   "solrSearchScore": 320.81622,
+   "potentialPromotions": [
+    {
+     "validUntil": 1795388399000,
+     "mainProductCode": "101552891_ST",
+     "discountPrice": null,
+     "splashTitleText": "Kampanj",
+     "realMixAndMatch": true,
+     "qualifyingCount": 2,
+     "comparePrice": "50:00-62:50 kr/kg",
+     "brands": [
+      "VALIO"
+     ],
+     "cartLabel": "Välj & blanda! 2 för 50,00",
+     "timesUsed": null,
+     "conditionLabel": "2 för",
+     "rewardLabel": "50,00",
+     "textLabel": "",
+     "redeemLimitLabel": "Max 3 köp",
+     "promotionRedeemLimit": 3,
+     "promotionPercentage": null,
+     "promotionType": "MixMatchPricePromotion",
+     "startDate": "16/11-2026",
+     "textLabelGenerated": "",
+     "weightVolume": "400-500g",
+     "sorting": null,
+     "redeemLimit": 3,
+     "productCodes": null,
+     "campaignType": "LOYALTY",
+     "textLabelManual": null,
+     "offerStatus": null,
+     "promotionTheme": {
+      "code": "Z060",
+      "visible": null
+     },
+     "savePrice": "Spara 29,80-35,80 kr",
+     "code": "2500325817",
+     "threshold": null,
+     "price": 50.0,
+     "endDate": "22/11-2026",
+     "name": "Gårdsgoda",
+     "priority": null,
+     "description": "Olika sorter"
+    }
+   ],
+   "ranking": 320.81623218066,
+   "promotionProductOrdinaryComparePrice": null,
+   "promotionProductOrdinaryComparePriceUnit": null,
+   "productBasketType": {
+    "code": "ST",
+    "type": "ProductBasketTypeEnum"
+   },
+   "energyDeclaration": null,
+   "inactivePotentialPromotions": [],
+   "googleAnalyticsCategory": "",
+   "displayVolume": "400-500g",
+   "priceNoUnit": "42,90",
+   "originalImage": {
+    "imageType": "PRIMARY",
+    "format": "original",
+    "url": "https://res.cloudinary.com/willys-eu/image/upload/f_auto,q_auto/v1/promotionImagesWillys/27227846279198",
+    "altText": null,
+    "galleryIndex": null,
+    "width": null
+   },
+   "priceUnit": "kr/st",
+   "online": false,
+   "lowestHistoricalPrice": null,
+   "title": "2647 W+ LOJALITET WIL",
+   "price": "42,90 kr",
+   "thumbnail": {
+    "imageType": "PRIMARY",
+    "format": "thumbnail",
+    "url": "https://res.cloudinary.com/willys-eu/image/upload/w_100,h_100,c_fill,f_auto,q_auto/v1/promotionImagesWillys/27227846279198",
+    "altText": null,
+    "galleryIndex": null,
+    "width": null
+   },
+   "labels": null,
+   "name": "Gårdsgoda"
+  },
+  {
+   "offlinePromotionLowestHistoricalPrice": "14,90 kr/st",
+   "showGoodPriceIcon": false,
+   "manufacturer": "FINDUS",
+   "image": {
+    "imageType": "PRIMARY",
+    "format": "product",
+    "url": "https://assets.axfood.se/image/upload/f_auto,t_200/07310500191164_C1N1_s01",
+    "altText": null,
+    "galleryIndex": null,
+    "width": null
+   },
+   "solrSearchScore": 320.80624,
+   "potentialPromotions": [
+    {
+     "validUntil": 1795388399000,
+     "mainProductCode": "101777006_ST",
+     "discountPrice": null,
+     "splashTitleText": "Kampanj",
+     "realMixAndMatch": false,
+     "qualifyingCount": 3,
+     "comparePrice": "43:33 kr/kg",
+     "brands": [
+      "FINDUS"
+     ],
+     "cartLabel": "3 för 39,00",
+     "timesUsed": null,
+     "conditionLabel": "3 för",
+     "rewardLabel": "39,00",
+     "textLabel": "",
+     "redeemLimitLabel": "Max 5 köp",
+     "promotionRedeemLimit": 5,
+     "promotionPercentage": null,
+     "promotionType": "MixMatchPricePromotion",
+     "startDate": "16/11-2026",
+     "textLabelGenerated": "",
+     "weightVolume": "300g",
+     "sorting": null,
+     "redeemLimit": 5,
+     "productCodes": null,
+     "campaignType": "GENERAL",
+     "textLabelManual": null,
+     "offerStatus": null,
+     "promotionTheme": {
+      "code": "Z060",
+      "visible": null
+     },
+     "savePrice": "Tillfälligt parti",
+     "code": "2500330999",
+     "threshold": null,
+     "price": 39.0,
+     "endDate": "22/11-2026",
+     "name": "Fiskpinnar 10-pack",
+     "priority": null,
+     "description": "Djupfrysta"
+    }
+   ],
+   "ranking": 320.80625708434,
+   "promotionProductOrdinaryComparePrice": null,
+   "promotionProductOrdinaryComparePriceUnit": null,
+   "productBasketType": {
+    "code": "ST",
+    "type": "ProductBasketTypeEnum"
+   },
+   "energyDeclaration": null,
+   "inactivePotentialPromotions": [],
+   "googleAnalyticsCategory": "",
+   "displayVolume": "300g",
+   "priceNoUnit": "14,90",
+   "originalImage": {
+    "imageType": "PRIMARY",
+    "format": "original",
+    "url": "https://assets.axfood.se/image/upload/f_auto/07310500191164_C1N1_s01",
+    "altText": null,
+    "galleryIndex": null,
+    "width": null
+   },
+   "priceUnit": "kr/st",
+   "online": false,
+   "lowestHistoricalPrice": null,
+   "title": "2647 DR WIL",
+   "price": "14,90 kr",
+   "thumbnail": {
+    "imageType": "PRIMARY",
+    "format": "thumbnail",
+    "url": "https://assets.axfood.se/image/upload/f_auto,t_100/07310500191164_C1N1_s01",
+    "altText": null,
+    "galleryIndex": null,
+    "width": null
+   },
+   "labels": [
+    "msc_fish",
+    "frozen",
+    "environmental_facet"
+   ],
+   "name": "Fiskpinnar 10-pack"
+  }
+ ],
+ "sorts": null,
+ "pagination": {
+  "pageSize": 500,
+  "currentPage": 0,
+  "sort": null,
+  "numberOfPages": 1,
+  "totalNumberOfResults": 257,
+  "allProductsInCategoriesCount": 0,
+  "allProductsInSearchCount": 0
+ },
+ "relatedResults": null,
+ "relatedResultsPagination": null,
+ "currentQuery": null,
+ "breadcrumbs": [],
+ "facets": [
+  {
+   "code": "categoryLevel1",
+   "name": "categoryLevel1",
+   "priority": 150,
+   "category": false,
+   "multiSelect": true,
+   "visible": true,
+   "topValues": null,
+   "values": [
+    {
+     "code": "N12",
+     "name": "Barn",
+     "count": 6,
+     "query": {
+      "url": "%3AcategoryLevel1_string_mv%3AN12",
+      "query": {
+       "value": ":categoryLevel1_string_mv:N12",
+       "filterQueries": [],
+       "searchQueryContext": null,
+       "searchType": null
+      }
+     },
+     "selected": false
+    },
+    {
+     "code": "N19",
+     "name": "Blommor & trädgård",
+     "count": 2,
+     "query": {
+      "url": "%3AcategoryLevel1_string_mv%3AN19",
+      "query": {
+       "value": ":categoryLevel1_string_mv:N19",
+       "filterQueries": [],
+       "searchQueryContext": null,
+       "searchType": null
+      }
+     },
+     "selected": false
+    },
+    {
+     "code": "N06",
+     "name": "Bröd & Kakor",
+     "count": 11,
+     "query": {
+      "url": "%3AcategoryLevel1_string_mv%3AN06",
+      "query": {
+       "value": ":categoryLevel1_string_mv:N06",
+       "filterQueries": [],
+       "searchQueryContext": null,
+       "searchType": null
+      }
+     },
+     "selected": false
+    }
+   ]
+  },
+  {
+   "code": "campaignType",
+   "name": "campaignType",
+   "priority": 100,
+   "category": false,
+   "multiSelect": true,
+   "visible": true,
+   "topValues": null,
+   "values": [
+    {
+     "code": "GENERAL",
+     "name": "Generella",
+     "count": 229,
+     "query": {
+      "url": "%3AcampaignType_string%3AGENERAL",
+      "query": {
+       "value": ":campaignType_string:GENERAL",
+       "filterQueries": [],
+       "searchQueryContext": null,
+       "searchType": null
+      }
+     },
+     "selected": false
+    },
+    {
+     "code": "LOYALTY",
+     "name": "Willys Plus",
+     "count": 28,
+     "query": {
+      "url": "%3AcampaignType_string%3ALOYALTY",
+      "query": {
+       "value": ":campaignType_string:LOYALTY",
+       "filterQueries": [],
+       "searchQueryContext": null,
+       "searchType": null
+      }
+     },
+     "selected": false
+    }
+   ]
+  },
+  {
+   "code": "label",
+   "name": "label",
+   "priority": 50,
+   "category": false,
+   "multiSelect": false,
+   "visible": true,
+   "topValues": null,
+   "values": [
+    {
+     "code": "ecological",
+     "name": "Ekologisk",
+     "count": 11,
+     "query": {
+      "url": "%3Alabel_string_mv%3Aecological",
+      "query": {
+       "value": ":label_string_mv:ecological",
+       "filterQueries": [],
+       "searchQueryContext": null,
+       "searchType": null
+      }
+     },
+     "selected": false
+    },
+    {
+     "code": "environmental_facet",
+     "name": "Miljömärkt",
+     "count": 29,
+     "query": {
+      "url": "%3Alabel_string_mv%3Aenvironmental_facet",
+      "query": {
+       "value": ":label_string_mv:environmental_facet",
+       "filterQueries": [],
+       "searchQueryContext": null,
+       "searchType": null
+      }
+     },
+     "selected": false
+    },
+    {
+     "code": "keyhole",
+     "name": "Nyckelhålet",
+     "count": 28,
+     "query": {
+      "url": "%3Alabel_string_mv%3Akeyhole",
+      "query": {
+       "value": ":label_string_mv:keyhole",
+       "filterQueries": [],
+       "searchQueryContext": null,
+       "searchType": null
+      }
+     },
+     "selected": false
+    }
+   ]
+  }
+ ]
+}

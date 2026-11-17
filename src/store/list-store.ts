@@ -1,57 +1,217 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { applyOp, emptyList, type ListState, type Op } from "@/core/ops";
+import type { ListState, Op } from "@/core/ops";
+import { withPending, type Batch, type SyncRequest, type SyncResponse } from "@/core/sync";
 
 /**
- * One list, kept on this device. For now the whole state lives in
- * localStorage; the server sync replaces the persistence, not this interface.
+ * "synced": the server has everything. "pending": changes are on their way.
+ * "offline": the last attempt failed; changes wait on this device.
+ * "deleted": someone deleted the list for everyone.
  */
+export type SyncStatus = "synced" | "pending" | "offline" | "deleted";
+
+export interface ListSnapshot {
+  state: ListState;
+  status: SyncStatus;
+}
+
 export interface ListStore {
-  get(): ListState;
+  get(): ListSnapshot;
   subscribe(listener: () => void): () => void;
+  /** Apply changes at once on this device and queue them for the server. */
   dispatch(...ops: Op[]): void;
+  /** Delete the list for everyone. Resolves false if the server could not be reached. */
+  deleteForEveryone(): Promise<boolean>;
+  /** Drop this device's copy and stop syncing. */
+  forget(): void;
+}
+
+/** What is kept on the device between visits. */
+interface Stored {
+  /** The list as the server last confirmed it. Null before the first contact. */
+  base: ListState | null;
+  version: number;
+  /** Changes made here that the server has not confirmed yet. */
+  outbox: Batch[];
 }
 
 const key = (slug: string) => `lappen:list:${slug}`;
+const newId = () => crypto.randomUUID();
 
-function read(slug: string): ListState {
+const POLL_MS = 4000;
+const IDLE_POLL_MS = 20000;
+/** Polls without news before slowing down. */
+const IDLE_AFTER = 15;
+const SOON_MS = 150;
+
+function read(slug: string): Stored {
   try {
     const raw = localStorage.getItem(key(slug));
-    if (raw) return { ...emptyList(), ...(JSON.parse(raw) as Partial<ListState>) };
+    if (raw) {
+      const parsed = JSON.parse(raw) as Partial<Stored> & Partial<ListState>;
+      if (Array.isArray(parsed.outbox)) {
+        return { base: parsed.base ?? null, version: parsed.version ?? 0, outbox: parsed.outbox };
+      }
+      // A list saved before syncing existed: send its contents to the server as one change.
+      if (Array.isArray(parsed.items)) {
+        const ops: Op[] = [
+          ...(parsed.name ? [{ type: "setName", name: parsed.name } as Op] : []),
+          ...(parsed.tags ?? []).map((tag): Op => ({ type: "putTag", tag })),
+          { type: "putItems", items: parsed.items },
+        ];
+        return { base: null, version: 0, outbox: [{ id: newId(), ops }] };
+      }
+    }
   } catch {
-    // Unreadable or blocked storage: start from an empty list.
+    // Unreadable or blocked storage: start from nothing and let the server fill it in.
   }
-  return emptyList();
+  return { base: null, version: 0, outbox: [] };
 }
 
 function create(slug: string): ListStore {
-  let state = read(slug);
+  let stored = read(slug);
+  let failed = false;
+  let deleted = false;
+  let snapshot: ListSnapshot;
   const listeners = new Set<() => void>();
-  const emit = () => listeners.forEach((l) => l());
 
-  // Another tab on this device changed the list.
-  window.addEventListener("storage", (e) => {
-    if (e.key !== key(slug)) return;
-    state = read(slug);
-    emit();
-  });
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let inFlight = false;
+  let quietPolls = 0;
+
+  const refresh = () => {
+    const status: SyncStatus = deleted
+      ? "deleted"
+      : failed
+        ? "offline"
+        : stored.outbox.length > 0
+          ? "pending"
+          : "synced";
+    snapshot = { state: withPending(stored.base, stored.outbox), status };
+    listeners.forEach((l) => l());
+  };
+  const persist = () => {
+    try {
+      localStorage.setItem(key(slug), JSON.stringify(stored));
+    } catch {
+      // Storage full or blocked: keep working in memory.
+    }
+  };
+
+  const schedule = (ms: number) => {
+    clearTimeout(timer);
+    if (deleted || listeners.size === 0) return;
+    timer = setTimeout(sync, ms);
+  };
+  const scheduleNext = () => schedule(quietPolls >= IDLE_AFTER ? IDLE_POLL_MS : POLL_MS);
+
+  async function sync() {
+    if (inFlight || deleted) return;
+    // Nothing to send and nobody looking: wait until the tab is visible again.
+    if (document.hidden && stored.outbox.length === 0) return;
+    inFlight = true;
+    const sent = stored.outbox;
+    const body: SyncRequest = { since: stored.version, batches: sent };
+    try {
+      const res = await fetch(`/api/l/${slug}`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      const sentIds = new Set(sent.map((b) => b.id));
+      if (res.ok) {
+        const data = (await res.json()) as SyncResponse;
+        if (data.deleted) {
+          deleted = true;
+          clearTimeout(timer);
+        } else {
+          const changed = data.state !== undefined || sent.length > 0;
+          quietPolls = changed ? 0 : quietPolls + 1;
+          stored = {
+            base: data.state ?? stored.base,
+            version: data.version,
+            // Keep what was added while the request was on its way.
+            outbox: stored.outbox.filter((b) => !sentIds.has(b.id)),
+          };
+          if (changed) persist();
+        }
+        failed = false;
+      } else if (res.status >= 400 && res.status < 500) {
+        // The server will never accept these changes; holding on to them would block everything after.
+        stored = { ...stored, outbox: stored.outbox.filter((b) => !sentIds.has(b.id)) };
+        persist();
+        failed = false;
+      } else failed = true;
+    } catch {
+      failed = true;
+    }
+    inFlight = false;
+    refresh();
+    if (stored.outbox.length > 0 && !failed) schedule(SOON_MS);
+    else scheduleNext();
+  }
+
+  const syncNow = () => {
+    quietPolls = 0;
+    schedule(0);
+  };
+  const onVisible = () => {
+    if (!document.hidden) syncNow();
+  };
+  // Another tab on this device changed or synced the list.
+  const onStorage = (e: StorageEvent) => {
+    if (e.key !== key(slug) || e.newValue === null) return;
+    stored = read(slug);
+    refresh();
+  };
+
+  refresh();
 
   return {
-    get: () => state,
+    get: () => snapshot,
     subscribe(listener) {
       listeners.add(listener);
-      return () => listeners.delete(listener);
+      if (listeners.size === 1) {
+        window.addEventListener("online", syncNow);
+        window.addEventListener("storage", onStorage);
+        document.addEventListener("visibilitychange", onVisible);
+        syncNow();
+      }
+      return () => {
+        listeners.delete(listener);
+        if (listeners.size > 0) return;
+        clearTimeout(timer);
+        window.removeEventListener("online", syncNow);
+        window.removeEventListener("storage", onStorage);
+        document.removeEventListener("visibilitychange", onVisible);
+      };
     },
     dispatch(...ops) {
-      if (ops.length === 0) return;
-      state = ops.reduce(applyOp, state);
+      if (ops.length === 0 || deleted) return;
+      stored = { ...stored, outbox: [...stored.outbox, { id: newId(), ops }] };
+      persist();
+      refresh();
+      quietPolls = 0;
+      schedule(SOON_MS);
+    },
+    async deleteForEveryone() {
       try {
-        localStorage.setItem(key(slug), JSON.stringify(state));
+        const res = await fetch(`/api/l/${slug}`, { method: "DELETE" });
+        return res.ok;
       } catch {
-        // Storage full or blocked: keep working in memory.
+        return false;
       }
-      emit();
+    },
+    forget() {
+      deleted = true;
+      clearTimeout(timer);
+      stores.delete(slug);
+      try {
+        localStorage.removeItem(key(slug));
+      } catch {
+        // Nothing to remove.
+      }
     },
   };
 }
@@ -66,10 +226,10 @@ export function listStore(slug: string): ListStore {
 
 const noop = () => () => {};
 
-/** The list's state, or null while rendering on the server and during hydration. */
-export function useListState(slug: string): ListState | null {
+/** The list as this device sees it, or null while rendering on the server and during hydration. */
+export function useListSnapshot(slug: string): ListSnapshot | null {
   return useSyncExternalStore(
-    typeof window === "undefined" ? noop : listStore(slug).subscribe,
+    typeof window === "undefined" ? noop : (l) => listStore(slug).subscribe(l),
     () => listStore(slug).get(),
     () => null,
   );

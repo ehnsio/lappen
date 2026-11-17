@@ -27,5 +27,7 @@ export default defineConfig({
         command: `pnpm exec next ${process.env.CI ? "start" : "dev"} --port ${PORT}`,
         url: `http://localhost:${PORT}`,
         reuseExistingServer: !process.env.CI,
+        // A throwaway in-memory database, so tests need no Neon and leave nothing behind.
+        env: { LAPPEN_PGLITE: "memory" },
       },
 });

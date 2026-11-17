@@ -59,7 +59,8 @@ body {
   .hover-nav:hover {
     background: rgba(23, 22, 28, 0.05);
   }
-  .row:hover {
+  .row:hover,
+  .deal:hover {
     background: #fafaf8;
   }
   .row:hover .more,
@@ -87,10 +88,12 @@ body {
 }
 
 /* Bottom sheets. */
-.sheet::backdrop {
+.sheet::backdrop,
+.dialog::backdrop {
   background: rgba(20, 20, 18, 0.4);
 }
-.sheet:focus {
+.sheet:focus,
+.dialog:focus {
   outline: none;
 }
 @media (prefers-reduced-motion: no-preference) {

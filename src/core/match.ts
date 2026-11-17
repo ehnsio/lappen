@@ -18,6 +18,8 @@ export interface Match {
   how: MatchHow;
   /** The part of the free text that matched. */
   word: string;
+  /** The register word it matched: "kvarg", "riven ost". Two texts with the same term mean the same thing. */
+  term: string;
 }
 
 export interface Matcher {
@@ -25,9 +27,14 @@ export interface Matcher {
   product(key: string): Product | undefined;
 }
 
-/** Levenshtein distance, short-circuited to 9 when the lengths differ by more than two. */
+/**
+ * Edit distance where a missing, extra or wrong letter counts as one, and so
+ * do two letters swapped ("kvrag" for "kvarg"): the slips people make typing
+ * on a phone. Short-circuited to 9 when the lengths differ by more than two.
+ */
 export function lev(a: string, b: string): number {
   if (Math.abs(a.length - b.length) > 2) return 9;
+  let before: number[] = [];
   let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
   for (let i = 1; i <= a.length; i++) {
     const row = [i];
@@ -37,10 +44,35 @@ export function lev(a: string, b: string): number {
         row[j - 1] + 1,
         prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1),
       );
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) {
+        row[j] = Math.min(row[j], before[j - 2] + 1);
+      }
     }
+    before = prev;
     prev = row;
   }
   return prev[b.length];
+}
+
+/**
+ * Loose text search: every word of the query must be found in the text, as
+ * part of a word or as the start of one with a typo ("kycklnig" finds
+ * "Kycklingfilé", "yogurt" finds "Yoghurt").
+ */
+export function fuzzyIncludes(query: string, text: string): boolean {
+  const words = fold(text).split(/[^a-zåäö0-9]+/).filter(Boolean);
+  return fold(query)
+    .split(/[^a-zåäö0-9]+/)
+    .filter(Boolean)
+    .every((q) =>
+      words.some((w) => {
+        if (w.includes(q)) return true;
+        if (q.length < 4) return false;
+        const allowed = q.length >= 8 ? 2 : 1;
+        // Compare with the start of the word, so a typo is forgiven while still typing.
+        return [q.length - 1, q.length, q.length + 1].some((n) => lev(q, w.slice(0, n)) <= allowed);
+      }),
+    );
 }
 
 /**
@@ -55,6 +87,18 @@ const STOPWORDS = new Set(
 
 /** Each word further into the text counts a little less: "Avokado till tacos" is avocado. */
 const POSITION_PENALTY = 3;
+
+/**
+ * Whether two matched texts are about the same thing to buy. Sharing a
+ * register product is not enough: kvarg and yoghurt sit together for the
+ * sake of the department, but an offer on one is not an offer on the other.
+ * The terms must be the same, or one must be the general form of the other
+ * ("ost" and "hushållsost", "kaffe" and "bryggkaffe").
+ */
+export function sameThing(a: Match | null, b: Match | null): boolean {
+  if (!a || !b || a.key !== b.key) return false;
+  return a.term.includes(b.term) || b.term.includes(a.term);
+}
 
 export function createMatcher(products: readonly Product[]): Matcher {
   const byKey = new Map<string, Product>();
@@ -71,11 +115,22 @@ export function createMatcher(products: readonly Product[]): Matcher {
     }
   }
 
+  // The same texts are matched again on every render, so remember the answers.
+  const cache = new Map<string, Match | null>();
   function match(text: string): Match | null {
+    const known = cache.get(text);
+    if (known !== undefined) return known;
+    if (cache.size > 5000) cache.clear();
+    const found = find(text);
+    cache.set(text, found);
+    return found;
+  }
+
+  function find(text: string): Match | null {
     const tokens = tokenize(text);
     let best: Match | null = null;
-    const consider = (key: string, score: number, how: MatchHow, word: string) => {
-      if (!best || score > best.score) best = { key, score, how, word };
+    const consider = (key: string, score: number, how: MatchHow, word: string, term: string) => {
+      if (!best || score > best.score) best = { key, score, how, word, term };
     };
 
     tokens.forEach((t, pos) => {
@@ -85,17 +140,17 @@ export function createMatcher(products: readonly Product[]): Matcher {
       if (next) {
         const phrase = `${t} ${next}`;
         const hit = exact.get(phrase);
-        if (hit) consider(hit, 110 - penalty, "exakt", phrase);
+        if (hit) consider(hit, 110 - penalty, "exakt", phrase, phrase);
         else
           for (const { word, key } of phrases) {
-            if (lev(phrase, word) <= 2) consider(key, 105 - penalty, "stavning", phrase);
+            if (lev(phrase, word) <= 2) consider(key, 105 - penalty, "stavning", phrase, word);
           }
       }
 
       if (STOPWORDS.has(t)) return;
       const hit = exact.get(t);
       if (hit) {
-        consider(hit, 100 - penalty, "exakt", t);
+        consider(hit, 100 - penalty, "exakt", t, t);
         return;
       }
       for (const { word, key } of singles) {
@@ -104,15 +159,15 @@ export function createMatcher(products: readonly Product[]): Matcher {
           (t.startsWith(word) || word.startsWith(t)) &&
           Math.abs(t.length - word.length) <= 3
         ) {
-          consider(key, 85 - penalty, "böjning", t);
+          consider(key, 85 - penalty, "böjning", t, word);
         } else if (word.length >= 4) {
           const d = lev(t, word);
           // Four-letter words are one typo away from each other too often (salt/saft).
-          if (d === 1 && word.length >= 5) consider(key, 70 - penalty, "stavning", t);
+          if (d === 1 && word.length >= 5) consider(key, 70 - penalty, "stavning", t, word);
           else if (t.length > word.length + 1 && t.endsWith(word))
             // Swedish compounds carry their meaning last: "vaniljglass" is a glass.
-            consider(key, 60 - penalty, "sammansatt", t);
-          else if (d === 2 && word.length >= 8) consider(key, 55 - penalty, "stavning", t);
+            consider(key, 60 - penalty, "sammansatt", t, word);
+          else if (d === 2 && word.length >= 8) consider(key, 55 - penalty, "stavning", t, word);
         }
       }
     });

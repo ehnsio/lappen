@@ -4,12 +4,14 @@ import Link from "next/link";
 import { useRef, useState, type PointerEvent } from "react";
 import type { ItemView } from "@/core/view";
 import { PRIORITIES, tagStyle } from "@/core/types";
-import { CheckIcon, ChevronDownIcon, DotsIcon, FilterIcon, NowBadge, PlusIcon, SearchIcon, TrashIcon } from "../icons";
+import { CheckIcon, ChecklistIcon, ChevronDownIcon, DotsIcon, FilterIcon, NowBadge, PlusIcon, SearchIcon, TrashIcon } from "../icons";
+import { DealBadge, DealExplorer, TagIcon } from "./deals";
+import { ListMenu, type DialogKind } from "./dialogs";
 import {
   ItemEditor,
   ItemName,
   LiveLine,
-  markAllLabel,
+  OfflineNote,
   PendingQuestion,
   PRIO_COLOR,
   Ring,
@@ -19,7 +21,7 @@ import {
 } from "./parts";
 import { Sheet } from "./Sheet";
 import { TagDots, TagForm, tagMeta } from "./tags";
-import { clock, type ListController } from "./use-list";
+import { boughtLabel, type ListController } from "./use-list";
 
 /** How far a row slides left to show Ändra and Ta bort. */
 const REVEAL = -136;
@@ -140,9 +142,10 @@ function SwipeRow({
           <span className="flex flex-none items-center gap-[5px] text-[11px]">
             {item.bought && (
               <span className="whitespace-nowrap text-faint">
-                {item.bought.by} {clock(item.bought.at)}
+                {boughtLabel(item.bought, list.myName)}
               </span>
             )}
+            {!done && <DealBadge deals={view.deals} />}
             {view.tags.length > 0 && !done && <TagDots tags={view.tags} />}
             {placement.unsure && !done && (
               <span className="font-semibold whitespace-nowrap text-accent">Välj avdelning</span>
@@ -266,7 +269,7 @@ function AddSheet({ list, onClose, onNewTag }: { list: ListController; onClose()
       <div className="min-h-0 flex-1 overflow-y-auto px-4 pt-2 pb-6">
         {list.suggestions.length === 0 ? (
           <p className="text-[13px] text-muted">
-            {list.query.trim() ? "Inga tidigare köp matchar." : "Det ni köper ofta dyker upp här."}
+            {list.query.trim() ? "Inget ni har lagt till förut matchar." : "Det ni ofta lägger till dyker upp här."}
           </p>
         ) : (
           <div className="grid grid-cols-2 gap-2">
@@ -289,7 +292,7 @@ function AddSheet({ list, onClose, onNewTag }: { list: ListController; onClose()
                     {s.inList ? <CheckIcon size={11} /> : <PlusIcon size={12} />}
                   </span>
                 </span>
-                <span className="text-xs text-muted">Köpt {s.count} ggr</span>
+                <span className="text-xs text-muted">{s.count === 1 ? "Tillagd 1 gång" : `Tillagd ${s.count} ggr`}</span>
               </button>
             ))}
           </div>
@@ -309,7 +312,7 @@ const chip = "flex h-8 flex-none items-center gap-[5px] rounded-full border px-3
 const iconButton =
   "flex size-10 flex-none items-center justify-center rounded-xl bg-paper shadow-[0_1px_2px_rgba(23,22,28,0.08)]";
 
-export function MobileList({ list }: { list: ListController }) {
+export function MobileList({ list, onDialog }: { list: ListController; onDialog(kind: DialogKind): void }) {
   const [sheet, setSheet] = useState<
     | { kind: "add" }
     | { kind: "item"; id: string }
@@ -317,8 +320,8 @@ export function MobileList({ list }: { list: ListController }) {
     | { kind: "newtag"; forItem?: string }
     | null
   >(null);
-  const [menu, setMenu] = useState(false);
   const tagName = useRef<HTMLInputElement>(null);
+  const [tab, setTab] = useState<"list" | "deals">("list");
   const [revealed, setRevealed] = useState<string | null>(null);
   const { view, filters } = list;
 
@@ -329,10 +332,6 @@ export function MobileList({ list }: { list: ListController }) {
     list.setQuery("");
     // The question is only visible in the add sheet; closing it counts as "Hoppa över".
     list.resolvePending(null);
-  };
-  const fromMenu = (action: () => void) => () => {
-    setMenu(false);
-    action();
   };
   const openNewTag = () => setSheet({ kind: "newtag" });
   const focused = view.tags.filter((t) => t.focused);
@@ -347,21 +346,37 @@ export function MobileList({ list }: { list: ListController }) {
         }
       : filters.onlyNow && focused.length === 0
         ? { name: "Behövs nu", meta: "Det här ska med idag", bg: "var(--color-now-bg)", fg: "var(--color-now-ink)", tagId: null }
-        : null;
-  const everything = !filters.onlyNow && focused.length === 0;
+        : filters.onlyDeals && focused.length === 0
+          ? {
+              name: "På kampanj i era butiker",
+              meta: "Köp dem där kampanjen gäller",
+              bg: "var(--color-deal-bg)",
+              fg: "var(--color-deal-ink)",
+              tagId: null,
+            }
+          : null;
+  const everything = !filters.onlyNow && !filters.onlyDeals && focused.length === 0;
+  const isList = tab === "list";
 
   return (
     <div className="flex h-dvh flex-col text-[15px] leading-[1.35]">
       <header className="flex flex-col gap-2.5 pt-3.5 pr-3 pb-2 pl-4">
         <div className="flex items-center gap-3">
-          <Link href="/" className="flex min-w-0 flex-1 flex-col items-start">
+          <Link href="/listor" aria-label={`${list.state.name}, byt lista`} className="flex min-w-0 flex-1 flex-col items-start">
             <div className="flex max-w-full items-center gap-[5px] font-display text-2xl leading-[1.1] font-bold tracking-[-0.035em]">
               <h1 className="truncate">{list.state.name}</h1>
               <ChevronDownIcon size={14} className="flex-none text-faint" />
             </div>
-            <span className="text-xs text-muted">{summary(list)}</span>
+            <span className="text-xs text-muted">
+              {summary(list)}
+              <OfflineNote list={list} />
+            </span>
           </Link>
-          <button onClick={() => setSheet({ kind: "filter" })} aria-label="Filter" className={`relative ${iconButton}`}>
+          <button
+            onClick={() => setSheet({ kind: "filter" })}
+            aria-label="Filter"
+            className={`relative ${iconButton} ${isList ? "" : "invisible"}`}
+          >
             <FilterIcon size={19} />
             {view.hiddenCount > 0 && (
               <span className="absolute -top-[3px] -right-[3px] flex h-[17px] min-w-[17px] items-center justify-center rounded-full border-2 border-surface bg-accent px-1 text-[10px] font-bold text-white">
@@ -369,29 +384,9 @@ export function MobileList({ list }: { list: ListController }) {
               </span>
             )}
           </button>
-          <div className="relative">
-            <button onClick={() => setMenu(!menu)} aria-label="Fler val" aria-expanded={menu} className={iconButton}>
-              <DotsIcon size={18} />
-            </button>
-            {menu && (
-              <>
-                <button aria-label="Stäng menyn" tabIndex={-1} onClick={() => setMenu(false)} className="fixed inset-0 z-10 cursor-default" />
-                <div
-                  role="menu"
-                  className="absolute top-12 right-0 z-20 flex w-60 flex-col rounded-[14px] border border-[#E2E2DC] bg-paper p-1.5 shadow-[0_12px_32px_rgba(0,0,0,0.16)]"
-                >
-                  <button role="menuitem" onClick={fromMenu(list.markAll)} className="h-11 rounded-lg px-3 text-left">
-                    {markAllLabel(list)}
-                  </button>
-                  <button role="menuitem" onClick={fromMenu(list.clearBought)} className="h-11 rounded-lg px-3 text-left">
-                    Rensa avbockade nu
-                  </button>
-                </div>
-              </>
-            )}
-          </div>
+          <ListMenu list={list} bulk buttonClass={iconButton} onOpen={onDialog} />
         </div>
-        <div className="-mr-3 -ml-4 flex gap-1.5 overflow-x-auto pr-3 pl-4 [scrollbar-width:none]">
+        <div className={`-mr-3 -ml-4 gap-1.5 overflow-x-auto pr-3 pl-4 [scrollbar-width:none] ${isList ? "flex" : "hidden"}`}>
           <button
             onClick={list.clearFilters}
             aria-pressed={everything}
@@ -409,6 +404,18 @@ export function MobileList({ list }: { list: ListController }) {
             >
               <NowBadge size={14} />
               Nu <span className="font-bold text-[#B42318]">{view.nowCount}</span>
+            </button>
+          )}
+          {(view.dealCount > 0 || filters.onlyDeals) && (
+            <button
+              onClick={list.toggleOnlyDeals}
+              aria-pressed={filters.onlyDeals}
+              className={`${chip} px-2.5 ${
+                filters.onlyDeals ? "border-deal-ink bg-deal-bg text-deal-ink" : "border-[#E2E2DC] bg-paper"
+              }`}
+            >
+              <TagIcon size={13} className="text-[#B05E00]" />
+              Kampanj <span className="font-medium opacity-70">{view.dealCount}</span>
             </button>
           )}
           {view.tags
@@ -445,7 +452,7 @@ export function MobileList({ list }: { list: ListController }) {
         </div>
       </header>
 
-      <main className="min-h-0 flex-1 overflow-y-auto px-2.5 pb-28">
+      <main className={`min-h-0 flex-1 overflow-y-auto px-2.5 pb-28 ${isList ? "" : "hidden"}`}>
         {focusCard && (
           <div
             className="mt-0.5 mb-2 flex items-center justify-between gap-3 rounded-[14px] py-2.5 pr-2 pl-3.5"
@@ -504,15 +511,26 @@ export function MobileList({ list }: { list: ListController }) {
         </div>
       </main>
 
+      {!isList && (
+        <main className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-2.5 pt-1 pb-24 *:flex-none">
+          <div className="px-1.5">
+            <h2 className="font-display text-xl font-bold tracking-[-0.03em]">Veckans kampanjer</h2>
+            <p className="mt-0.5 text-[13px] text-muted">Sök, bläddra per avdelning, eller se vad som gäller er lista.</p>
+          </div>
+          <DealExplorer list={list} wide={false} />
+          <p className="px-1.5 text-[11px] text-faint">Uppdateras varje vecka. Priserna kan skilja sig i din butik.</p>
+        </main>
+      )}
+
       <UndoBar
         list={list}
-        className="fixed right-[84px] bottom-6 left-3 z-[4] min-h-[46px] rounded-[14px] py-0.5 pr-1 pl-4 text-sm shadow-[0_12px_28px_-8px_rgba(23,22,28,0.4)] [&>button]:h-10"
+        className="fixed right-[84px] bottom-20 left-3 z-[4] min-h-[46px] rounded-[14px] py-0.5 pr-1 pl-4 text-sm shadow-[0_12px_28px_-8px_rgba(23,22,28,0.4)] [&>button]:h-10"
       />
 
       <button
         onClick={() => setSheet({ kind: "add" })}
         aria-label="Lägg till vara"
-        className="fixed right-4 bottom-6 z-[3] flex size-14 items-center justify-center rounded-[18px] bg-accent text-white shadow-[0_10px_24px_-8px_rgba(69,55,200,0.6),0_2px_6px_rgba(23,22,28,0.12)]"
+        className={`fixed right-4 bottom-20 z-[3] size-14 ${isList ? "flex" : "hidden"} items-center justify-center rounded-[18px] bg-accent text-white shadow-[0_10px_24px_-8px_rgba(69,55,200,0.6),0_2px_6px_rgba(23,22,28,0.12)]`}
       >
         <PlusIcon size={24} strokeWidth={2.6} />
         {list.target && (
@@ -523,6 +541,40 @@ export function MobileList({ list }: { list: ListController }) {
           />
         )}
       </button>
+
+      <nav
+        aria-label="Vyer"
+        className="relative z-[2] grid h-16 flex-none grid-cols-2 border-t border-[#ECECE8] bg-white/[0.92] backdrop-blur-md"
+      >
+        <button
+          onClick={() => setTab("list")}
+          aria-current={isList ? "page" : undefined}
+          className={`flex flex-col items-center justify-center gap-[3px] text-[11px] font-semibold ${isList ? "text-ink" : "text-faint"}`}
+        >
+          <ChecklistIcon size={21} strokeWidth={2.1} />
+          Lista
+          <span className={`size-1 rounded-full ${isList ? "bg-accent" : "bg-transparent"}`} />
+        </button>
+        <button
+          onClick={() => {
+            setTab("deals");
+            setRevealed(null);
+          }}
+          aria-current={isList ? undefined : "page"}
+          className={`relative flex flex-col items-center justify-center gap-[3px] text-[11px] font-semibold ${isList ? "text-faint" : "text-ink"}`}
+        >
+          <TagIcon size={21} />
+          Kampanjer
+          <span className={`size-1 rounded-full ${isList ? "bg-transparent" : "bg-accent"}`} />
+          {view.deals.newCount > 0 && (
+            <span className="absolute top-1.5 left-[calc(50%+6px)] flex h-[17px] min-w-[17px] items-center justify-center rounded-full bg-[#E08A00] px-1 text-[10px] font-bold text-white">
+              <span className="sr-only">, </span>
+              {view.deals.newCount}
+              <span className="sr-only"> nya</span>
+            </span>
+          )}
+        </button>
+      </nav>
 
       {sheet?.kind === "add" && <AddSheet list={list} onClose={closeSheet} onNewTag={openNewTag} />}
       {sheet?.kind === "newtag" && (
@@ -612,6 +664,25 @@ export function MobileList({ list }: { list: ListController }) {
                     </button>
                   );
                 })}
+              </div>
+            </div>
+            <div className="flex flex-col gap-2">
+              <h3 className={sectionLabel}>Övrigt</h3>
+              <div className="flex min-h-[60px] items-center gap-3 rounded-[14px] border border-[#E9E9E4] pr-2 pl-3.5">
+                <TagIcon size={18} className="flex-none text-[#B05E00]" />
+                <div className="flex-1">
+                  <div className="font-semibold">Bara kampanjvaror</div>
+                  <div className="text-xs text-muted">{view.dealCount} i listan just nu</div>
+                </div>
+                <button
+                  role="switch"
+                  aria-checked={filters.onlyDeals}
+                  aria-label="Bara kampanjvaror"
+                  onClick={list.toggleOnlyDeals}
+                  className="flex h-11 w-16 items-center justify-center"
+                >
+                  <Switch on={filters.onlyDeals} compact={false} />
+                </button>
               </div>
             </div>
             <button onClick={closeSheet} className="h-[52px] rounded-[14px] bg-ink text-base font-semibold text-white">

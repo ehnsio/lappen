@@ -57,6 +57,40 @@ export function rememberList(list: KnownList) {
   listeners.forEach((l) => l());
 }
 
+/** Stop listing a list on this device. */
+export function forgetList(slug: string) {
+  try {
+    localStorage.setItem(LISTS_KEY, JSON.stringify(readLists().filter((l) => l.slug !== slug)));
+  } catch {
+    return;
+  }
+  listeners.forEach((l) => l());
+}
+
+const NAME_KEY = "lappen:name";
+
+function readName(): string {
+  try {
+    return localStorage.getItem(NAME_KEY) ?? "";
+  } catch {
+    return "";
+  }
+}
+
+/** The name this device signs check-offs with. Empty until the person has said who they are. */
+export function useDeviceName(): string {
+  return useSyncExternalStore(subscribe, readName, () => "");
+}
+
+export function setDeviceName(name: string) {
+  try {
+    localStorage.setItem(NAME_KEY, name.trim().slice(0, 30));
+  } catch {
+    return;
+  }
+  listeners.forEach((l) => l());
+}
+
 const ALPHABET = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
 
 /** The secret part of a list URL: 22 random characters, about 130 bits. */

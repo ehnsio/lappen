@@ -10,12 +10,15 @@ export function Sheet({
   label,
   onClose,
   className = "",
+  center = false,
   initialFocus,
   children,
 }: {
   label: string;
   onClose(): void;
   className?: string;
+  /** Show as a centred dialog instead of a bottom sheet: for wide screens. */
+  center?: boolean;
   /** Element to focus when the sheet opens. Without it nothing is focused, so no keyboard pops up. */
   initialFocus?: RefObject<HTMLElement | null>;
   children: ReactNode;
@@ -39,10 +42,16 @@ export function Sheet({
         // A click that lands on the dialog itself is a click on the backdrop.
         if (e.target === e.currentTarget) onClose();
       }}
-      className={`sheet fixed inset-x-0 top-auto bottom-0 m-0 mx-auto w-full max-w-[520px] rounded-t-3xl bg-paper p-0 text-ink ${className}`}
+      className={`fixed bg-paper p-0 text-ink ${
+        center
+          ? "dialog inset-0 m-auto h-fit w-[calc(100%-32px)] max-w-[420px] rounded-3xl"
+          : "sheet inset-x-0 top-auto bottom-0 m-0 mx-auto w-full max-w-[520px] rounded-t-3xl"
+      } ${className}`}
     >
       <div className="flex h-full max-h-[inherit] flex-col">
-        <span aria-hidden="true" className="mt-2.5 h-[5px] w-10 flex-none self-center rounded-[3px] bg-[#D9D9D3]" />
+        {!center && (
+          <span aria-hidden="true" className="mt-2.5 h-[5px] w-10 flex-none self-center rounded-[3px] bg-[#D9D9D3]" />
+        )}
         {children}
       </div>
     </dialog>

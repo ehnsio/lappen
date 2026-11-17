@@ -2,9 +2,12 @@ import { expect, test, type Page } from "@playwright/test";
 
 const isMobile = () => test.info().project.name === "mobile";
 
-async function openList(page: Page) {
-  // Any slug is a new, empty list on this device.
-  await page.goto(`/l/e2e${Date.now()}${Math.floor(Math.random() * 1e6)}`);
+const newSlug = () => `e2e${Date.now()}${Math.floor(Math.random() * 1e9)}`;
+
+/** Opens a list as someone who has already told this device their name. */
+async function openList(page: Page, slug = newSlug(), name = "Testare") {
+  await page.addInitScript((n) => localStorage.setItem("lappen:name", n), name);
+  await page.goto(`/l/${slug}`);
   await expect(page.getByRole("heading", { name: "Hemma" })).toBeVisible();
 }
 
@@ -104,7 +107,7 @@ test("edits an item: priority, department and pin; clearing keeps pinned items",
   await expect(page.getByRole("button", { name: "Bocka av Bregott" })).toBeVisible();
   await expect(department(page, "Skafferi")).toBeHidden();
 
-  // What was bought and cleared comes back as a suggestion.
+  // What has been on the list before comes back as a suggestion.
   if (isMobile()) await page.getByRole("button", { name: "Lägg till vara" }).click();
   await expect(page.getByText("Brukar köpa")).toBeVisible();
   await expect(page.getByRole("button", { name: /^Kaffe/ })).toBeVisible();
@@ -157,7 +160,9 @@ test("a new dish collects the items added for it", async ({ page }) => {
 
   // The list is focused on the dish; Diskmedel was tagged, not duplicated.
   await expect(page.getByText("3 kvar · 0 avbockade")).toBeVisible();
-  await expect(page.getByRole("button", { name: /Tacokväll/, pressed: true })).toContainText(isMobile() ? "0/3" : "lör 21/11 · 0/3");
+  await expect(page.getByRole("button", { name: /Tacokväll.*0\/3/, pressed: true })).toContainText(isMobile() ? "0/3" : "lör 21/11 · 0/3");
+  // On desktop the dish is also selected in the "Läggs i" row under the add field.
+  if (!isMobile()) await expect(page.getByRole("button", { name: "Tacokväll", exact: true, pressed: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Bocka av Mjölk" })).toBeHidden();
 
   await page.getByRole("button", { name: isMobile() ? /^Alla/ : "Hela listan" }).click();

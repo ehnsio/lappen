@@ -1,0 +1,156 @@
+import { expect, test, type Browser, type Page } from "@playwright/test";
+
+const isMobile = () => test.info().project.name === "mobile";
+const newSlug = () => `e2e${Date.now()}${Math.floor(Math.random() * 1e9)}`;
+
+/** A separate device: its own storage, its own name. */
+async function device(browser: Browser, slug: string, name: string) {
+  const context = await browser.newContext(test.info().project.use);
+  const page = await context.newPage();
+  await page.addInitScript((n) => localStorage.setItem("lappen:name", n), name);
+  await page.goto(`/l/${slug}`);
+  await expect(page.getByRole("button", { name: "Fler val" })).toBeVisible();
+  return { context, page };
+}
+
+async function add(page: Page, text: string) {
+  if (isMobile()) await page.getByRole("button", { name: "Lägg till vara" }).click();
+  const field = page.getByLabel(isMobile() ? "Sök eller skriv vara" : "Lägg till vara");
+  await field.fill(text);
+  await field.press("Enter");
+  if (isMobile()) await page.getByRole("button", { name: "Klar" }).click();
+}
+
+const menu = async (page: Page, item: string | RegExp) => {
+  await page.getByRole("button", { name: "Fler val" }).click();
+  await page.getByRole("menuitem", { name: item }).click();
+};
+
+// Devices learn about each other's changes by polling every few seconds.
+const SYNC = { timeout: 12_000 };
+
+test("asks for a name on first visit and signs check-offs with it", async ({ page }) => {
+  await page.goto(`/l/${newSlug()}`);
+  const dialog = page.getByRole("dialog", { name: "Ditt namn" });
+  await dialog.getByLabel("Ditt namn").fill("Adin");
+  await dialog.getByRole("button", { name: "Spara" }).click();
+  await expect(dialog).toBeHidden();
+
+  await add(page, "Mjölk");
+  await page.getByRole("button", { name: "Bocka av Mjölk" }).click();
+  await expect(page.getByText(/^Du \d\d:\d\d$/)).toBeVisible();
+
+  // The name is remembered on the device.
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Ångra avbockning av Mjölk" })).toBeVisible();
+  await expect(dialog).toBeHidden();
+});
+
+test("two devices with the same link see each other's changes", async ({ browser }) => {
+  const slug = newSlug();
+  const adin = await device(browser, slug, "Adin");
+  const sam = await device(browser, slug, "Sam");
+
+  await add(adin.page, "Mjölk");
+  await expect(sam.page.getByRole("button", { name: "Bocka av Mjölk" })).toBeVisible(SYNC);
+
+  await sam.page.getByRole("button", { name: "Bocka av Mjölk" }).click();
+  await expect(sam.page.getByText(/^Du \d\d:\d\d$/)).toBeVisible();
+  await expect(adin.page.getByText(/^Sam \d\d:\d\d$/)).toBeVisible(SYNC);
+
+  await menu(adin.page, "Byt namn på listan…");
+  await adin.page.getByLabel("Listans namn").fill("Stugan");
+  await adin.page.getByRole("button", { name: "Spara" }).click();
+  await expect(sam.page.getByRole("heading", { name: "Stugan" })).toBeVisible(SYNC);
+
+  await adin.context.close();
+  await sam.context.close();
+});
+
+test("changes made offline are kept and sent when the connection returns", async ({ browser }) => {
+  const slug = newSlug();
+  const adin = await device(browser, slug, "Adin");
+  const sam = await device(browser, slug, "Sam");
+  await add(adin.page, "Bröd");
+  await expect(sam.page.getByRole("button", { name: "Bocka av Bröd" })).toBeVisible(SYNC);
+
+  // In the store, no reception.
+  await adin.context.setOffline(true);
+  await adin.page.getByRole("button", { name: "Bocka av Bröd" }).click();
+  await add(adin.page, "Kaffe");
+  await expect(adin.page.getByText("offline, sparas här")).toBeVisible(SYNC);
+  await expect(adin.page.getByText("1 kvar · 1 avbockade")).toBeVisible();
+
+  // Meanwhile at home.
+  await add(sam.page, "Ägg");
+
+  await adin.context.setOffline(false);
+  await expect(adin.page.getByText("offline, sparas här")).toBeHidden(SYNC);
+  await expect(adin.page.getByText("2 kvar · 1 avbockade")).toBeVisible(SYNC);
+  await expect(sam.page.getByText("2 kvar · 1 avbockade")).toBeVisible(SYNC);
+  await expect(sam.page.getByText(/^Adin \d\d:\d\d$/)).toBeVisible();
+
+  await adin.context.close();
+  await sam.context.close();
+});
+
+test("share shows the link, and deleting for everyone reaches the other device", async ({ browser }) => {
+  const slug = newSlug();
+  const adin = await device(browser, slug, "Adin");
+  const sam = await device(browser, slug, "Sam");
+  await add(adin.page, "Mjölk");
+  await expect(sam.page.getByRole("button", { name: "Bocka av Mjölk" })).toBeVisible(SYNC);
+
+  await menu(adin.page, "Dela listan…");
+  await expect(adin.page.getByLabel("Länk till listan")).toHaveValue(new RegExp(`/l/${slug}$`));
+  await adin.page.getByRole("button", { name: "Stäng" }).click();
+
+  await menu(adin.page, "Ta bort listan…");
+  await adin.page.getByRole("button", { name: "Radera för alla" }).click();
+  await expect(adin.page).toHaveURL(/\/listor$/);
+  await expect(adin.page.getByRole("link", { name: "Hemma" })).toHaveCount(0);
+
+  await expect(sam.page.getByRole("heading", { name: "Listan har tagits bort" })).toBeVisible(SYNC);
+
+  await adin.context.close();
+  await sam.context.close();
+});
+
+test("removing a list from this device leaves it for others", async ({ browser }) => {
+  const slug = newSlug();
+  const adin = await device(browser, slug, "Adin");
+  const sam = await device(browser, slug, "Sam");
+  await add(adin.page, "Mjölk");
+  await expect(sam.page.getByRole("button", { name: "Bocka av Mjölk" })).toBeVisible(SYNC);
+
+  await menu(adin.page, "Ta bort listan…");
+  await adin.page.getByRole("button", { name: "Ta bort härifrån" }).click();
+  await expect(adin.page).toHaveURL(/\/listor$/);
+
+  // Coming back with the link brings everything back.
+  await adin.page.goto(`/l/${slug}`);
+  await expect(adin.page.getByRole("button", { name: "Bocka av Mjölk" })).toBeVisible(SYNC);
+  await expect(sam.page.getByRole("button", { name: "Bocka av Mjölk" })).toBeVisible();
+
+  await adin.context.close();
+  await sam.context.close();
+});
+
+test("the home page goes to the list opened last, and the chooser is still reachable", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("lappen:name", "Adin"));
+  const first = newSlug();
+  const second = newSlug();
+  await page.goto(`/l/${first}`);
+  await expect(page.getByRole("button", { name: "Fler val" })).toBeVisible();
+  await page.goto(`/l/${second}`);
+  await expect(page.getByRole("button", { name: "Fler val" })).toBeVisible();
+
+  await page.goto("/");
+  await expect(page).toHaveURL(new RegExp(`/l/${second}$`));
+
+  // "Byt lista" opens the chooser instead of bouncing back.
+  await page.getByRole("link", { name: /byt lista/i }).click();
+  await expect(page).toHaveURL(/\/listor$/);
+  await expect(page.getByRole("heading", { name: "Mina listor" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Hemma" })).toHaveCount(2);
+});

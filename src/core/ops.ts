@@ -1,6 +1,6 @@
 import type { DepartmentId } from "./departments";
-import { norm, type Priority } from "./text";
-import type { Bought, Item, Tag } from "./types";
+import { norm, shoppingDay, type Priority } from "./text";
+import { DEAL_CHAINS, type Bought, type Item, type Tag } from "./types";
 
 export interface Purchase {
   /** The text as last written. */
@@ -17,9 +17,19 @@ export interface ListState {
   tags: Tag[];
   /** Departments this list has picked for a free text, keyed by `norm(text)`. */
   learned: Record<string, DepartmentId>;
-  /** Purchase history behind "Brukar köpa", keyed by `norm(text)`. */
+  /**
+   * How often each thing has been put on the list, keyed by `norm(text)`: what
+   * "Brukar köpa" is built from. Counted when added, not when checked off,
+   * because people forget to check things off but always add what they need.
+   * (The field keeps its first name; lists already stored use it.)
+   */
   purchases: Record<string, Purchase>;
+  /** Chains whose deals this list shows ("Mina butiker"). Missing on lists from before deals existed. */
+  chains?: string[];
 }
+
+/** The chains a list follows: its own choice, or all of them if it has never chosen. */
+export const chainsOf = (state: ListState): string[] => state.chains ?? [...DEAL_CHAINS];
 
 export function emptyList(name = "Hemma"): ListState {
   return { name, items: [], tags: [], learned: {}, purchases: {} };
@@ -31,8 +41,13 @@ export function emptyList(name = "Hemma"): ListState {
  * device and, later, on the server.
  */
 export type Op =
-  /** Insert or replace whole items. Used for adding and for undo. */
-  | { type: "putItems"; items: Item[] }
+  | { type: "setChain"; chain: string; on: boolean }
+  | { type: "setName"; name: string }
+  /**
+   * Insert or replace whole items. Used for adding and for undo.
+   * `added` marks items a person just put on the list: only those are counted for "Brukar köpa".
+   */
+  | { type: "putItems"; items: Item[]; added?: boolean; at?: string }
   | { type: "removeItems"; ids: string[] }
   | { type: "setText"; id: string; text: string; prio?: Priority }
   | { type: "setBought"; ids: string[]; bought: Bought | null }
@@ -46,16 +61,41 @@ export type Op =
   /** Remove a dish. Its items stay on the list. */
   | { type: "removeTag"; id: string }
   | { type: "setItemTag"; id: string; tagId: string; on: boolean }
-  /** Remove bought items and count them as purchases. Pinned ones stay, unchecked. */
-  | { type: "clearBought"; at: string };
+  /**
+   * Remove bought items from the list. Pinned ones stay, unchecked.
+   * With `beforeDay` only what was bought on an earlier shopping day is cleared:
+   * that is the automatic clear each morning.
+   */
+  | { type: "clearBought"; at: string; beforeDay?: string };
 
 const mapItem = (state: ListState, id: string, fn: (i: Item) => Item): ListState => ({
   ...state,
   items: state.items.map((i) => (i.id === id ? fn(i) : i)),
 });
 
+/** The add-counts with one text's count changed. A count that reaches zero is dropped. */
+function counted(
+  purchases: ListState["purchases"],
+  text: string,
+  change: 1 | -1,
+  at?: string,
+): ListState["purchases"] {
+  const key = norm(text);
+  if (!key) return purchases;
+  const count = (purchases[key]?.count ?? 0) + change;
+  const { [key]: old, ...rest } = purchases;
+  if (count <= 0) return rest;
+  return { ...rest, [key]: { text, count, last: at ?? old?.last ?? "" } };
+}
+
 export function applyOp(state: ListState, op: Op): ListState {
   switch (op.type) {
+    case "setChain": {
+      const rest = chainsOf(state).filter((c) => c !== op.chain);
+      return { ...state, chains: op.on ? [...rest, op.chain] : rest };
+    }
+    case "setName":
+      return op.name.trim() ? { ...state, name: op.name.trim() } : state;
     case "putItems": {
       const incoming = new Map(op.items.map((i) => [i.id, i]));
       const kept = state.items.map((i) => {
@@ -63,15 +103,24 @@ export function applyOp(state: ListState, op: Op): ListState {
         incoming.delete(i.id);
         return next ?? i;
       });
-      return { ...state, items: [...kept, ...incoming.values()] };
+      const next = { ...state, items: [...kept, ...incoming.values()] };
+      if (!op.added) return next;
+      return { ...next, purchases: op.items.reduce((p, i) => counted(p, i.text, 1, op.at), state.purchases) };
     }
     case "removeItems": {
       const ids = new Set(op.ids);
       return { ...state, items: state.items.filter((i) => !ids.has(i.id)) };
     }
-    case "setText":
-      if (!op.text) return state;
-      return mapItem(state, op.id, (i) => ({ ...i, text: op.text, prio: op.prio ?? i.prio }));
+    case "setText": {
+      const before = state.items.find((i) => i.id === op.id);
+      if (!op.text || !before) return state;
+      // A corrected text takes its count with it, so a typo does not linger as a suggestion.
+      const moved = counted(counted(state.purchases, before.text, -1), op.text, 1);
+      return {
+        ...mapItem(state, op.id, (i) => ({ ...i, text: op.text, prio: op.prio ?? i.prio })),
+        purchases: norm(before.text) in state.purchases ? moved : state.purchases,
+      };
+    }
     case "setBought": {
       const ids = new Set(op.ids);
       return {
@@ -114,19 +163,12 @@ export function applyOp(state: ListState, op: Op): ListState {
         return { ...i, tagIds: op.on ? [...rest, op.tagId] : rest };
       });
     case "clearBought": {
-      const purchases = { ...state.purchases };
-      for (const i of state.items) {
-        if (!i.bought) continue;
-        const key = norm(i.text);
-        if (!key) continue;
-        purchases[key] = { text: i.text, count: (purchases[key]?.count ?? 0) + 1, last: op.at };
-      }
+      const due = (i: Item) => !!i.bought && (!op.beforeDay || shoppingDay(i.bought.at) < op.beforeDay);
       return {
         ...state,
-        purchases,
         items: state.items
-          .filter((i) => !i.bought || i.pinned)
-          .map((i) => (i.bought ? { ...i, bought: null } : i)),
+          .filter((i) => !due(i) || i.pinned)
+          .map((i) => (due(i) ? { ...i, bought: null } : i)),
       };
     }
   }

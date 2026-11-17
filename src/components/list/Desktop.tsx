@@ -7,7 +7,6 @@ import { PRIORITIES, tagStyle } from "@/core/types";
 import {
   ChecklistIcon,
   ChevronsIcon,
-  CloseIcon,
   DotsIcon,
   DoubleCheckIcon,
   EyeIcon,
@@ -15,11 +14,25 @@ import {
   LinesIcon,
   NowBadge,
   PlusIcon,
+  SearchIcon,
   TrashIcon,
 } from "../icons";
+import { ChainPicker, DealBadge, DealExplorer, DealSummary, TagIcon } from "./deals";
+import { ListMenu, type DialogKind } from "./dialogs";
 import { TagDots, TagForm, tagMeta } from "./tags";
-import { ItemEditor, ItemName, LiveLine, markAllLabel, PendingQuestion, PRIO_COLOR, Ring, summary, UndoBar } from "./parts";
-import { clock, type ListController } from "./use-list";
+import {
+  ItemEditor,
+  ItemName,
+  LiveLine,
+  markAllLabel,
+  OfflineNote,
+  PendingQuestion,
+  PRIO_COLOR,
+  Ring,
+  summary,
+  UndoBar,
+} from "./parts";
+import { boughtLabel, type ListController } from "./use-list";
 
 const card =
   "rounded-[18px] border border-[#E8E8E4] bg-paper shadow-[0_1px_0_rgba(23,22,28,0.02),0_12px_32px_-20px_rgba(23,22,28,0.18)]";
@@ -62,9 +75,10 @@ function Row({
         <span className="flex flex-none items-center gap-1.5 text-[11px]">
           {item.bought && (
             <span className="whitespace-nowrap text-faint">
-              {item.bought.by} {clock(item.bought.at)}
+              {boughtLabel(item.bought, list.myName)}
             </span>
           )}
+          {!done && <DealBadge deals={view.deals} />}
           {view.tags.length > 0 && !done && (
             <span
               title={view.tags.map((t) => t.name).join(", ")}
@@ -72,10 +86,13 @@ function Row({
               style={{ color: tagStyle(view.tags[0]).fg }}
             >
               <TagDots tags={view.tags} size={7} />
-              <span aria-hidden="true" className="truncate">
-                {view.tags[0].name}
-              </span>
-              {view.tags.length > 1 && (
+              {/* Next to an offer there is only room for the dots. */}
+              {view.deals.length === 0 && (
+                <span aria-hidden="true" className="truncate">
+                  {view.tags[0].name}
+                </span>
+              )}
+              {view.deals.length === 0 && view.tags.length > 1 && (
                 <span aria-hidden="true" className="flex-none text-faint">
                   +{view.tags.length - 1}
                 </span>
@@ -106,10 +123,17 @@ interface OpenEditor {
   left: number;
 }
 
-export function DesktopList({ list }: { list: ListController }) {
+export function DesktopList({ list, onDialog }: { list: ListController; onDialog(kind: DialogKind): void }) {
   const [editor, setEditor] = useState<OpenEditor | null>(null);
   /** The new-dish form in the sidebar; `forItem` tags that item with the new dish. */
   const [tagForm, setTagForm] = useState<{ forItem?: string } | null>(null);
+  /** The main area shows either the list or the offer explorer. */
+  const [mode, setMode] = useState<"list" | "deals">("list");
+  /** A filter chosen in the sidebar always leads back to the list. */
+  const inList = (action: () => void) => () => {
+    setMode("list");
+    action();
+  };
   const itemsCard = useRef<HTMLElement>(null);
   const { view, filters } = list;
   const editing = editor && view.departments.flatMap((d) => d.items).find((v) => v.item.id === editor.id);
@@ -159,7 +183,7 @@ export function DesktopList({ list }: { list: ListController }) {
             <span className="font-display text-lg font-bold tracking-[-0.03em]">Lappen</span>
           </div>
 
-          <Link href="/" className="hover-nav flex items-center gap-2.5 rounded-[10px] px-2 py-1.5">
+          <Link href="/listor" className="hover-nav flex items-center gap-2.5 rounded-[10px] px-2 py-1.5">
             <span className="min-w-0 flex-1">
               <span className="block truncate font-semibold">{list.state.name}</span>
               <span className="block text-xs text-muted">Byt lista</span>
@@ -169,9 +193,9 @@ export function DesktopList({ list }: { list: ListController }) {
 
           <div className="flex flex-col gap-px">
             <button
-              onClick={list.clearFilters}
-              aria-pressed={everything}
-              className={`${navRow} ${everything ? "bg-paper shadow-[0_1px_2px_rgba(23,22,28,0.08)]" : ""}`}
+              onClick={inList(list.clearFilters)}
+              aria-pressed={everything && mode === "list"}
+              className={`${navRow} ${everything && mode === "list" ? "bg-paper shadow-[0_1px_2px_rgba(23,22,28,0.08)]" : ""}`}
             >
               <LinesIcon size={15} />
               <span className="flex-1 font-medium">Hela listan</span>
@@ -179,7 +203,7 @@ export function DesktopList({ list }: { list: ListController }) {
             </button>
             {(view.nowCount > 0 || filters.onlyNow) && (
               <button
-                onClick={list.toggleOnlyNow}
+                onClick={inList(list.toggleOnlyNow)}
                 aria-pressed={filters.onlyNow}
                 className={`${navRow} ${filters.onlyNow ? "bg-now-bg" : ""}`}
               >
@@ -188,7 +212,29 @@ export function DesktopList({ list }: { list: ListController }) {
                 <span className="text-xs font-bold text-[#B42318] tabular-nums">{view.nowCount}</span>
               </button>
             )}
+            <button
+              onClick={inList(list.toggleOnlyDeals)}
+              aria-pressed={filters.onlyDeals}
+              className={`${navRow} ${filters.onlyDeals ? "bg-deal-bg" : ""}`}
+            >
+              <TagIcon className="text-[#B05E00]" />
+              <span className="flex-1 font-medium">På kampanj</span>
+              <span className="text-xs text-muted tabular-nums">{view.dealCount}</span>
+            </button>
           </div>
+
+          <button
+            onClick={() => {
+              setEditor(null);
+              setMode("deals");
+            }}
+            aria-pressed={mode === "deals"}
+            className={`${navRow} ${mode === "deals" ? "bg-paper shadow-[0_1px_2px_rgba(23,22,28,0.08)]" : ""}`}
+          >
+            <SearchIcon size={15} />
+            <span className="flex-1 font-medium">Veckans kampanjer</span>
+            <span className="text-xs text-muted tabular-nums">{view.deals.all.length}</span>
+          </button>
 
           <div className="flex flex-col gap-2">
             <span className={`${navLabel} px-2.5`}>Prioritet</span>
@@ -281,13 +327,38 @@ export function DesktopList({ list }: { list: ListController }) {
           </div>
         </nav>
 
-        <main className="flex min-w-0 flex-[999_1_560px] flex-col gap-3.5">
+        {mode === "deals" && (
+          <main className="flex min-w-0 flex-[999_1_560px] flex-col gap-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-4 px-0.5 pt-1">
+              <div className="min-w-0">
+                <h1 className="font-display text-[28px] leading-[1.05] font-bold tracking-[-0.035em]">Veckans kampanjer</h1>
+                <div className="mt-[3px] text-[13px] text-muted">
+                  Sök, bläddra per avdelning, eller se vad som gäller {list.state.name}.
+                </div>
+              </div>
+              <button
+                onClick={() => setMode("list")}
+                className="hover-ghost h-[34px] rounded-[10px] border border-line bg-paper px-3 text-[13px] font-semibold"
+              >
+                Tillbaka till listan
+              </button>
+            </div>
+            <UndoBar list={list} className="rounded-xl py-0.5 pr-1 pl-3.5 text-[13px] [&>button]:h-[34px]" />
+            <DealExplorer list={list} wide />
+            <p className="px-0.5 text-[11px] text-faint">Uppdateras varje vecka. Priserna kan skilja sig i din butik.</p>
+          </main>
+        )}
+
+        <main className={`min-w-0 flex-[999_1_560px] flex-col gap-3.5 ${mode === "list" ? "flex" : "hidden"}`}>
           <div className="flex flex-wrap items-center justify-between gap-4 px-0.5 pt-1">
             <div className="min-w-0">
               <h1 className="truncate font-display text-[28px] leading-[1.05] font-bold tracking-[-0.035em]">
                 {list.state.name}
               </h1>
-              <div className="mt-[3px] text-[13px] text-muted">{summary(list)}</div>
+              <div className="mt-[3px] text-[13px] text-muted">
+                {summary(list)}
+                <OfflineNote list={list} />
+              </div>
             </div>
             <div className="flex items-center gap-2">
               <span className="text-xs text-muted">{view.filterLabel ? `Visar ${view.filterLabel}` : "Visar allt"}</span>
@@ -315,6 +386,15 @@ export function DesktopList({ list }: { list: ListController }) {
                 <DoubleCheckIcon size={15} className="text-accent" />
                 {markAllLabel(list)}
               </button>
+              <button onClick={() => onDialog("share")} className="h-[34px] rounded-[10px] bg-ink px-3 text-[13px] font-semibold text-white">
+                Dela
+              </button>
+              <ListMenu
+                list={list}
+                bulk={false}
+                onOpen={onDialog}
+                buttonClass="hover-ghost flex size-[34px] items-center justify-center rounded-[10px] border border-line bg-paper"
+              />
             </div>
           </div>
 
@@ -338,24 +418,38 @@ export function DesktopList({ list }: { list: ListController }) {
                 autoComplete="off"
                 className="min-w-0 flex-1 bg-transparent py-[11px] text-[15px] outline-none"
               />
-              {list.target && (
-                <span
-                  className="inline-flex h-[26px] flex-none items-center gap-1.5 rounded-full pr-[3px] pl-[9px] text-xs font-semibold whitespace-nowrap"
-                  style={{ background: tagStyle(list.target).bg, color: tagStyle(list.target).fg }}
-                >
-                  <span className="size-[7px] rounded-full" style={{ background: tagStyle(list.target).dot }} />
-                  {list.target.name}
-                  <button
-                    onClick={() => list.setTarget(null)}
-                    aria-label={`Lägg inte i ${list.target.name}`}
-                    className="flex size-5 items-center justify-center rounded-full"
-                  >
-                    <CloseIcon size={10} />
-                  </button>
-                </span>
-              )}
               <kbd className="rounded-md border border-b-2 border-line bg-paper px-1.5 py-px font-sans text-[11px] text-muted">↵</kbd>
             </div>
+            {list.state.tags.length > 0 && (
+              <div className="flex flex-wrap items-center gap-1.5 px-0.5">
+                <span className="mr-1 ml-0.5 text-[11px] font-semibold text-muted">Läggs i</span>
+                <button
+                  onClick={() => list.setTarget(null)}
+                  aria-pressed={!list.target}
+                  className={`h-7 rounded-full border px-2.5 text-[13px] font-semibold ${
+                    list.target ? "sug border-[#E6E6E1] bg-paper" : "border-ink bg-ink text-white"
+                  }`}
+                >
+                  Bara listan
+                </button>
+                {list.state.tags.map((t) => {
+                  const on = list.target?.id === t.id;
+                  const style = tagStyle(t);
+                  return (
+                    <button
+                      key={t.id}
+                      onClick={() => list.setTarget(on ? null : t.id)}
+                      aria-pressed={on}
+                      className={`inline-flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-[13px] font-semibold ${on ? "" : "sug border-[#E6E6E1] bg-paper"}`}
+                      style={on ? { background: style.bg, color: style.fg, borderColor: style.fg } : undefined}
+                    >
+                      <span className="size-[7px] rounded-full" style={{ background: style.dot }} />
+                      {t.name}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
             {list.pending && <PendingQuestion pending={list.pending} onPick={list.resolvePending} compact />}
             <div className="flex min-h-[22px] flex-wrap items-center gap-2.5 px-1 text-xs text-ink-2">
               {list.live ? (
@@ -443,6 +537,22 @@ export function DesktopList({ list }: { list: ListController }) {
             )}
           </section>
         </main>
+
+        <aside className={`min-w-0 flex-[1_1_260px] flex-col gap-3.5 pt-1 ${mode === "list" ? "flex" : "hidden"}`}>
+          <section aria-labelledby="deals-title" className={`${card} flex flex-col gap-3 p-3.5`}>
+            <h2 id="deals-title" className="font-display text-base font-bold tracking-[-0.02em]">
+              Veckans kampanjer
+            </h2>
+            <div className="flex flex-col gap-1.5">
+              <span className="text-[11px] font-semibold text-muted">Mina butiker</span>
+              <ChainPicker list={list} compact />
+            </div>
+            <div className="-mx-1.5 flex flex-col">
+              <DealSummary list={list} onExplore={() => setMode("deals")} />
+            </div>
+            <p className="text-[11px] text-faint">Uppdateras varje vecka. Priserna kan skilja sig i din butik.</p>
+          </section>
+        </aside>
       </div>
     </div>
   );

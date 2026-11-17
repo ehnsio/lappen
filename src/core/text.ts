@@ -1,5 +1,16 @@
 export type Priority = 1 | 2 | 3;
 
+const DAY_STARTS_AT_HOUR = 4;
+const stockholm = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Stockholm" });
+
+/**
+ * The shopping day a moment belongs to, as "2026-11-17". A day runs from
+ * 04:00 to 04:00 Swedish time, so a late-evening trip is not split in two.
+ */
+export function shoppingDay(at: string | Date): string {
+  return stockholm.format(new Date(new Date(at).getTime() - DAY_STARTS_AT_HOUR * 3600_000));
+}
+
 export interface ParsedText {
   /** The text as written, trimmed, without the "!" marker, first letter upper-cased. */
   text: string;

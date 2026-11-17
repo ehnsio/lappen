@@ -1,0 +1,995 @@
+{
+ "results": [
+  {
+   "showGoodPriceIcon": false,
+   "manufacturer": "Garant",
+   "solrSearchScore": 850.91595,
+   "energyDeclaration": null,
+   "inactivePotentialPromotions": [],
+   "promotionProductOrdinaryComparePrice": " 31,41 kr",
+   "promotionProductOrdinaryComparePriceUnit": "KG",
+   "ranking": 850.9159627117458,
+   "potentialPromotions": [
+    {
+     "mainProductCode": "101285406_ST",
+     "brands": [
+      "Garant"
+     ],
+     "redeemLimitLabel": "",
+     "promotionRedeemLimit": null,
+     "promotionPercentage": null,
+     "validUntil": 1795388399000,
+     "productCodes": [
+      "101285406_ST"
+     ],
+     "promotionType": "MixMatchPricePromotion",
+     "savePrice": "Spara 5,30 kr",
+     "weightVolume": "390g",
+     "textLabelGenerated": "",
+     "sorting": null,
+     "redeemLimit": null,
+     "campaignType": "GENERAL",
+     "startDate": "16/11-2026",
+     "textLabelManual": null,
+     "offerStatus": null,
+     "promotionTheme": {
+      "code": "Z061",
+      "visible": null
+     },
+     "comparePrice": "15,38/kg",
+     "discountPrice": null,
+     "splashTitleText": "Kampanj",
+     "realMixAndMatch": false,
+     "qualifyingCount": 1,
+     "cartLabel": "6 kr/st",
+     "timesUsed": null,
+     "conditionLabel": "",
+     "rewardLabel": "6,00",
+     "textLabel": "",
+     "code": "2500337243",
+     "threshold": null,
+     "endDate": "22/11-2026",
+     "price": 6.0,
+     "name": "Krossade tomater",
+     "priority": null,
+     "description": "gäller ej smaksatta, ekologiska"
+    }
+   ],
+   "productBasketType": {
+    "code": "ST",
+    "type": "ProductBasketTypeEnum"
+   },
+   "displayVolume": "390g",
+   "priceNoUnit": "12,25",
+   "originalImage": {
+    "imageType": "PRIMARY",
+    "format": "original",
+    "url": "https://assets.axfood.se/image/upload/f_auto/07340083469602_C1L1_s03",
+    "altText": null,
+    "galleryIndex": null,
+    "width": null
+   },
+   "priceUnit": "kr/st",
+   "googleAnalyticsCategory": "skafferi|konserver-och-burkar|tomatkonserver",
+   "online": false,
+   "offlinePromotionLowestHistoricalPrice": "12,25 kr/st",
+   "labels": [
+    "keyhole"
+   ],
+   "lowestHistoricalPrice": null,
+   "image": {
+    "imageType": "PRIMARY",
+    "format": "product",
+    "url": "https://assets.axfood.se/image/upload/f_auto,t_200/07340083469602_C1L1_s03",
+    "altText": null,
+    "galleryIndex": null,
+    "width": null
+   },
+   "title": "2647 DR E-HANDEL HEM",
+   "price": "12,25 kr",
+   "thumbnail": {
+    "imageType": "PRIMARY",
+    "format": "thumbnail",
+    "url": "https://assets.axfood.se/image/upload/f_auto,t_100/07340083469602_C1L1_s03",
+    "altText": null,
+    "galleryIndex": null,
+    "width": null
+   },
+   "name": "Krossade tomater"
+  },
+  {
+   "showGoodPriceIcon": false,
+   "manufacturer": "Zoégas",
+   "solrSearchScore": 760.91595,
+   "energyDeclaration": null,
+   "inactivePotentialPromotions": [],
+   "promotionProductOrdinaryComparePrice": " 197,78 kr",
+   "promotionProductOrdinaryComparePriceUnit": "KG",
+   "ranking": 760.915962921461,
+   "potentialPromotions": [
+    {
+     "mainProductCode": "101241262_ST",
+     "brands": [
+      "Zoégas"
+     ],
+     "redeemLimitLabel": "Max 1 köp",
+     "promotionRedeemLimit": 1,
+     "promotionPercentage": null,
+     "validUntil": 1795388399000,
+     "productCodes": [
+      "101241262_ST",
+      "101880385_ST",
+      "101880381_ST",
+      "101880382_ST",
+      "101880383_ST",
+      "101880380_ST",
+      "101880379_ST",
+      "101241225_ST",
+      "101241280_ST"
+     ],
+     "promotionType": "MixMatchPricePromotion",
+     "savePrice": "Spara 22,45-25,85 kr",
+     "weightVolume": "450-500g",
+     "textLabelGenerated": "Välj och blanda",
+     "sorting": null,
+     "redeemLimit": 1,
+     "campaignType": "LOYALTY",
+     "startDate": "16/11-2026",
+     "textLabelManual": null,
+     "offerStatus": null,
+     "promotionTheme": {
+      "code": "Z060",
+      "visible": null
+     },
+     "comparePrice": "129,00-143,33/kg",
+     "discountPrice": null,
+     "splashTitleText": "Kampanj",
+     "realMixAndMatch": true,
+     "qualifyingCount": 2,
+     "cartLabel": "2 för 129 kr",
+     "timesUsed": null,
+     "conditionLabel": "2 för",
+     "rewardLabel": "129,00",
+     "textLabel": "Välj och blanda",
+     "code": "2500330714",
+     "threshold": null,
+     "endDate": "22/11-2026",
+     "price": 129.0,
+     "name": "Kaffe",
+     "priority": null,
+     "description": "flera sorter, malet, gäller ej ekologiskt"
+    }
+   ],
+   "productBasketType": {
+    "code": "ST",
+    "type": "ProductBasketTypeEnum"
+   },
+   "displayVolume": "450-500g",
+   "priceNoUnit": "89,00",
+   "originalImage": {
+    "imageType": "PRIMARY",
+    "format": "original",
+    "url": "https://assets.axfood.se/image/upload/f_auto/07310731101666_C1L1_s01",
+    "altText": null,
+    "galleryIndex": null,
+    "width": null
+   },
+   "priceUnit": "kr/st",
+   "googleAnalyticsCategory": "skafferi|kaffe|bryggkaffe",
+   "online": false,
+   "offlinePromotionLowestHistoricalPrice": null,
+   "labels": [
+    "rainforest_alliance",
+    "environmental_facet"
+   ],
+   "lowestHistoricalPrice": null,
+   "image": {
+    "imageType": "PRIMARY",
+    "format": "product",
+    "url": "https://assets.axfood.se/image/upload/f_auto,t_200/07310731101666_C1L1_s01",
+    "altText": null,
+    "galleryIndex": null,
+    "width": null
+   },
+   "title": "2647 KLUBB HEM",
+   "price": "89,00 kr",
+   "thumbnail": {
+    "imageType": "PRIMARY",
+    "format": "thumbnail",
+    "url": "https://assets.axfood.se/image/upload/f_auto,t_100/07310731101666_C1L1_s01",
+    "altText": null,
+    "galleryIndex": null,
+    "width": null
+   },
+   "name": "Kaffe"
+  },
+  {
+   "showGoodPriceIcon": false,
+   "manufacturer": "Coca Cola, Fanta",
+   "solrSearchScore": 760.91595,
+   "energyDeclaration": null,
+   "inactivePotentialPromotions": [],
+   "promotionProductOrdinaryComparePrice": " 13,09 kr",
+   "promotionProductOrdinaryComparePriceUnit": "L",
+   "ranking": 760.915962905077,
+   "potentialPromotions": [
+    {
+     "mainProductCode": "101855885_ST",
+     "brands": [
+      "Coca Cola, Fanta"
+     ],
+     "redeemLimitLabel": "",
+     "promotionRedeemLimit": null,
+     "promotionPercentage": null,
+     "validUntil": 1795388399000,
+     "productCodes": [
+      "101855885_ST",
+      "101855843_ST",
+      "101873262_ST"
+     ],
+     "promotionType": "MixMatchPricePromotion",
+     "savePrice": "Spara 24,00 kr",
+     "weightVolume": "4x1,5l",
+     "textLabelGenerated": "Klubbpris",
+     "sorting": null,
+     "redeemLimit": null,
+     "campaignType": "LOYALTY",
+     "startDate": "16/11-2026",
+     "textLabelManual": null,
+     "offerStatus": null,
+     "promotionTheme": {
+      "code": "Z060",
+      "visible": null
+     },
+     "comparePrice": "8,33/l +pant",
+     "discountPrice": null,
+     "splashTitleText": "Kampanj",
+     "realMixAndMatch": false,
+     "qualifyingCount": 1,
+     "cartLabel": "49,95 kr/st",
+     "timesUsed": null,
+     "conditionLabel": "",
+     "rewardLabel": "49,95",
+     "textLabel": "Klubbpris",
+     "code": "2500330847",
+     "threshold": null,
+     "endDate": "22/11-2026",
+     "price": 49.95,
+     "name": "Läsk 4-pack",
+     "priority": null,
+     "description": "flera sorter"
+    }
+   ],
+   "productBasketType": {
+    "code": "ST",
+    "type": "ProductBasketTypeEnum"
+   },
+   "displayVolume": "4x1,5l",
+   "priceNoUnit": "78,50",
+   "originalImage": {
+    "imageType": "PRIMARY",
+    "format": "original",
+    "url": "https://assets.axfood.se/image/upload/f_auto/05000112690569_C1L1_s02",
+    "altText": null,
+    "galleryIndex": null,
+    "width": null
+   },
+   "priceUnit": "kr/st",
+   "googleAnalyticsCategory": "dryck|lask|multipack",
+   "online": false,
+   "offlinePromotionLowestHistoricalPrice": "78,50 kr/st",
+   "labels": null,
+   "lowestHistoricalPrice": null,
+   "image": {
+    "imageType": "PRIMARY",
+    "format": "product",
+    "url": "https://assets.axfood.se/image/upload/f_auto,t_200/05000112690569_C1L1_s02",
+    "altText": null,
+    "galleryIndex": null,
+    "width": null
+   },
+   "title": "2647 KLUBB HEM",
+   "price": "78,50 kr",
+   "thumbnail": {
+    "imageType": "PRIMARY",
+    "format": "thumbnail",
+    "url": "https://assets.axfood.se/image/upload/f_auto,t_100/05000112690569_C1L1_s02",
+    "altText": null,
+    "galleryIndex": null,
+    "width": null
+   },
+   "name": "Läsk 4-pack"
+  },
+  {
+   "showGoodPriceIcon": false,
+   "manufacturer": "Scan",
+   "solrSearchScore": 760.91595,
+   "energyDeclaration": null,
+   "inactivePotentialPromotions": [],
+   "promotionProductOrdinaryComparePrice": " 119,00 kr",
+   "promotionProductOrdinaryComparePriceUnit": "KG",
+   "ranking": 760.9159628854162,
+   "potentialPromotions": [
+    {
+     "mainProductCode": "101297137_KG",
+     "brands": [
+      "Scan"
+     ],
+     "redeemLimitLabel": "",
+     "promotionRedeemLimit": null,
+     "promotionPercentage": null,
+     "validUntil": 1795388399000,
+     "productCodes": null,
+     "promotionType": "SubtotalOrderPromotion",
+     "savePrice": "Spara 49,05 kr",
+     "weightVolume": "ca 900g",
+     "textLabelGenerated": "Klubbpris",
+     "sorting": null,
+     "redeemLimit": null,
+     "campaignType": "LOYALTY",
+     "startDate": "16/11-2026",
+     "textLabelManual": null,
+     "offerStatus": null,
+     "promotionTheme": {
+      "code": "Z060",
+      "visible": null
+     },
+     "comparePrice": "69,95/kg",
+     "discountPrice": null,
+     "splashTitleText": "Kampanj",
+     "realMixAndMatch": false,
+     "qualifyingCount": null,
+     "cartLabel": "69,95 kr/kg",
+     "timesUsed": null,
+     "conditionLabel": "",
+     "rewardLabel": "69,95 kr/kg",
+     "textLabel": "Klubbpris",
+     "code": "2500332168",
+     "threshold": null,
+     "endDate": "22/11-2026",
+     "price": null,
+     "name": "Svensk fläskytterfilé",
+     "priority": null,
+     "description": "Sverige"
+    }
+   ],
+   "productBasketType": {
+    "code": "VIKT",
+    "type": "ProductBasketTypeEnum"
+   },
+   "displayVolume": "ca 900g",
+   "priceNoUnit": "119,00",
+   "originalImage": {
+    "imageType": "PRIMARY",
+    "format": "original",
+    "url": "https://assets.axfood.se/image/upload/f_auto/02320321600009_C1N1_s07",
+    "altText": null,
+    "galleryIndex": null,
+    "width": null
+   },
+   "priceUnit": "kr/kg",
+   "googleAnalyticsCategory": "kott-fagel-och-chark|kott|flaskkott",
+   "online": false,
+   "offlinePromotionLowestHistoricalPrice": null,
+   "labels": [
+    "swedish_flag",
+    "meat_from_sweden"
+   ],
+   "lowestHistoricalPrice": null,
+   "image": {
+    "imageType": "PRIMARY",
+    "format": "product",
+    "url": "https://assets.axfood.se/image/upload/f_auto,t_200/02320321600009_C1N1_s07",
+    "altText": null,
+    "galleryIndex": null,
+    "width": null
+   },
+   "title": "2647 KLUBB HEM",
+   "price": "119,00 kr",
+   "thumbnail": {
+    "imageType": "PRIMARY",
+    "format": "thumbnail",
+    "url": "https://assets.axfood.se/image/upload/f_auto,t_100/02320321600009_C1N1_s07",
+    "altText": null,
+    "galleryIndex": null,
+    "width": null
+   },
+   "name": "Svensk fläskytterfilé"
+  },
+  {
+   "showGoodPriceIcon": false,
+   "manufacturer": "Garant",
+   "solrSearchScore": 760.91595,
+   "energyDeclaration": null,
+   "inactivePotentialPromotions": [],
+   "promotionProductOrdinaryComparePrice": " 88,93 kr",
+   "promotionProductOrdinaryComparePriceUnit": "KG",
+   "ranking": 760.9159628788626,
+   "potentialPromotions": [
+    {
+     "mainProductCode": "101222356_ST",
+     "brands": [
+      "Garant"
+     ],
+     "redeemLimitLabel": "Max 2 köp",
+     "promotionRedeemLimit": 2,
+     "promotionPercentage": null,
+     "validUntil": 1795388399000,
+     "productCodes": [
+      "101222356_ST"
+     ],
+     "promotionType": "MixMatchPricePromotion",
+     "savePrice": "Spara 12,30 kr",
+     "weightVolume": "700g",
+     "textLabelGenerated": "Klubbpris",
+     "sorting": null,
+     "redeemLimit": 2,
+     "campaignType": "LOYALTY",
+     "startDate": "16/11-2026",
+     "textLabelManual": null,
+     "offerStatus": null,
+     "promotionTheme": {
+      "code": "Z060",
+      "visible": null
+     },
+     "comparePrice": "71,36/kg",
+     "discountPrice": null,
+     "splashTitleText": "Kampanj",
+     "realMixAndMatch": false,
+     "qualifyingCount": 1,
+     "cartLabel": "49,95 kr/st",
+     "timesUsed": null,
+     "conditionLabel": "",
+     "rewardLabel": "49,95",
+     "textLabel": "Klubbpris",
+     "code": "2500325688",
+     "threshold": null,
+     "endDate": "22/11-2026",
+     "price": 49.95,
+     "name": "Svensk kycklinginnerfilé",
+     "priority": null,
+     "description": "djupfryst"
+    }
+   ],
+   "productBasketType": {
+    "code": "ST",
+    "type": "ProductBasketTypeEnum"
+   },
+   "displayVolume": "700g",
+   "priceNoUnit": "62,25",
+   "originalImage": {
+    "imageType": "PRIMARY",
+    "format": "original",
+    "url": "https://assets.axfood.se/image/upload/f_auto/07340083434723_C1C1_s03",
+    "altText": null,
+    "galleryIndex": null,
+    "width": null
+   },
+   "priceUnit": "kr/st",
+   "googleAnalyticsCategory": "fryst|kott-och-kyckling|kyckling-och-ovrig-fagel",
+   "online": false,
+   "offlinePromotionLowestHistoricalPrice": "62,25 kr/st",
+   "labels": [
+    "swedish_flag",
+    "swedish_bird"
+   ],
+   "lowestHistoricalPrice": null,
+   "image": {
+    "imageType": "PRIMARY",
+    "format": "product",
+    "url": "https://assets.axfood.se/image/upload/f_auto,t_200/07340083434723_C1C1_s03",
+    "altText": null,
+    "galleryIndex": null,
+    "width": null
+   },
+   "title": "2647 KLUBB HEM",
+   "price": "62,25 kr",
+   "thumbnail": {
+    "imageType": "PRIMARY",
+    "format": "thumbnail",
+    "url": "https://assets.axfood.se/image/upload/f_auto,t_100/07340083434723_C1C1_s03",
+    "altText": null,
+    "galleryIndex": null,
+    "width": null
+   },
+   "name": "Svensk kycklinginnerfilé"
+  },
+  {
+   "showGoodPriceIcon": false,
+   "manufacturer": "Triumf Glass",
+   "solrSearchScore": 640.91595,
+   "energyDeclaration": null,
+   "inactivePotentialPromotions": [],
+   "promotionProductOrdinaryComparePrice": " 33,00 kr",
+   "promotionProductOrdinaryComparePriceUnit": "ST",
+   "ranking": 640.9159628657554,
+   "potentialPromotions": [
+    {
+     "mainProductCode": "101840593_ST",
+     "brands": [
+      "Triumf Glass"
+     ],
+     "redeemLimitLabel": "",
+     "promotionRedeemLimit": null,
+     "promotionPercentage": null,
+     "validUntil": 1795388399000,
+     "productCodes": null,
+     "promotionType": "MixMatchPricePromotion",
+     "savePrice": "Spara 3,00-18,00 kr",
+     "weightVolume": "72-150ml",
+     "textLabelGenerated": "",
+     "sorting": null,
+     "redeemLimit": null,
+     "campaignType": "GENERAL",
+     "startDate": "16/11-2026",
+     "textLabelManual": null,
+     "offerStatus": null,
+     "promotionTheme": {
+      "code": "Z060",
+      "visible": null
+     },
+     "comparePrice": "15,00/st",
+     "discountPrice": null,
+     "splashTitleText": "Kampanj",
+     "realMixAndMatch": false,
+     "qualifyingCount": 1,
+     "cartLabel": "15 kr/st",
+     "timesUsed": null,
+     "conditionLabel": "",
+     "rewardLabel": "15,00",
+     "textLabel": "",
+     "code": "2500325650",
+     "threshold": null,
+     "endDate": "22/11-2026",
+     "price": 15.0,
+     "name": "Styckglass",
+     "priority": null,
+     "description": "flera sorter"
+    }
+   ],
+   "productBasketType": {
+    "code": "ST",
+    "type": "ProductBasketTypeEnum"
+   },
+   "displayVolume": "72-150ml",
+   "priceNoUnit": "33,00",
+   "originalImage": {
+    "imageType": "PRIMARY",
+    "format": "original",
+    "url": "https://assets.axfood.se/image/upload/f_auto/08606018619566_C1N1_s01",
+    "altText": null,
+    "galleryIndex": null,
+    "width": null
+   },
+   "priceUnit": "kr/st",
+   "googleAnalyticsCategory": "fryst|glass|styckglass",
+   "online": false,
+   "offlinePromotionLowestHistoricalPrice": "18,00-33,00 kr/st",
+   "labels": null,
+   "lowestHistoricalPrice": null,
+   "image": {
+    "imageType": "PRIMARY",
+    "format": "product",
+    "url": "https://assets.axfood.se/image/upload/f_auto,t_200/08606018619566_C1N1_s01",
+    "altText": null,
+    "galleryIndex": null,
+    "width": null
+   },
+   "title": "2647 DR HEM",
+   "price": "33,00 kr",
+   "thumbnail": {
+    "imageType": "PRIMARY",
+    "format": "thumbnail",
+    "url": "https://assets.axfood.se/image/upload/f_auto,t_100/08606018619566_C1N1_s01",
+    "altText": null,
+    "galleryIndex": null,
+    "width": null
+   },
+   "name": "Styckglass"
+  },
+  {
+   "showGoodPriceIcon": false,
+   "manufacturer": "Falkenberg",
+   "solrSearchScore": 640.91595,
+   "energyDeclaration": null,
+   "inactivePotentialPromotions": [],
+   "promotionProductOrdinaryComparePrice": " 199,00 kr",
+   "promotionProductOrdinaryComparePriceUnit": "KG",
+   "ranking": 640.915962855925,
+   "potentialPromotions": [
+    {
+     "mainProductCode": "101751387_KG",
+     "brands": [
+      "Falkenberg"
+     ],
+     "redeemLimitLabel": "",
+     "promotionRedeemLimit": null,
+     "promotionPercentage": null,
+     "validUntil": 1795388399000,
+     "productCodes": null,
+     "promotionType": "SubtotalOrderPromotion",
+     "savePrice": "Spara 70,00 kr",
+     "weightVolume": "ca 1,4kg",
+     "textLabelGenerated": "",
+     "sorting": null,
+     "redeemLimit": null,
+     "campaignType": "GENERAL",
+     "startDate": "16/11-2026",
+     "textLabelManual": null,
+     "offerStatus": null,
+     "promotionTheme": {
+      "code": "Z060",
+      "visible": null
+     },
+     "comparePrice": "129,00/kg",
+     "discountPrice": null,
+     "splashTitleText": "Kampanj",
+     "realMixAndMatch": false,
+     "qualifyingCount": null,
+     "cartLabel": "129 kr/kg",
+     "timesUsed": null,
+     "conditionLabel": "",
+     "rewardLabel": "129 kr/kg",
+     "textLabel": "",
+     "code": "2500325647",
+     "threshold": null,
+     "endDate": "22/11-2026",
+     "price": null,
+     "name": "Färsk laxfilé",
+     "priority": null,
+     "description": "Salmo salar, hel sida, vakuumförpackad"
+    }
+   ],
+   "productBasketType": {
+    "code": "VIKT",
+    "type": "ProductBasketTypeEnum"
+   },
+   "displayVolume": "ca 1,4kg",
+   "priceNoUnit": "199,00",
+   "originalImage": {
+    "imageType": "PRIMARY",
+    "format": "original",
+    "url": "https://assets.axfood.se/image/upload/f_auto/02359777500007_C1N1_s01",
+    "altText": null,
+    "galleryIndex": null,
+    "width": null
+   },
+   "priceUnit": "kr/kg",
+   "googleAnalyticsCategory": "fisk-och-skaldjur|fisk|farsk-fisk",
+   "online": false,
+   "offlinePromotionLowestHistoricalPrice": null,
+   "labels": [
+    "asc_fish",
+    "keyhole",
+    "environmental_facet"
+   ],
+   "lowestHistoricalPrice": null,
+   "image": {
+    "imageType": "PRIMARY",
+    "format": "product",
+    "url": "https://assets.axfood.se/image/upload/f_auto,t_200/02359777500007_C1N1_s01",
+    "altText": null,
+    "galleryIndex": null,
+    "width": null
+   },
+   "title": "2647 DR HEM",
+   "price": "199,00 kr",
+   "thumbnail": {
+    "imageType": "PRIMARY",
+    "format": "thumbnail",
+    "url": "https://assets.axfood.se/image/upload/f_auto,t_100/02359777500007_C1N1_s01",
+    "altText": null,
+    "galleryIndex": null,
+    "width": null
+   },
+   "name": "Färsk laxfilé"
+  },
+  {
+   "showGoodPriceIcon": false,
+   "manufacturer": "Garant",
+   "solrSearchScore": 640.91595,
+   "energyDeclaration": null,
+   "inactivePotentialPromotions": [],
+   "promotionProductOrdinaryComparePrice": " 18,88 kr",
+   "promotionProductOrdinaryComparePriceUnit": "ST",
+   "ranking": 640.915962839541,
+   "potentialPromotions": [
+    {
+     "mainProductCode": "101154625_ST",
+     "brands": [
+      "Garant"
+     ],
+     "redeemLimitLabel": "",
+     "promotionRedeemLimit": null,
+     "promotionPercentage": null,
+     "validUntil": 1795388399000,
+     "productCodes": [
+      "101154625_ST"
+     ],
+     "promotionType": "MixMatchPricePromotion",
+     "savePrice": "Spara 6,88 kr",
+     "weightVolume": "0,5g",
+     "textLabelGenerated": "",
+     "sorting": null,
+     "redeemLimit": null,
+     "campaignType": "GENERAL",
+     "startDate": "16/11-2026",
+     "textLabelManual": null,
+     "offerStatus": null,
+     "promotionTheme": {
+      "code": "Z060",
+      "visible": null
+     },
+     "comparePrice": "12,00/st",
+     "discountPrice": null,
+     "splashTitleText": "Kampanj",
+     "realMixAndMatch": false,
+     "qualifyingCount": 1,
+     "cartLabel": "12 kr/st",
+     "timesUsed": null,
+     "conditionLabel": "",
+     "rewardLabel": "12,00",
+     "textLabel": "",
+     "code": "2500325625",
+     "threshold": null,
+     "endDate": "22/11-2026",
+     "price": 12.0,
+     "name": "Saffran",
+     "priority": null,
+     "description": "klass 1"
+    }
+   ],
+   "productBasketType": {
+    "code": "ST",
+    "type": "ProductBasketTypeEnum"
+   },
+   "displayVolume": "0,5g",
+   "priceNoUnit": "18,88",
+   "originalImage": {
+    "imageType": "PRIMARY",
+    "format": "original",
+    "url": "https://assets.axfood.se/image/upload/f_auto/07311041064214_C1N1_s03",
+    "altText": null,
+    "galleryIndex": null,
+    "width": null
+   },
+   "priceUnit": "kr/st",
+   "googleAnalyticsCategory": "skafferi|kryddor-och-smaksattare|kryddor",
+   "online": false,
+   "offlinePromotionLowestHistoricalPrice": "18,88 kr/st",
+   "labels": null,
+   "lowestHistoricalPrice": null,
+   "image": {
+    "imageType": "PRIMARY",
+    "format": "product",
+    "url": "https://assets.axfood.se/image/upload/f_auto,t_200/07311041064214_C1N1_s03",
+    "altText": null,
+    "galleryIndex": null,
+    "width": null
+   },
+   "title": "2647 DR HEM",
+   "price": "18,88 kr",
+   "thumbnail": {
+    "imageType": "PRIMARY",
+    "format": "thumbnail",
+    "url": "https://assets.axfood.se/image/upload/f_auto,t_100/07311041064214_C1N1_s03",
+    "altText": null,
+    "galleryIndex": null,
+    "width": null
+   },
+   "name": "Saffran"
+  },
+  {
+   "showGoodPriceIcon": false,
+   "manufacturer": "Dafgårds",
+   "solrSearchScore": 460.91595,
+   "energyDeclaration": null,
+   "inactivePotentialPromotions": [],
+   "promotionProductOrdinaryComparePrice": " 51,79 kr",
+   "promotionProductOrdinaryComparePriceUnit": "KG",
+   "ranking": 460.9159629312914,
+   "potentialPromotions": [
+    {
+     "mainProductCode": "101776243_ST",
+     "brands": [
+      "Dafgårds"
+     ],
+     "redeemLimitLabel": "",
+     "promotionRedeemLimit": null,
+     "promotionPercentage": null,
+     "validUntil": 1795388399000,
+     "productCodes": null,
+     "promotionType": "MixMatchPricePromotion",
+     "savePrice": "Spara 9,00 kr",
+     "weightVolume": "560g",
+     "textLabelGenerated": "Klubbpris",
+     "sorting": null,
+     "redeemLimit": null,
+     "campaignType": "LOYALTY",
+     "startDate": "16/11-2026",
+     "textLabelManual": null,
+     "offerStatus": null,
+     "promotionTheme": {
+      "code": "Z008",
+      "visible": null
+     },
+     "comparePrice": "35,71/kg",
+     "discountPrice": null,
+     "splashTitleText": "Klubbpris",
+     "realMixAndMatch": false,
+     "qualifyingCount": 1,
+     "cartLabel": "20 kr/st",
+     "timesUsed": null,
+     "conditionLabel": "",
+     "rewardLabel": "20,00",
+     "textLabel": "Klubbpris",
+     "code": "2500325739",
+     "threshold": null,
+     "endDate": "22/11-2026",
+     "price": 20.0,
+     "name": "Grekiskt lantbröd, Italienskt surdegsbröd",
+     "priority": null,
+     "description": null
+    }
+   ],
+   "productBasketType": {
+    "code": "ST",
+    "type": "ProductBasketTypeEnum"
+   },
+   "displayVolume": "560g",
+   "priceNoUnit": "29,00",
+   "originalImage": {
+    "imageType": "PRIMARY",
+    "format": "original",
+    "url": "https://assets.axfood.se/image/upload/f_auto/07310960052999_C1C0_s01",
+    "altText": null,
+    "galleryIndex": null,
+    "width": null
+   },
+   "priceUnit": "kr/st",
+   "googleAnalyticsCategory": "brod-och-kakor|brod|farskt-brod",
+   "online": false,
+   "offlinePromotionLowestHistoricalPrice": "22,00 kr/st",
+   "labels": [
+    "swedish_flag",
+    "from_sweden"
+   ],
+   "lowestHistoricalPrice": null,
+   "image": {
+    "imageType": "PRIMARY",
+    "format": "product",
+    "url": "https://assets.axfood.se/image/upload/f_auto,t_200/07310960052999_C1C0_s01",
+    "altText": null,
+    "galleryIndex": null,
+    "width": null
+   },
+   "title": "2647 KLUBB HEM",
+   "price": "29,00 kr",
+   "thumbnail": {
+    "imageType": "PRIMARY",
+    "format": "thumbnail",
+    "url": "https://assets.axfood.se/image/upload/f_auto,t_100/07310960052999_C1C0_s01",
+    "altText": null,
+    "galleryIndex": null,
+    "width": null
+   },
+   "name": "Grekiskt lantbröd, Italienskt surdegsbröd"
+  },
+  {
+   "showGoodPriceIcon": false,
+   "manufacturer": "Arla",
+   "solrSearchScore": 460.91595,
+   "energyDeclaration": null,
+   "inactivePotentialPromotions": [],
+   "promotionProductOrdinaryComparePrice": " 94,10 kr",
+   "promotionProductOrdinaryComparePriceUnit": "L",
+   "ranking": 460.9159629149074,
+   "potentialPromotions": [
+    {
+     "mainProductCode": "100012111_ST",
+     "brands": [
+      "Arla"
+     ],
+     "redeemLimitLabel": "",
+     "promotionRedeemLimit": null,
+     "promotionPercentage": null,
+     "validUntil": 1795388399000,
+     "productCodes": [
+      "100012111_ST",
+      "101123758_ST",
+      "100012148_ST",
+      "101425895_ST",
+      "101888495_ST",
+      "100012086_ST",
+      "101599529_ST"
+     ],
+     "promotionType": "MixMatchPricePromotion",
+     "savePrice": "Spara 3,88 kr",
+     "weightVolume": "2dl",
+     "textLabelGenerated": "Klubbpris",
+     "sorting": null,
+     "redeemLimit": null,
+     "campaignType": "LOYALTY",
+     "startDate": "16/11-2026",
+     "textLabelManual": null,
+     "offerStatus": null,
+     "promotionTheme": {
+      "code": "Z008",
+      "visible": null
+     },
+     "comparePrice": "70,00/l",
+     "discountPrice": null,
+     "splashTitleText": "Klubbpris",
+     "realMixAndMatch": false,
+     "qualifyingCount": 1,
+     "cartLabel": "14 kr/st",
+     "timesUsed": null,
+     "conditionLabel": "",
+     "rewardLabel": "14,00",
+     "textLabel": "Klubbpris",
+     "code": "2500325877",
+     "threshold": null,
+     "endDate": "22/11-2026",
+     "price": 14.0,
+     "name": "Smaksatt crème fraiche",
+     "priority": null,
+     "description": "flera sorter, fetthalt 10-11%"
+    }
+   ],
+   "productBasketType": {
+    "code": "ST",
+    "type": "ProductBasketTypeEnum"
+   },
+   "displayVolume": "2dl",
+   "priceNoUnit": "18,82",
+   "originalImage": {
+    "imageType": "PRIMARY",
+    "format": "original",
+    "url": "https://assets.axfood.se/image/upload/f_auto/07310865003607_C1L1_s06",
+    "altText": null,
+    "galleryIndex": null,
+    "width": null
+   },
+   "priceUnit": "kr/st",
+   "googleAnalyticsCategory": "mejeri-ost-och-agg|matlagningsmejerier|creme-fraiche",
+   "online": false,
+   "offlinePromotionLowestHistoricalPrice": "18,82-19,82 kr/st",
+   "labels": null,
+   "lowestHistoricalPrice": null,
+   "image": {
+    "imageType": "PRIMARY",
+    "format": "product",
+    "url": "https://assets.axfood.se/image/upload/f_auto,t_200/07310865003607_C1L1_s06",
+    "altText": null,
+    "galleryIndex": null,
+    "width": null
+   },
+   "title": "2647 KLUBB HEM",
+   "price": "18,82 kr",
+   "thumbnail": {
+    "imageType": "PRIMARY",
+    "format": "thumbnail",
+    "url": "https://assets.axfood.se/image/upload/f_auto,t_100/07310865003607_C1L1_s06",
+    "altText": null,
+    "galleryIndex": null,
+    "width": null
+   },
+   "name": "Smaksatt crème fraiche"
+  }
+ ],
+ "sorts": null,
+ "pagination": {
+  "pageSize": 500,
+  "currentPage": 0,
+  "sort": null,
+  "numberOfPages": 1,
+  "totalNumberOfResults": 64,
+  "allProductsInCategoriesCount": 0,
+  "allProductsInSearchCount": 0
+ },
+ "relatedResults": null,
+ "relatedResultsPagination": null,
+ "currentQuery": null,
+ "breadcrumbs": [],
+ "facets": null
+}
