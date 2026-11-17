@@ -10,9 +10,12 @@ pnpm install
 pnpm dev
 ```
 
-Without `DATABASE_URL` the app uses a Postgres that runs inside the Node process (PGlite) and keeps
-its files in `.data/`. Nothing to install. To use Neon instead, copy `.env.example` to `.env.local`,
-add the connection string and run `pnpm db:migrate`.
+`pnpm dev` uses a Postgres that runs inside the Node process (PGlite) and keeps its files in
+`.data/`, so development and tests never touch the real database. Nothing to install.
+
+Production uses Neon. `neon link` (or `neon deploy`) pulls `DATABASE_URL` into `.env.local`;
+`pnpm db:migrate` applies the schema, and `pnpm deals:import` writes there. A local
+`.env.development.local` with `LAPPEN_PGLITE=local` is what keeps `pnpm dev` on the local database.
 
 | Command | What it does |
 |---|---|
