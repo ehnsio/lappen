@@ -8,6 +8,20 @@ export interface Bought {
   at: string;
 }
 
+/**
+ * The exact product someone picked from the offers, kept with the item so the
+ * one shopping can see which one was meant. A copy, not a link to the offer:
+ * it stays when the offer has run out.
+ */
+export interface WantedProduct {
+  chain: string;
+  title: string;
+  brand: string | null;
+  volume: string | null;
+  /** Product picture on the store's own image server. */
+  image: string | null;
+}
+
 export interface Item {
   id: string;
   /** Saved exactly as written. */
@@ -19,6 +33,8 @@ export interface Item {
   pinned: boolean;
   tagIds: string[];
   bought: Bought | null;
+  /** Set when the item was added from an offer. Gone when the text is changed to something else. */
+  product?: WantedProduct;
 }
 
 /**

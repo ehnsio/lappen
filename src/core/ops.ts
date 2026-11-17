@@ -131,7 +131,12 @@ export function applyOp(state: ListState, op: Op): ListState {
       // A corrected text takes its count with it, so a typo does not linger as a suggestion.
       const moved = counted(counted(state.purchases, before.text, -1), op.text, 1);
       return {
-        ...mapItem(state, op.id, (i) => ({ ...i, text: op.text, prio: op.prio ?? i.prio })),
+        ...mapItem(state, op.id, (i) => {
+          const next: Item = { ...i, text: op.text, prio: op.prio ?? i.prio };
+          // A text changed into something else no longer means the product picked from an offer.
+          if (norm(op.text) !== norm(i.text)) delete next.product;
+          return next;
+        }),
         purchases: norm(before.text) in state.purchases ? moved : state.purchases,
       };
     }

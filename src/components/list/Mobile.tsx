@@ -6,7 +6,7 @@ import type { ItemView } from "@/core/view";
 import { askForChooser } from "@/store/device";
 import { PRIORITIES, tagStyle } from "@/core/types";
 import { CheckIcon, ChecklistIcon, ChevronDownIcon, DotsIcon, FilterIcon, NowBadge, PlusIcon, SearchIcon, TrashIcon } from "../icons";
-import { DealBadge, DealExplorer, dealSource, TagIcon } from "./deals";
+import { DealBadge, DealExplorer, DealImage, dealSource, TagIcon } from "./deals";
 import { ListMenu, type DialogKind } from "./dialogs";
 import {
   ItemEditor,
@@ -134,6 +134,12 @@ function SwipeRow({
           onClick={onOpen}
           className="flex h-[46px] min-w-0 flex-1 items-center gap-2 border-b border-[#F2F2EF] pr-0.5 text-left"
         >
+          {item.product?.image && (
+            // The product picked from the offers: the picture says which one, at a glance.
+            <span className={`flex-none rounded-lg border border-[#ECECE7] ${done ? "opacity-50" : ""}`}>
+              <DealImage deal={item.product} size={32} />
+            </span>
+          )}
           <ItemName view={view} className="text-[15px]" />
           <span className="flex flex-none items-center gap-[5px] text-[11px]">
             {item.bought && (

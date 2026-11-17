@@ -6,7 +6,7 @@ import type { Priority } from "@/core/text";
 import { PRIORITIES } from "@/core/types";
 import { placementNote, type ItemView } from "@/core/view";
 import { CheckIcon, LaterIcon, NowBadge, PinIcon } from "../icons";
-import { DealLines, dealSource } from "./deals";
+import { DealImage, DealLines, dealSource, shortDate } from "./deals";
 import { ItemTags } from "./tags";
 import type { ListController, LiveHint, Pending } from "./use-list";
 
@@ -189,6 +189,40 @@ export function ItemEditor({
           }`}
         />
       </label>
+
+      {item.product && (
+        <div
+          role="group"
+          aria-label="Vald produkt"
+          className={`flex items-center border border-[#E9E9E4] ${compact ? "gap-2.5 rounded-[10px] p-1.5" : "gap-3 rounded-[14px] p-2"}`}
+        >
+          <DealImage deal={item.product} size={compact ? 40 : 56} />
+          <span className="min-w-0 flex-1">
+            <span className={`block truncate font-semibold ${compact ? "text-[13px]" : "text-sm"}`}>
+              {item.product.title}
+              {(item.product.brand || item.product.volume) && (
+                <span className="font-normal text-muted">
+                  {" · "}
+                  {[item.product.brand, item.product.volume].filter(Boolean).join(", ")}
+                </span>
+              )}
+            </span>
+            {/* The product stays on the item for good; the price only while the offer runs. */}
+            <span className={`block truncate text-muted ${compact ? "text-[11px]" : "text-xs"}`}>
+              {view.pickedDeal ? (
+                <>
+                  {view.pickedDeal.chain} · <span className="font-bold text-deal-ink">{view.pickedDeal.offer}</span>
+                  {view.pickedDeal.memberOnly && " · medlem"} · t.o.m. {shortDate(view.pickedDeal.validTo)}
+                </>
+              ) : list.chains.includes(item.product.chain) ? (
+                `Kampanjen hos ${item.product.chain} är slut`
+              ) : (
+                `Vald hos ${item.product.chain}, som inte är bland era butiker`
+              )}
+            </span>
+          </span>
+        </div>
+      )}
 
       <button
         role="switch"

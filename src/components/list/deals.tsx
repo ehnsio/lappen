@@ -95,19 +95,21 @@ export function ChainPicker({ list, compact }: { list: Pick<DealSource, "chains"
 }
 
 /** "22/11" from an ISO date. */
-const shortDate = (iso: string) => `${Number(iso.slice(8, 10))}/${Number(iso.slice(5, 7))}`;
+export const shortDate = (iso: string) => `${Number(iso.slice(8, 10))}/${Number(iso.slice(5, 7))}`;
 
 /** The product picture, straight from the store's image server. A neutral tile when there is none. */
-function DealImage({ deal, size }: { deal: Deal; size: number }) {
+export function DealImage({ deal, size }: { deal: { image?: string | null }; size: number }) {
+  // Items carry a picture address that came from another device: only ever load a web address.
+  const image = deal.image?.startsWith("https://") ? deal.image : null;
   return (
     <span
       className="flex flex-none items-center justify-center overflow-hidden rounded-lg bg-white text-[#C9C9C2]"
       style={{ width: size, height: size }}
     >
-      {deal.image ? (
+      {image ? (
         // eslint-disable-next-line @next/next/no-img-element -- remote pictures we do not host or optimise
         <img
-          src={deal.image}
+          src={image}
           alt=""
           width={size}
           height={size}

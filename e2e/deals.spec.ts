@@ -19,6 +19,8 @@ const DEALS = [
   deal("Hemköp", "kaffe", "Kaffe", "2 för 129 kr", true),
   {
     ...deal("Willys", "banan", "Bananer", "19,90 kr/kg"),
+    brand: "Chiquita",
+    image: "https://img.example.test/bananer.png",
     description: "Klass 1",
     comparePrice: "19,90 kr/kg",
     regularPrice: "27,90 kr/kg",
@@ -184,6 +186,28 @@ test("an offer shows its details and can be put on the list", async ({ page }) =
   await backToList(page);
   await expect(row(page, "Kaffe")).not.toContainText("+1");
   await expect(page.getByRole("button", { name: "Bocka av Bananer" })).toBeVisible();
+
+  // The item remembers which product was picked: its picture is on the row, and the editor says which one.
+  await expect(row(page, "Bananer").locator("img")).toHaveAttribute("src", "https://img.example.test/bananer.png");
+  await expect(row(page, "Kaffe").locator("img")).toHaveCount(0);
+  await page.getByRole("button", { name: "Ändra Bananer" }).click();
+  const picked = page.getByRole("dialog", { name: "Ändra vara" }).getByRole("group", { name: "Vald produkt" });
+  await expect(picked).toContainText("Bananer · Chiquita");
+  await expect(picked).toContainText("Willys · 19,90 kr/kg · t.o.m. 31/12");
+
+  // When the offer is over the product and its picture stay, without the price.
+  await page.route("**/api/deals", (route) =>
+    route.fulfill({ json: { deals: DEALS.filter((d) => d.title !== "Bananer") } }),
+  );
+  // Offers are kept on the device for an hour; start from what the store says now.
+  await page.evaluate(() => localStorage.removeItem("lappen:deals:v2"));
+  await page.reload();
+  await expect(row(page, "Bananer").locator("img")).toHaveAttribute("src", "https://img.example.test/bananer.png");
+  await expect(row(page, "Bananer")).not.toContainText("19,90");
+  await page.getByRole("button", { name: "Ändra Bananer" }).click();
+  await expect(picked).toContainText("Bananer · Chiquita");
+  await expect(picked).toContainText("Kampanjen hos Willys är slut");
+  await expect(picked).not.toContainText("19,90");
 });
 
 test("with no chain chosen there are no deals", async ({ page }) => {

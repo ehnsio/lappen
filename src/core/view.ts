@@ -31,6 +31,11 @@ export interface ItemView {
   tags: Tag[];
   /** This week's offers on the item in the list's chains. */
   deals: Deal[];
+  /**
+   * The offer the item's product was picked from, while it is still running in
+   * one of the list's chains. Null once it is over, and for items typed by hand.
+   */
+  pickedDeal: Deal | null;
 }
 
 export interface DealRow {
@@ -119,7 +124,17 @@ export function buildView(
     if (!match) return [];
     return (dealsByKey.get(match.key) ?? []).filter((d) => sameThing(match, d.match)).map((d) => d.deal);
   };
-  const dealsFor = (i: Item) => dealsForText(i.text);
+  // The offer an item was picked from comes first, so the row shows that one and not a neighbour's.
+  const pickedDeal = (i: Item): Deal | null => {
+    const p = i.product;
+    if (!p) return null;
+    return deals.find((d) => d.chain === p.chain && d.title === p.title && d.brand === p.brand) ?? null;
+  };
+  const dealsFor = (i: Item) => {
+    const found = dealsForText(i.text);
+    const picked = pickedDeal(i);
+    return picked ? [picked, ...found.filter((d) => d !== picked)] : found;
+  };
 
   const tagById = new Map(state.tags.map((t) => [t.id, t]));
   // Filters can outlive the dishes they point at.
@@ -148,6 +163,7 @@ export function buildView(
       placement: place(item, state.learned, matcher),
       tags: liveTags(item),
       deals: dealsFor(item),
+      pickedDeal: pickedDeal(item),
     }));
 
   const departments = DEPARTMENTS.map((department) => {

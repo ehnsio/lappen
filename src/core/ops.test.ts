@@ -43,6 +43,14 @@ describe("applyOp", () => {
     expect(s.items[0].text).toBe("Mjölk");
   });
 
+  it("keeps the product picked from an offer until the text means something else", () => {
+    const product = { chain: "Willys", title: "Bananer", brand: "Chiquita", volume: "1kg", image: null };
+    const added: Op = { type: "putItems", items: [item("a", "Bananer", { product })] };
+    // Marking it as needed now is the same thing with another priority.
+    expect(run([added, { type: "setText", id: "a", text: "bananer", prio: 1 }]).items[0].product).toEqual(product);
+    expect(run([added, { type: "setText", id: "a", text: "Äpplen" }]).items[0].product).toBeUndefined();
+  });
+
   it("remembers a hand-picked department for the same text", () => {
     const s = run([
       { type: "putItems", items: [item("a", "Present till mormor")] },
@@ -362,6 +370,26 @@ describe("deals", () => {
     expect(offersOn("Mozzarella")).toEqual(["Mozzarella"]);
     expect(offersOn("Diskmedel")).toEqual(["Handdiskmedel"]);
     expect(offersOn("Disktabletter")).toEqual([]);
+  });
+
+  it("knows whether the offer an item was picked from is still running", () => {
+    const product = { chain: "Hemköp", title: "Kaffe", brand: null, volume: null, image: null };
+    const picked = run([{ type: "putItems", items: [item("1", "Kaffe", { product })] }]);
+    const kaffe = (state: ListState, offers = deals) =>
+      buildView(state, NO_FILTERS, matcher, offers).departments.flatMap((d) => d.items)[0];
+
+    // Running: it is the item's offer, ahead of the same thing in another store.
+    expect(kaffe(picked).pickedDeal?.offer).toBe("2 för 129 kr");
+    expect(kaffe(picked).deals.map((d) => d.chain)).toEqual(["Hemköp", "Willys"]);
+    // Over: the product stays on the item, the offer does not.
+    const nextWeek = deals.filter((d) => d.title !== "Kaffe");
+    expect(kaffe(picked, nextWeek).pickedDeal).toBeNull();
+    expect(kaffe(picked, nextWeek).item.product).toEqual(product);
+    expect(kaffe(picked, nextWeek).deals.map((d) => d.chain)).toEqual(["Willys"]);
+    // A store the list no longer follows has no offers here.
+    expect(kaffe(applyOp(picked, { type: "setChain", chain: "Hemköp", on: false })).pickedDeal).toBeNull();
+    // Typed by hand: nothing was picked.
+    expect(kaffe(run([{ type: "putItems", items: [item("1", "Kaffe")] }])).pickedDeal).toBeNull();
   });
 
   it("only uses the chains the list follows", () => {

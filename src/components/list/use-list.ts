@@ -357,7 +357,17 @@ export function useListController(slug: string): ListController | null {
     setChain: (chain, on) => store.dispatch({ type: "setChain", chain, on }),
     addDeal(deal) {
       // An offer the register does not know has no department: it lands in Osorterat.
-      const item = newItem(deal.title, 2, deal.productKey ? null : "okand", null);
+      const item: Item = {
+        ...newItem(deal.title, 2, deal.productKey ? null : "okand", null),
+        // Which one of all the "Kaffe" was meant: the one shopping sees the same picture as in the offers.
+        product: {
+          chain: deal.chain,
+          title: deal.title,
+          brand: deal.brand,
+          volume: deal.volume,
+          image: deal.image ?? null,
+        },
+      };
       store.dispatch({ type: "putItems", items: [item], ...addedNow() });
       showToast({ text: `${deal.title} tillagd`, undo: [{ type: "removeItems", ids: [item.id] }] });
     },
