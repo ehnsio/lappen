@@ -97,6 +97,18 @@ body {
   transition: bottom 180ms ease-out;
 }
 
+/* A sheet's buttons stay at its bottom edge while the rest scrolls under them,
+   so they are reachable however tall the content gets. */
+.sheet-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  margin: 0 -16px;
+  padding: 12px 16px max(18px, env(safe-area-inset-bottom));
+  background: var(--color-paper);
+  box-shadow: 0 -10px 12px -12px rgba(23, 22, 28, 0.18);
+}
+
 /* The part of a sheet that scrolls may shrink; the rest keeps its size. */
 .sheet > .overflow-y-auto,
 .dialog > .overflow-y-auto {

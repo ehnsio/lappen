@@ -65,11 +65,26 @@ export async function syncList(db: Db, slug: string, body: unknown): Promise<Syn
   const req = parse(body);
   const applied: Op[] = [];
 
+  // Most requests are a device asking "anything new?". That needs no lock and, when
+  // nothing is new, no more than the version: one small read.
+  if (req.batches.length === 0) {
+    const [head] = await db
+      .select({ version: lists.version, deletedAt: lists.deletedAt })
+      .from(lists)
+      .where(eq(lists.slug, slug));
+    if (!head) return { version: 0 };
+    if (head.deletedAt) return { version: head.version, deleted: true };
+    if (head.version === req.since) return { version: head.version };
+    const [row] = await db
+      .select({ version: lists.version, state: lists.state })
+      .from(lists)
+      .where(eq(lists.slug, slug));
+    return row ? { version: row.version, state: row.state } : { version: 0 };
+  }
+
   const response = await db.transaction(async (tx): Promise<SyncResponse> => {
-    if (req.batches.length > 0) {
-      // Make sure there is a row to lock; a list starts to exist with its first change.
-      await tx.insert(lists).values({ slug, state: emptyList() }).onConflictDoNothing();
-    }
+    // Make sure there is a row to lock; a list starts to exist with its first change.
+    await tx.insert(lists).values({ slug, state: emptyList() }).onConflictDoNothing();
     const [row] = await tx.select().from(lists).where(eq(lists.slug, slug)).for("update");
     if (!row) return { version: 0 };
     if (row.deletedAt) return { version: row.version, deleted: true };

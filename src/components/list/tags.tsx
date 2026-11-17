@@ -188,9 +188,11 @@ export function TagForm({
               {name.trim() || "Namn"}
             </span>
           </div>
-          <button onClick={save} className="h-[52px] rounded-[14px] bg-accent text-base font-semibold text-white">
-            {forItem ? "Skapa" : "Skapa och lägg till varor"}
-          </button>
+          <div className="sheet-actions flex">
+            <button onClick={save} className="h-[52px] flex-1 rounded-[14px] bg-accent text-base font-semibold text-white">
+              {forItem ? "Skapa" : "Skapa och lägg till varor"}
+            </button>
+          </div>
         </>
       )}
     </>

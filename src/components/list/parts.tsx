@@ -272,7 +272,7 @@ export function ItemEditor({
           </button>
         </div>
       ) : (
-        <div className="flex gap-2.5">
+        <div className="sheet-actions flex gap-2.5">
           <button
             onClick={() => {
               onClose();

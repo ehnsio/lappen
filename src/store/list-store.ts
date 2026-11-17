@@ -40,10 +40,18 @@ interface Stored {
 const key = (slug: string) => `lappen:list:${slug}`;
 const newId = () => crypto.randomUUID();
 
+/**
+ * How often an open, visible list asks the server for news. It slows down the
+ * longer nothing happens: every 4 s at first, every 20 s after about a minute,
+ * and once a minute after about ten. Any change, here or from the server, and
+ * coming back to the tab, start it from the top again.
+ */
 const POLL_MS = 4000;
-const IDLE_POLL_MS = 20000;
-/** Polls without news before slowing down. */
+const IDLE_POLL_MS = 20_000;
+const LONG_IDLE_POLL_MS = 60_000;
+/** Quiet polls before each slower step: ~1 minute at 4 s, then ~9 more minutes at 20 s. */
 const IDLE_AFTER = 15;
+const LONG_IDLE_AFTER = IDLE_AFTER + 27;
 const SOON_MS = 150;
 
 /** Ops that rebuild a list from a copy of it. */
@@ -113,7 +121,8 @@ function create(slug: string): ListStore {
     if (deleted || listeners.size === 0) return;
     timer = setTimeout(sync, ms);
   };
-  const scheduleNext = () => schedule(quietPolls >= IDLE_AFTER ? IDLE_POLL_MS : POLL_MS);
+  const scheduleNext = () =>
+    schedule(quietPolls >= LONG_IDLE_AFTER ? LONG_IDLE_POLL_MS : quietPolls >= IDLE_AFTER ? IDLE_POLL_MS : POLL_MS);
 
   async function sync() {
     if (inFlight || deleted) return;

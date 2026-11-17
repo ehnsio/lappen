@@ -574,7 +574,7 @@ export function MobileList({ list, onDialog }: { list: ListController; onDialog(
       {sheet?.kind === "add" && <AddSheet list={list} onClose={closeSheet} onNewTag={openNewTag} />}
       {sheet?.kind === "newtag" && (
         <Sheet label="Ny rätt eller bjudning" onClose={closeSheet} initialFocus={tagName}>
-          <div className="flex flex-col gap-4 overflow-y-auto px-4 pt-3 pb-5">
+          <div className="flex flex-col gap-4 overflow-y-auto px-4 pt-3">
             <div className="flex items-center justify-between">
               <h2 className="font-display text-[22px] font-bold tracking-[-0.02em]">Ny rätt eller bjudning</h2>
               <button onClick={closeSheet} className="h-10 px-1 text-sm text-ink-2">
@@ -594,7 +594,7 @@ export function MobileList({ list, onDialog }: { list: ListController; onDialog(
       )}
       {sheet?.kind === "filter" && (
         <Sheet label="Filter" onClose={closeSheet} className="max-h-[94dvh]">
-          <div className="flex flex-col gap-4 overflow-y-auto px-4 pt-3 pb-5">
+          <div className="flex flex-col gap-4 overflow-y-auto px-4 pt-3">
             <div className="flex items-center justify-between">
               <h2 className="font-display text-[22px] font-bold tracking-[-0.02em]">Vad vill du se?</h2>
               <button onClick={list.resetFilters} className="h-10 px-1 text-sm font-semibold text-accent-ink">
@@ -677,15 +677,17 @@ export function MobileList({ list, onDialog }: { list: ListController; onDialog(
                 </button>
               </div>
             </div>
-            <button onClick={closeSheet} className="h-[52px] rounded-[14px] bg-ink text-base font-semibold text-white">
-              Visa {view.openCount} varor
-            </button>
+            <div className="sheet-actions flex">
+              <button onClick={closeSheet} className="h-[52px] flex-1 rounded-[14px] bg-ink text-base font-semibold text-white">
+                Visa {view.openCount} varor
+              </button>
+            </div>
           </div>
         </Sheet>
       )}
       {editing && (
         <Sheet label="Ändra vara" onClose={closeSheet} className="max-h-[94dvh]">
-          <div className="flex flex-col gap-4 overflow-y-auto px-4 pt-3 pb-[18px]">
+          <div className="flex flex-col gap-4 overflow-y-auto px-4 pt-3">
             <ItemEditor
               key={editing.item.id}
               view={editing}

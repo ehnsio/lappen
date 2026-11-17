@@ -43,6 +43,17 @@ describe("syncList", () => {
     expect((await syncList(db, s, { since: 0, batches: [] })).state?.items).toHaveLength(1);
   });
 
+  it("answers a check without taking a lock or creating the list", async () => {
+    const s = slug();
+    // A check on a list nobody has written to must not bring it into existence.
+    expect(await syncList(db, s, { since: 3, batches: [] })).toEqual({ version: 0 });
+    expect(await syncList(db, s, { since: 0, batches: [] })).toEqual({ version: 0 });
+    await syncList(db, s, { since: 0, batches: [{ id: "b1", ops: [put(item("a", "Mjölk"))] }] });
+    // Behind: gets the list. Up to date: gets only the version.
+    expect((await syncList(db, s, { since: 0, batches: [] })).state?.items).toHaveLength(1);
+    expect(await syncList(db, s, { since: 1, batches: [] })).toEqual({ version: 1 });
+  });
+
   it("merges changes from two devices", async () => {
     const s = slug();
     await syncList(db, s, { since: 0, batches: [{ id: "phone-1", ops: [put(item("a", "Mjölk"))] }] });

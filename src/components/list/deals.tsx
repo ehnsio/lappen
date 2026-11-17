@@ -167,7 +167,7 @@ function DealDetail({
 
   return (
     <Sheet label={`Kampanj: ${deal.title}`} onClose={onClose} center={center} className="max-h-[94dvh]">
-      <div className={`flex flex-col gap-4 overflow-y-auto px-4 pb-5 ${center ? "pt-5" : "pt-3"}`}>
+      <div className={`flex flex-col gap-4 overflow-y-auto px-4 ${center ? "pt-5" : "pt-3"}`}>
         <div className="flex items-start gap-3.5">
           <span className="rounded-2xl border border-line p-1.5">
             <DealImage deal={deal} size={96} />
@@ -201,7 +201,7 @@ function DealDetail({
           ))}
         </dl>
 
-        <div className="flex gap-2.5">
+        <div className="sheet-actions flex gap-2.5">
           <button
             onClick={onClose}
             className={`h-[52px] rounded-[14px] border border-line bg-paper px-4 font-semibold ${add || row.inList ? "flex-none" : "flex-1"}`}
