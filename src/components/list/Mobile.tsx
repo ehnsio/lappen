@@ -516,6 +516,14 @@ export function MobileList({ list, onDialog }: { list: ListController; onDialog(
             </p>
           )}
         </div>
+        {view.boughtCount > 0 && (
+          <p className="flex items-center justify-center gap-1.5 px-3 pt-1 text-center text-xs text-faint">
+            <span>Avbockade varor försvinner från listan i natt.</span>
+            <button onClick={list.clearBought} className="font-semibold text-muted underline underline-offset-2">
+              Rensa nu
+            </button>
+          </p>
+        )}
       </main>
 
       {!isList && (
