@@ -21,6 +21,17 @@ export interface Item {
   bought: Bought | null;
 }
 
+/**
+ * Someone who has opened the list on one of their devices. There are no
+ * accounts: a member is a device with the name its owner gave.
+ */
+export interface Member {
+  name: string;
+  /** ISO timestamps. */
+  joinedAt: string;
+  seenAt: string;
+}
+
 /** A dish or gathering ("Tacokväll", "Middag med vänner") that items belong to. */
 export interface Tag {
   id: string;

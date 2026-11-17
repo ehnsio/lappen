@@ -16,7 +16,7 @@ import {
   type ListView,
   type Suggestion,
 } from "@/core/view";
-import { newId, rememberList, useDeviceName } from "@/store/device";
+import { deviceId, newId, rememberList, useDeviceName } from "@/store/device";
 import { useDeals } from "@/store/deals";
 import { listStore, useListSnapshot, type SyncStatus } from "@/store/list-store";
 
@@ -42,8 +42,18 @@ export interface LiveHint {
   matches: string | null;
 }
 
+export interface MemberView {
+  id: string;
+  name: string;
+  seenAt: string;
+  /** This device. */
+  me: boolean;
+}
+
 export interface ListController {
   slug: string;
+  /** Everyone who has opened the list, this device first, then the most recently active. */
+  members: MemberView[];
   state: ListState;
   status: SyncStatus;
   /** The name this device signs check-offs with; empty if not given yet. */
@@ -133,6 +143,16 @@ export function useListController(slug: string): ListController | null {
 
   useEffect(() => () => clearTimeout(toastTimer.current), []);
 
+  // Tell the list this device is on it: once, again if the name changes, and once per
+  // day after that so others can see who is still around.
+  useEffect(() => {
+    if (!state) return;
+    const me = state.members?.[deviceId()];
+    const today = shoppingDay(new Date());
+    if (me && me.name === myName && shoppingDay(me.seenAt) >= today) return;
+    listStore(slug).dispatch({ type: "join", deviceId: deviceId(), name: myName, at: new Date().toISOString() });
+  }, [slug, state, myName]);
+
   // Each morning, what was bought on an earlier day leaves the list and is counted
   // under "Brukar köpa". It happens when someone has the list open, not on a timer on the server.
   useEffect(() => {
@@ -177,8 +197,14 @@ export function useListController(slug: string): ListController | null {
   }
   const typedLower = typed.text.toLowerCase();
 
+  const mine = deviceId();
+  const members: MemberView[] = Object.entries(state.members ?? {})
+    .map(([id, m]) => ({ id, name: m.name, seenAt: m.seenAt, me: id === mine }))
+    .sort((a, b) => Number(b.me) - Number(a.me) || b.seenAt.localeCompare(a.seenAt));
+
   return {
     slug,
+    members,
     state,
     status: snapshot.status,
     myName,

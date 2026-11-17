@@ -12,6 +12,7 @@ const MAX_STATE_BYTES = 256 * 1024;
 const REMEMBERED_BATCHES = 50;
 
 const OP_TYPES = new Set<Op["type"]>([
+  "join",
   "setName",
   "setChain",
   "putItems",

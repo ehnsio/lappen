@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useRef, useState, type ReactNode } from "react";
+import { shoppingDay } from "@/core/text";
 import { forgetList, setDeviceName } from "@/store/device";
 import { listStore } from "@/store/list-store";
 import { DotsIcon } from "../icons";
@@ -9,7 +10,7 @@ import { markAllLabel } from "./parts";
 import { Sheet } from "./Sheet";
 import type { ListController } from "./use-list";
 
-export type DialogKind = "share" | "rename" | "name" | "delete";
+export type DialogKind = "share" | "rename" | "name" | "delete" | "members";
 
 const title = "font-display text-[22px] font-bold tracking-[-0.02em]";
 const body = "text-sm text-ink-2";
@@ -158,7 +159,45 @@ function DeleteBody({ list, onClose }: { list: ListController; onClose(): void }
   );
 }
 
+/** "idag", "igår" or "12/11": the day someone last had the list open. */
+function lastSeen(iso: string): string {
+  const day = shoppingDay(iso);
+  const today = shoppingDay(new Date());
+  if (day >= today) return "idag";
+  if (day === shoppingDay(new Date(Date.now() - 24 * 3600_000))) return "igår";
+  return `${Number(day.slice(8, 10))}/${Number(day.slice(5, 7))}`;
+}
+
+function MembersBody({ list, onClose }: { list: ListController; onClose(): void }) {
+  return (
+    <>
+      <h2 className={title}>Vilka är med</h2>
+      <p className={body}>Alla som har öppnat listan med länken. Det finns inga konton: varje enhet syns med det namn den har angett.</p>
+      <ul aria-label="Medlemmar" className="overflow-hidden rounded-[14px] border border-[#E9E9E4]">
+        {list.members.map((m) => (
+          <li key={m.id} className="flex min-h-[52px] items-center gap-3 border-b border-[#F1F1ED] px-3.5 last:border-0">
+            <span className="flex size-8 flex-none items-center justify-center rounded-full bg-accent-soft text-sm font-bold text-accent-ink">
+              {(m.name || "?").charAt(0).toUpperCase()}
+            </span>
+            <span className="min-w-0 flex-1 truncate font-semibold">
+              {m.name || "Utan namn"}
+              {m.me && <span className="font-normal text-muted"> · du</span>}
+            </span>
+            <span className="flex-none text-xs text-muted">Senast {lastSeen(m.seenAt)}</span>
+          </li>
+        ))}
+      </ul>
+      <div className="sheet-actions flex">
+        <button onClick={onClose} className={`${secondary} flex-1`}>
+          Stäng
+        </button>
+      </div>
+    </>
+  );
+}
+
 const LABELS: Record<DialogKind, string> = {
+  members: "Vilka är med",
   share: "Dela listan",
   rename: "Byt namn på listan",
   name: "Ditt namn",
@@ -181,6 +220,7 @@ export function ListDialog({
   let content: ReactNode;
 
   if (kind === "share") content = <ShareBody onClose={onClose} />;
+  else if (kind === "members") content = <MembersBody list={list} onClose={onClose} />;
   else if (kind === "delete") content = <DeleteBody list={list} onClose={onClose} />;
   else if (kind === "rename") {
     content = (
@@ -224,7 +264,9 @@ export function ListDialog({
       center={center}
       initialFocus={kind === "rename" || kind === "name" ? input : undefined}
     >
-      <div className={`flex flex-col gap-4 px-4 pb-5 ${center ? "pt-5" : "pt-3"}`}>{content}</div>
+      <div className={`flex flex-col gap-4 overflow-y-auto px-4 ${kind === "members" ? "" : "pb-5"} ${center ? "pt-5" : "pt-3"}`}>
+        {content}
+      </div>
     </Sheet>
   );
 }
@@ -272,6 +314,9 @@ export function ListMenu({
             )}
             <button role="menuitem" onClick={run(() => onOpen("share"))} className={item}>
               Dela listan…
+            </button>
+            <button role="menuitem" onClick={run(() => onOpen("members"))} className={item}>
+              Vilka är med ({list.members.length})
             </button>
             <button role="menuitem" onClick={run(() => onOpen("rename"))} className={item}>
               Byt namn på listan…

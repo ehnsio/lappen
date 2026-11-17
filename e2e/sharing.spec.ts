@@ -59,6 +59,15 @@ test("two devices with the same link see each other's changes", async ({ browser
   await expect(sam.page.getByText(/^Du \d\d:\d\d$/)).toBeVisible();
   await expect(adin.page.getByText(/^Sam \d\d:\d\d$/)).toBeVisible(SYNC);
 
+  // Each sees the other as a member, without anyone logging in.
+  await menu(adin.page, /^Vilka är med \(2\)/);
+  const members = adin.page.getByRole("list", { name: "Medlemmar" });
+  await expect(members.getByRole("listitem")).toHaveCount(2);
+  await expect(members.getByRole("listitem").first()).toContainText("Adin · du");
+  await expect(members).toContainText("Sam");
+  await expect(members).toContainText("Senast idag");
+  await adin.page.getByRole("button", { name: "Stäng" }).click();
+
   await menu(adin.page, "Byt namn på listan…");
   await adin.page.getByLabel("Listans namn").fill("Stugan");
   await adin.page.getByRole("button", { name: "Spara" }).click();

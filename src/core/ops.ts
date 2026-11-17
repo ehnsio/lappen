@@ -1,6 +1,6 @@
 import type { DepartmentId } from "./departments";
 import { norm, shoppingDay, type Priority } from "./text";
-import { DEAL_CHAINS, type Bought, type Item, type Tag } from "./types";
+import { DEAL_CHAINS, type Bought, type Item, type Member, type Tag } from "./types";
 
 export interface Purchase {
   /** The text as last written. */
@@ -24,6 +24,8 @@ export interface ListState {
    * (The field keeps its first name; lists already stored use it.)
    */
   purchases: Record<string, Purchase>;
+  /** Who has opened the list, keyed by a random id each device makes for itself. */
+  members?: Record<string, Member>;
   /** Chains whose deals this list shows ("Mina butiker"). Missing on lists from before deals existed. */
   chains?: string[];
 }
@@ -41,6 +43,8 @@ export function emptyList(name = "Hemma"): ListState {
  * device and, later, on the server.
  */
 export type Op =
+  /** A device says it is on the list, under this name. Sent again when the name changes or a new day starts. */
+  | { type: "join"; deviceId: string; name: string; at: string }
   | { type: "setChain"; chain: string; on: boolean }
   | { type: "setName"; name: string }
   /**
@@ -90,6 +94,16 @@ function counted(
 
 export function applyOp(state: ListState, op: Op): ListState {
   switch (op.type) {
+    case "join": {
+      const before = state.members?.[op.deviceId];
+      return {
+        ...state,
+        members: {
+          ...state.members,
+          [op.deviceId]: { name: op.name.trim().slice(0, 30), joinedAt: before?.joinedAt ?? op.at, seenAt: op.at },
+        },
+      };
+    }
     case "setChain": {
       const rest = chainsOf(state).filter((c) => c !== op.chain);
       return { ...state, chains: op.on ? [...rest, op.chain] : rest };

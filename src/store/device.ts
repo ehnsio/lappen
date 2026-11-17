@@ -91,6 +91,19 @@ export function setDeviceName(name: string) {
   listeners.forEach((l) => l());
 }
 
+const DEVICE_KEY = "lappen:device";
+
+/** A random id for this device, made once. It is how a list tells its members apart without accounts. */
+export function deviceId(): string {
+  try {
+    let id = localStorage.getItem(DEVICE_KEY);
+    if (!id) localStorage.setItem(DEVICE_KEY, (id = crypto.randomUUID()));
+    return id;
+  } catch {
+    return "unknown-device";
+  }
+}
+
 const ALPHABET = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
 
 /** The secret part of a list URL: 22 random characters, about 130 bits. */

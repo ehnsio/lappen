@@ -119,6 +119,19 @@ describe("applyOp", () => {
     ]);
   });
 
+  it("keeps track of who is on the list, per device", () => {
+    const s = run([
+      { type: "join", deviceId: "phone", name: "Adin", at: "2026-11-17T10:00:00Z" },
+      { type: "join", deviceId: "laptop", name: "Sam", at: "2026-11-17T11:00:00Z" },
+      // The same device again, a day later and renamed: one member, not two.
+      { type: "join", deviceId: "phone", name: "Adin E", at: "2026-11-18T09:00:00Z" },
+    ]);
+    expect(s.members).toEqual({
+      phone: { name: "Adin E", joinedAt: "2026-11-17T10:00:00Z", seenAt: "2026-11-18T09:00:00Z" },
+      laptop: { name: "Sam", joinedAt: "2026-11-17T11:00:00Z", seenAt: "2026-11-17T11:00:00Z" },
+    });
+  });
+
   it("does not change the state it was given", () => {
     const start = run([{ type: "putItems", items: [item("a", "Mjölk")] }]);
     const frozen = JSON.stringify(start);
