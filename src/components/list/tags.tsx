@@ -34,7 +34,8 @@ export function ItemTags({
   onNewTag(): void;
 }) {
   return (
-    <div className={`flex flex-wrap ${compact ? "gap-[5px]" : "gap-2"}`}>
+    // One row that scrolls sideways, out to the edges of the sheet, however many dishes there are.
+    <div className={`-mx-4 flex overflow-x-auto px-4 [scrollbar-width:none] ${compact ? "gap-[5px]" : "gap-2"}`}>
       {list.state.tags.map((t) => {
         const on = tagIds.includes(t.id);
         const style = tagStyle(t);
@@ -44,7 +45,7 @@ export function ItemTags({
             role="checkbox"
             aria-checked={on}
             onClick={() => list.toggleItemTag(itemId, t.id)}
-            className={`inline-flex items-center gap-1.5 rounded-full font-semibold ${
+            className={`inline-flex flex-none items-center gap-1.5 rounded-full font-semibold whitespace-nowrap ${
               compact ? "h-7 border px-2.5 text-xs" : "h-10 border-[1.5px] px-3 text-sm"
             }`}
             style={{ borderColor: on ? style.dot : "#E2E2DD", background: on && compact ? style.bg : "#FFFFFF" }}
@@ -61,7 +62,7 @@ export function ItemTags({
       })}
       <button
         onClick={onNewTag}
-        className={`rounded-full border border-dashed border-[#BDBCC2] text-ink-2 ${
+        className={`flex-none rounded-full border border-dashed border-[#BDBCC2] whitespace-nowrap text-ink-2 ${
           compact ? "h-7 px-2.5 text-xs" : "h-10 px-3 text-sm"
         }`}
       >

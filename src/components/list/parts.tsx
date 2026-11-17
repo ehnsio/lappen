@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { DEPARTMENTS, type DepartmentId } from "@/core/departments";
 import type { Priority } from "@/core/text";
 import { PRIORITIES } from "@/core/types";
@@ -154,6 +154,19 @@ export function ItemEditor({
   const { item, placement } = view;
   const [text, setText] = useState(item.text);
   const save = () => list.setText(item.id, text);
+
+  // The departments are one row that scrolls sideways: bring the chosen one into view.
+  const departments = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const row = departments.current;
+    const chosen = row?.querySelector<HTMLElement>('[aria-checked="true"]');
+    if (!row || !chosen) return;
+    const box = row.getBoundingClientRect();
+    const chip = chosen.getBoundingClientRect();
+    if (chip.left < box.left + 12 || chip.right > box.right - 12) {
+      row.scrollLeft += chip.left - box.left - (box.width - chip.width) / 2;
+    }
+  }, [placement.cat]);
   const label = compact ? "text-[11px] font-semibold text-muted" : "text-[13px] font-semibold text-ink-2";
 
   return (
@@ -229,7 +242,12 @@ export function ItemEditor({
           <span>Avdelning</span>
           <span className={`text-right font-medium text-muted ${compact ? "" : "text-xs"}`}>{placementNote(placement)}</span>
         </div>
-        <div role="radiogroup" aria-label="Avdelning" className={`flex flex-wrap ${compact ? "gap-1" : "gap-1.5"}`}>
+        <div
+          ref={departments}
+          role="radiogroup"
+          aria-label="Avdelning"
+          className={`flex overflow-x-auto [scrollbar-width:none] ${compact ? "gap-1" : "-mx-3 gap-1.5 px-3"}`}
+        >
           {PICKABLE.map((d) => {
             const on = placement.cat === d.id;
             return (
@@ -238,7 +256,7 @@ export function ItemEditor({
                 role="radio"
                 aria-checked={on}
                 onClick={() => list.setCat(item.id, d.id)}
-                className={`inline-flex items-center gap-[5px] rounded-full border font-medium ${
+                className={`inline-flex flex-none items-center gap-[5px] rounded-full border font-medium whitespace-nowrap ${
                   compact ? "h-[26px] px-2 text-xs" : "h-[34px] px-2.5 text-[13px]"
                 } ${on ? "border-ink bg-ink text-white" : "border-[#E2E2DC] bg-paper text-ink"}`}
               >
