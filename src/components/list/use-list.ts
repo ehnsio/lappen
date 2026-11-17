@@ -18,6 +18,7 @@ import {
 } from "@/core/view";
 import { deviceId, newId, rememberList, useDeviceName } from "@/store/device";
 import { useDeals } from "@/store/deals";
+import { readFilters, saveFilters } from "@/store/filters";
 import { listStore, useListSnapshot, type SyncStatus } from "@/store/list-store";
 
 export interface Toast {
@@ -125,7 +126,10 @@ export function useListController(slug: string): ListController | null {
   const known = snapshot && snapshot.status !== "loading" && snapshot.status !== "missing";
   const state = known ? snapshot.state : null;
   const myName = useDeviceName();
-  const [filters, setFilters] = useState<Filters>(NO_FILTERS);
+  const [filters, setFilters] = useState<Filters>(() => readFilters(slug));
+  // What is hidden stays hidden the next time the list is opened on this device.
+  const { hiddenTags, hiddenPrios } = filters;
+  useEffect(() => saveFilters(slug, { hiddenTags, hiddenPrios }), [slug, hiddenTags, hiddenPrios]);
   const [query, setQuery] = useState("");
   const [pending, setPending] = useState<Pending | null>(null);
   const [targetId, setTargetId] = useState<string | null>(null);

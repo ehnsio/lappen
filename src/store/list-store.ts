@@ -4,6 +4,7 @@ import { useSyncExternalStore } from "react";
 import type { ListState, Op } from "@/core/ops";
 import { DEAL_CHAINS } from "@/core/types";
 import { withPending, type Batch, type SyncRequest, type SyncResponse } from "@/core/sync";
+import { forgetFilters } from "./filters";
 
 /**
  * "synced": the server has everything. "pending": changes are on their way.
@@ -274,6 +275,7 @@ function create(slug: string): ListStore {
       } catch {
         // Nothing to remove.
       }
+      forgetFilters(slug);
     },
   };
 }

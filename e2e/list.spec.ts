@@ -246,6 +246,11 @@ test("hides a dish and a priority, and resets", async ({ page }) => {
     await expect(page.getByText("Inget kvar att handla här.")).toBeVisible();
     await expect(page.getByRole("button", { name: "Filter" })).toContainText("2");
 
+    // What is hidden stays hidden the next time the list is opened on this device.
+    await page.reload();
+    await expect(page.getByText("Inget kvar att handla här.")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Filter" })).toContainText("2");
+
     await page.getByRole("button", { name: "Filter" }).click();
     await sheet.getByRole("button", { name: "Återställ" }).click();
     await sheet.getByRole("button", { name: "Visa 2 varor" }).click();
