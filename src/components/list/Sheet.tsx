@@ -2,9 +2,15 @@
 
 import { useEffect, useRef, type ReactNode, type RefObject } from "react";
 
+/** How far a sheet must be pulled down to close, and how fast a short flick must be (px per ms). */
+const CLOSE_DISTANCE = 120;
+const FLICK_SPEED = 0.5;
+const SETTLE = "transform 180ms ease-out, bottom 180ms ease-out";
+
 /**
  * A bottom sheet built on <dialog>: the browser handles focus trapping,
- * Escape and making the page behind it inert.
+ * Escape and making the page behind it inert. Like a native sheet it can be
+ * pulled down to close.
  */
 export function Sheet({
   label,
@@ -56,6 +62,83 @@ export function Sheet({
       viewport.removeEventListener("scroll", place);
     };
   }, []);
+
+  // Pull down to close. The sheet follows the finger; let go far enough down, or flick, and it
+  // closes, otherwise it settles back. A pull only moves the sheet when its content is scrolled
+  // to the top, so scrolling back up through long content never closes it. Taking the gesture
+  // also keeps the browser from treating it as "pull to refresh".
+  useEffect(() => {
+    const dialog = ref.current;
+    if (!dialog || center) return;
+    let startX = 0;
+    let startY = 0;
+    let startTime = 0;
+    let pulled = 0;
+    let eligible = false;
+    let dragging = false;
+
+    const scrolledDown = (from: Element) => {
+      for (let el: Element | null = from; el && el !== dialog; el = el.parentElement) {
+        if (el.scrollTop > 0) return true;
+      }
+      return false;
+    };
+    const onStart = (e: TouchEvent) => {
+      const target = e.target as Element;
+      dragging = false;
+      pulled = 0;
+      // A sheet opened from inside this one handles its own touches.
+      eligible = e.touches.length === 1 && target.closest("dialog") === dialog && !scrolledDown(target);
+      startX = e.touches[0].clientX;
+      startY = e.touches[0].clientY;
+      startTime = e.timeStamp;
+    };
+    const onMove = (e: TouchEvent) => {
+      if (!eligible) return;
+      const dx = e.touches[0].clientX - startX;
+      const dy = e.touches[0].clientY - startY;
+      if (!dragging) {
+        if (dx === 0 && dy === 0) return;
+        // Upwards or sideways is scrolling, of the content or of a row of chips. So is a move
+        // the browser has already claimed. Browsers decide whose gesture it is on the first
+        // move, so a downward one is taken at once, not after a few pixels.
+        if (dy <= 0 || Math.abs(dx) > dy || !e.cancelable) {
+          eligible = false;
+          return;
+        }
+        dragging = true;
+        dialog.style.transition = "none";
+      }
+      e.preventDefault();
+      pulled = Math.max(0, dy);
+      dialog.style.transform = `translateY(${pulled}px)`;
+    };
+    const onEnd = (e: TouchEvent) => {
+      if (!dragging) return;
+      dragging = false;
+      eligible = false;
+      const flicked = pulled > 30 && pulled / Math.max(1, e.timeStamp - startTime) > FLICK_SPEED;
+      if (e.type === "touchend" && (pulled > Math.min(CLOSE_DISTANCE, dialog.offsetHeight / 3) || flicked)) {
+        dialog.style.transition = "transform 160ms ease-in";
+        dialog.style.transform = "translateY(100%)";
+        setTimeout(() => dialog.close(), 160);
+      } else {
+        dialog.style.transition = SETTLE;
+        dialog.style.transform = "";
+      }
+    };
+    dialog.addEventListener("touchstart", onStart, { passive: true });
+    // Not passive: the move has to be taken from the browser while the sheet is being pulled.
+    dialog.addEventListener("touchmove", onMove, { passive: false });
+    dialog.addEventListener("touchend", onEnd);
+    dialog.addEventListener("touchcancel", onEnd);
+    return () => {
+      dialog.removeEventListener("touchstart", onStart);
+      dialog.removeEventListener("touchmove", onMove);
+      dialog.removeEventListener("touchend", onEnd);
+      dialog.removeEventListener("touchcancel", onEnd);
+    };
+  }, [center]);
 
   return (
     <dialog

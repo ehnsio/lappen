@@ -110,6 +110,12 @@ body {
   /* Never taller than what can be seen above the keyboard, whatever height a sheet asks for. */
   max-height: calc(var(--visible, 100dvh) - 12px) !important;
   transition: bottom 180ms ease-out;
+  /* Scrolling past the end of a sheet must not scroll, or "pull to refresh", the page behind it. */
+  overscroll-behavior: contain;
+}
+.sheet .overflow-y-auto,
+.dialog .overflow-y-auto {
+  overscroll-behavior-y: contain;
 }
 
 /* A sheet's buttons stay at its bottom edge while the rest scrolls under them,

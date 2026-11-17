@@ -137,6 +137,60 @@ test("swipe right buys, swipe left offers edit and delete", async ({ page }) => 
   await expect(page.getByRole("status")).toContainText("Ägg borttagen");
 });
 
+test("a sheet closes when pulled down, but not while its content is scrolled", async ({ page }) => {
+  await openList(page);
+  await add(page, "Bananer");
+  const editor = page.getByRole("dialog", { name: "Ändra vara" });
+
+  /** A finger on the sheet's field, moved down by `dy`. Returns whether the browser was kept out of it. */
+  const pull = (dy: number) =>
+    editor.evaluate(async (dialog, dy) => {
+      const target = dialog.querySelector("input")!;
+      const box = target.getBoundingClientRect();
+      const x = box.x + 20;
+      const y0 = box.y + 10;
+      const fire = (type: string, y: number) => {
+        const touch = new Touch({ identifier: 1, target, clientX: x, clientY: y });
+        const touches = type === "touchend" ? [] : [touch];
+        return target.dispatchEvent(
+          new TouchEvent(type, { bubbles: true, cancelable: true, touches, changedTouches: [touch] }),
+        );
+      };
+      fire("touchstart", y0);
+      let taken = false;
+      for (let i = 1; i <= 8; i++) {
+        // dispatchEvent is false when the move was prevented: no scrolling, no pull to refresh.
+        taken = !fire("touchmove", y0 + (dy * i) / 8) || taken;
+        await new Promise((r) => setTimeout(r, 40));
+      }
+      fire("touchend", y0 + dy);
+      return taken;
+    }, dy);
+
+  // A short pull settles back.
+  await page.getByRole("button", { name: "Ändra Bananer" }).click();
+  expect(await pull(50)).toBe(true);
+  await expect(editor).toBeVisible();
+  await expect(editor).toHaveCSS("transform", "none");
+
+  // Scrolled content scrolls; the sheet stays where it is.
+  const scrolled = await editor.evaluate((dialog) => {
+    const scroller = dialog.querySelector(".overflow-y-auto")!;
+    scroller.scrollTop = 40;
+    return scroller.scrollTop > 0;
+  });
+  if (scrolled) {
+    expect(await pull(300)).toBe(false);
+    await expect(editor).toBeVisible();
+    await editor.evaluate((dialog) => (dialog.querySelector(".overflow-y-auto")!.scrollTop = 0));
+  }
+
+  // A long pull closes it, and the page is still the list.
+  expect(await pull(300)).toBe(true);
+  await expect(editor).toBeHidden();
+  await expect(page.getByRole("button", { name: "Ändra Bananer" })).toBeVisible();
+});
+
 async function newDish(page: Page, name: string, when = "") {
   await page.getByRole("button", { name: "Ny rätt eller bjudning" }).first().click();
   await page.getByLabel("Namn").fill(name);
