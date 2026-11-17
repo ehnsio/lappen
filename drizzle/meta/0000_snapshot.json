@@ -1,5 +1,5 @@
 {
-  "id": "938b7c8a-039b-491f-84dd-731413b12233",
+  "id": "d680e450-1ed8-449a-9e25-7ca8ec8d7cea",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -14,6 +14,12 @@
           "primaryKey": true,
           "notNull": true,
           "default": "gen_random_uuid()"
+        },
+        "fingerprint": {
+          "name": "fingerprint",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
         },
         "chain": {
           "name": "chain",
@@ -112,11 +118,18 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "last_seen_at": {
+          "name": "last_seen_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
         }
       },
       "indexes": {
-        "deals_chain_valid": {
-          "name": "deals_chain_valid",
+        "deals_chain_seen": {
+          "name": "deals_chain_seen",
           "columns": [
             {
               "expression": "chain",
@@ -125,7 +138,7 @@
               "nulls": "last"
             },
             {
-              "expression": "valid_to",
+              "expression": "last_seen_at",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -139,7 +152,15 @@
       },
       "foreignKeys": {},
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
+      "uniqueConstraints": {
+        "deals_fingerprint_unique": {
+          "name": "deals_fingerprint_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "fingerprint"
+          ]
+        }
+      },
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false

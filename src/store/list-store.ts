@@ -2,6 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 import type { ListState, Op } from "@/core/ops";
+import { DEAL_CHAINS } from "@/core/types";
 import { withPending, type Batch, type SyncRequest, type SyncResponse } from "@/core/sync";
 
 /**
@@ -45,6 +46,19 @@ const IDLE_POLL_MS = 20000;
 const IDLE_AFTER = 15;
 const SOON_MS = 150;
 
+/** Ops that rebuild a list from a copy of it. */
+function restoreOps(state: Partial<ListState>): Op[] {
+  return [
+    ...(state.name ? [{ type: "setName", name: state.name } as Op] : []),
+    ...(state.chains
+      ? DEAL_CHAINS.map((chain): Op => ({ type: "setChain", chain, on: state.chains!.includes(chain) }))
+      : []),
+    ...(state.tags ?? []).map((tag): Op => ({ type: "putTag", tag })),
+    { type: "putItems", items: state.items ?? [] },
+    ...Object.entries(state.learned ?? {}).map(([text, cat]): Op => ({ type: "learn", text, cat })),
+  ];
+}
+
 function read(slug: string): Stored {
   try {
     const raw = localStorage.getItem(key(slug));
@@ -55,12 +69,7 @@ function read(slug: string): Stored {
       }
       // A list saved before syncing existed: send its contents to the server as one change.
       if (Array.isArray(parsed.items)) {
-        const ops: Op[] = [
-          ...(parsed.name ? [{ type: "setName", name: parsed.name } as Op] : []),
-          ...(parsed.tags ?? []).map((tag): Op => ({ type: "putTag", tag })),
-          { type: "putItems", items: parsed.items },
-        ];
-        return { base: null, version: 0, outbox: [{ id: newId(), ops }] };
+        return { base: null, version: 0, outbox: [{ id: newId(), ops: restoreOps(parsed) }] };
       }
     }
   } catch {
@@ -126,6 +135,11 @@ function create(slug: string): ListStore {
           deleted = true;
           clearTimeout(timer);
         } else {
+          // The server knows less than this device does: it lost the list (a reset database,
+          // say). Hand it back what this device has, rather than letting it be overwritten.
+          if (data.version < stored.version && data.state === undefined && stored.base) {
+            stored = { ...stored, outbox: [{ id: newId(), ops: restoreOps(stored.base) }, ...stored.outbox] };
+          }
           const changed = data.state !== undefined || sent.length > 0;
           quietPolls = changed ? 0 : quietPolls + 1;
           stored = {

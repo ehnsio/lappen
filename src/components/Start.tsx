@@ -4,12 +4,14 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { newSlug, useKnownLists } from "@/store/device";
 import { ChecklistIcon, PlusIcon } from "./icons";
+import { SiteNav } from "./SiteNav";
 
 export function Start() {
   const router = useRouter();
   const lists = useKnownLists();
 
   return (
+    <>
     <main className="mx-auto flex w-full max-w-[420px] flex-1 flex-col justify-center gap-6 px-4 py-10">
       <div className="flex flex-col items-start gap-3">
         <span className="flex size-10 items-center justify-center rounded-xl bg-ink text-white">
@@ -44,5 +46,7 @@ export function Start() {
         Ny lista
       </button>
     </main>
+    <SiteNav current="list" />
+    </>
   );
 }

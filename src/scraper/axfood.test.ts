@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { beforeAll, describe, expect, it } from "vitest";
 import { createLocal, type Db } from "@/db";
-import { unmatched } from "@/db/schema";
+import { deals, unmatched } from "@/db/schema";
 import { currentDeals, importDeals, productKeyFor, stockholmDate } from "@/server/deals";
 import { formatOffer, offersUrl, parseOffers } from "./axfood";
 
@@ -129,12 +129,28 @@ describe("importDeals", () => {
     expect(await currentDeals(db, "2027-01-10")).toEqual([]);
   });
 
-  it("replaces a chain's deals without touching other chains", async () => {
+  it("shows only what a chain's latest import lists, without touching other chains", async () => {
     await importDeals(db, "Hemköp", hemkop());
     await importDeals(db, "Willys", willys().slice(0, 3));
     const all = await currentDeals(db, "2026-11-17");
     expect(all.filter((d) => d.chain === "Willys")).toHaveLength(3);
     expect(all.filter((d) => d.chain === "Hemköp")).toHaveLength(10);
+  });
+
+  it("keeps earlier offers as history instead of deleting them", async () => {
+    const stored = (await db.select().from(deals)).filter((d) => d.chain === "Willys");
+    expect(stored).toHaveLength(10);
+    // The seven that the latest import dropped are still there, just no longer current.
+    const latest = Math.max(...stored.map((d) => d.lastSeenAt.getTime()));
+    expect(stored.filter((d) => d.lastSeenAt.getTime() < latest)).toHaveLength(7);
+  });
+
+  it("does not store an offer twice when it is still running the next week", async () => {
+    const fresh = await createLocal();
+    await importDeals(fresh, "Willys", willys());
+    await importDeals(fresh, "Willys", willys());
+    expect(await fresh.select().from(deals)).toHaveLength(10);
+    expect(await currentDeals(fresh, "2026-11-17")).toHaveLength(10);
   });
 
   it("keeps the stored deals when a fetch comes back empty", async () => {

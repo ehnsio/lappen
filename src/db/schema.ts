@@ -21,10 +21,17 @@ export const lists = pgTable("lists", {
   updatedAt: tz("updated_at").notNull().defaultNow(),
 });
 
+/**
+ * Every offer ever imported. Rows are never deleted: an offer that is still
+ * running the next week is the same row with a newer `lastSeenAt`. The app
+ * only reads the current ones; the history is kept for our own use.
+ */
 export const deals = pgTable(
   "deals",
   {
     id: uuid("id").primaryKey().defaultRandom(),
+    /** Chain, title, brand, volume, offer and dates joined: what makes an offer the same offer. */
+    fingerprint: text("fingerprint").notNull().unique(),
     chain: text("chain").notNull(),
     /** Register key, or null when the offer title could not be matched. */
     productKey: text("product_key"),
@@ -46,9 +53,12 @@ export const deals = pgTable(
     purchaseLimit: text("purchase_limit"),
     validFrom: date("valid_from").notNull(),
     validTo: date("valid_to").notNull(),
+    /** When the offer first appeared in an import. */
     scrapedAt: tz("scraped_at").notNull().defaultNow(),
+    /** The latest import that still listed it. Offers missing from a chain's latest import are over. */
+    lastSeenAt: tz("last_seen_at").notNull().defaultNow(),
   },
-  (t) => [index("deals_chain_valid").on(t.chain, t.validTo)],
+  (t) => [index("deals_chain_seen").on(t.chain, t.lastSeenAt)],
 );
 
 /**

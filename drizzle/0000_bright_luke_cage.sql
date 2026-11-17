@@ -1,5 +1,6 @@
 CREATE TABLE "deals" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"fingerprint" text NOT NULL,
 	"chain" text NOT NULL,
 	"product_key" text,
 	"title" text NOT NULL,
@@ -15,7 +16,9 @@ CREATE TABLE "deals" (
 	"purchase_limit" text,
 	"valid_from" date NOT NULL,
 	"valid_to" date NOT NULL,
-	"scraped_at" timestamp with time zone DEFAULT now() NOT NULL
+	"scraped_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"last_seen_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "deals_fingerprint_unique" UNIQUE("fingerprint")
 );
 --> statement-breakpoint
 CREATE TABLE "lists" (
@@ -39,4 +42,4 @@ CREATE TABLE "unmatched" (
 	CONSTRAINT "unmatched_norm_text_source_pk" PRIMARY KEY("norm_text","source")
 );
 --> statement-breakpoint
-CREATE INDEX "deals_chain_valid" ON "deals" USING btree ("chain","valid_to");
+CREATE INDEX "deals_chain_seen" ON "deals" USING btree ("chain","last_seen_at");

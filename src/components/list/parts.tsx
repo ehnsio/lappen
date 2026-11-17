@@ -5,28 +5,32 @@ import { DEPARTMENTS, type DepartmentId } from "@/core/departments";
 import type { Priority } from "@/core/text";
 import { PRIORITIES } from "@/core/types";
 import { placementNote, type ItemView } from "@/core/view";
-import { CheckIcon, NowBadge, PinIcon } from "../icons";
+import { CheckIcon, LaterIcon, NowBadge, PinIcon } from "../icons";
 import { DealLines } from "./deals";
 import { ItemTags } from "./tags";
 import type { ListController, LiveHint, Pending } from "./use-list";
 
-export const PRIO_COLOR: Record<Priority, string> = {
-  1: "var(--color-now)",
-  2: "var(--color-normal)",
-  3: "var(--color-later)",
-};
+/**
+ * The mark for a priority: "!" for what is needed now, a clock for what can
+ * wait, and nothing for the ordinary case. Priority has no colour of its own.
+ */
+export function PrioMark({ prio, size = 15, label = false }: { prio: Priority; size?: number; label?: boolean }) {
+  if (prio === 1) return <NowBadge size={size} label={label ? PRIORITIES[1].label : undefined} />;
+  if (prio === 3) return <LaterIcon size={size} label={label ? PRIORITIES[3].label : undefined} />;
+  return null;
+}
 
 const PICKABLE = DEPARTMENTS.filter((d) => d.id !== "okand");
 
 /** The round checkbox at the start of a row. */
 export function Ring({ view, size }: { view: ItemView; size: number }) {
-  const { bought, prio } = view.item;
+  const { bought } = view.item;
   return (
     <span
       className={`ring-mark box-border flex items-center justify-center rounded-full text-white transition-all duration-100 ${
         bought ? "border-accent bg-accent" : "border-[#A9A8AE] bg-transparent"
       }`}
-      style={{ width: size, height: size, borderWidth: 1.75, borderStyle: prio === 3 && !bought ? "dashed" : "solid" }}
+      style={{ width: size, height: size, borderWidth: 1.75 }}
     >
       {bought && <CheckIcon size={Math.round(size * 0.55)} />}
     </span>
@@ -39,7 +43,7 @@ export function ItemName({ view, className = "" }: { view: ItemView; className?:
   const done = !!item.bought;
   return (
     <span className="flex min-w-0 flex-1 items-center gap-1.5">
-      {item.prio === 1 && <NowBadge label="Behövs nu" />}
+      {!done && <PrioMark prio={item.prio} label />}
       <span
         className={`truncate ${className} ${
           done ? "text-[#9A99A0] line-through decoration-[#9A99A0]" : item.prio === 3 ? "text-muted" : "text-ink"
@@ -208,7 +212,7 @@ export function ItemEditor({
                 compact ? "h-[30px] gap-[5px] rounded-lg text-xs" : "h-[42px] gap-1.5 rounded-[10px] text-sm"
               } ${item.prio === p ? "bg-paper shadow-[0_1px_3px_rgba(23,22,28,0.16)]" : ""}`}
             >
-              <span className={`rounded-full ${compact ? "size-[7px]" : "size-2"}`} style={{ background: PRIO_COLOR[p] }} />
+              <PrioMark prio={p} size={compact ? 13 : 15} />
               {PRIORITIES[p].label}
             </button>
           ))}

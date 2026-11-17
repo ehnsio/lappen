@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
-const isMobile = () => test.info().project.name === "mobile";
+// There is one layout for every screen size; the tests run it at phone and desktop widths.
+const isMobile = () => true;
 const newSlug = () => `e2e${Date.now()}${Math.floor(Math.random() * 1e9)}`;
 
 const deal = (chain: string, productKey: string | null, title: string, offer: string, memberOnly = false) => ({
@@ -86,7 +87,10 @@ test("exploring offers: for this list, by department, and by search", async ({ p
 
   // It opens on what concerns this list.
   await expect(chip(/^För er 2/)).toHaveAttribute("aria-pressed", "true");
-  await expect(offers("För er")).toHaveCount(2);
+  // They are listed under the item they are about, and are not claimed to be "on the list".
+  await expect(offers("Kaffe")).toHaveCount(2);
+  await expect(offers("Kaffe").getByText("I listan")).toHaveCount(1);
+  await expect(offers("Kaffe").getByRole("button", { name: "Lägg till Bryggkaffe" })).toBeVisible();
 
   // Everything, grouped by where it is in the store.
   await chip(/^Alla 4/).click();
@@ -141,4 +145,26 @@ test("with no chain chosen there are no deals", async ({ page }) => {
   await expect(page.getByRole("main").getByText("Välj minst en butik.")).toBeVisible();
   await backToList(page);
   await expect(row(page, "Kaffe")).not.toContainText("Willys");
+});
+
+test("choosing Kampanj and a dish shows both groups", async ({ page }) => {
+  await openList(page);
+  await add(page, "Kaffe", "Mjölk");
+  await page.getByRole("button", { name: "Ny rätt eller bjudning" }).first().click();
+  await page.getByLabel("Namn").fill("Tacokväll");
+  await page.getByRole("button", { name: /^Skapa/ }).click();
+  const field = page.getByLabel(isMobile() ? "Sök eller skriv vara" : "Lägg till vara");
+  await field.fill("Avokado");
+  await field.press("Enter");
+  if (isMobile()) await page.getByRole("button", { name: "Klar" }).click();
+
+  // The new dish is in focus: only its item shows.
+  await expect(page.getByText("1 kvar · 0 avbockade")).toBeVisible();
+
+  // Adding Kampanj brings in the coffee, which is on offer but not part of the dish.
+  await page.getByRole("button", { name: isMobile() ? /^Kampanj 1/ : /^På kampanj/ }).click();
+  await expect(page.getByText("2 kvar · 0 avbockade")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Bocka av Kaffe" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Bocka av Avokado" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Bocka av Mjölk" })).toBeHidden();
 });

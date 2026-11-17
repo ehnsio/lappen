@@ -1,6 +1,7 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
 
-const isMobile = () => test.info().project.name === "mobile";
+// There is one layout for every screen size; the tests run it at phone and desktop widths.
+const isMobile = () => true;
 const newSlug = () => `e2e${Date.now()}${Math.floor(Math.random() * 1e9)}`;
 
 /** A separate device: its own storage, its own name. */
@@ -153,4 +154,32 @@ test("the home page goes to the list opened last, and the chooser is still reach
   await expect(page).toHaveURL(/\/listor$/);
   await expect(page.getByRole("heading", { name: "Mina listor" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Hemma" })).toHaveCount(2);
+});
+
+test("offers can be browsed before there is any list", async ({ page }) => {
+  await page.route("**/api/deals", (route) =>
+    route.fulfill({
+      json: {
+        deals: [
+          { chain: "Willys", productKey: "kaffe", title: "Bryggkaffe", offer: "2 för 89 kr", memberOnly: false, brand: null, volume: null, validTo: "2099-12-31" },
+          { chain: "Hemköp", productKey: "banan", title: "Bananer", offer: "19,90 kr/kg", memberOnly: false, brand: null, volume: null, validTo: "2099-12-31" },
+        ],
+      },
+    }),
+  );
+  await page.goto("/");
+  await page.getByRole("link", { name: "Kampanjer" }).click();
+  await expect(page).toHaveURL(/\/kampanjer$/);
+
+  const chips = page.getByRole("group", { name: "Visa" });
+  await expect(chips.getByRole("button", { name: /^Alla 2/ })).toHaveAttribute("aria-pressed", "true");
+  // No list, so nothing is "for you" and nothing can be added.
+  await expect(chips.getByRole("button", { name: /^För er/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^Lägg till/ })).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Hemköp", pressed: true }).click();
+  await expect(chips.getByRole("button", { name: /^Alla 1/ })).toBeVisible();
+
+  await page.getByRole("link", { name: "Lista" }).click();
+  await expect(page.getByRole("button", { name: "Ny lista" })).toBeVisible();
 });

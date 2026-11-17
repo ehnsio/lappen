@@ -2,33 +2,16 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useState, useSyncExternalStore } from "react";
+import { useState } from "react";
 import { forgetList } from "@/store/device";
 import { listStore } from "@/store/list-store";
-import { DesktopList } from "./Desktop";
 import { ListDialog, type DialogKind } from "./dialogs";
 import { MobileList } from "./Mobile";
 import { useListController } from "./use-list";
 
-/** From this width the three-column desktop layout has room. */
-const DESKTOP = "(min-width: 900px)";
-
-function useIsDesktop(): boolean {
-  return useSyncExternalStore(
-    (listener) => {
-      const mq = window.matchMedia(DESKTOP);
-      mq.addEventListener("change", listener);
-      return () => mq.removeEventListener("change", listener);
-    },
-    () => window.matchMedia(DESKTOP).matches,
-    () => false,
-  );
-}
-
 export function ListApp() {
   const { slug } = useParams<{ slug: string }>();
   const list = useListController(slug);
-  const desktop = useIsDesktop();
   const [dialog, setDialog] = useState<DialogKind | null>(null);
   const [askedName, setAskedName] = useState(false);
 
@@ -63,8 +46,8 @@ export function ListApp() {
 
   return (
     <>
-      {desktop ? <DesktopList list={list} onDialog={setDialog} /> : <MobileList list={list} onDialog={setDialog} />}
-      {shown && <ListDialog key={shown} kind={shown} list={list} center={desktop} onClose={close} />}
+      <MobileList list={list} onDialog={setDialog} />
+      {shown && <ListDialog key={shown} kind={shown} list={list} center={false} onClose={close} />}
     </>
   );
 }

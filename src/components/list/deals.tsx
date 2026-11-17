@@ -2,10 +2,32 @@
 
 import { useState } from "react";
 import { DEAL_CHAINS, type Deal } from "@/core/types";
-import { exploreDeals, type DealRow, type DealScope } from "@/core/view";
+import { exploreDeals, type DealRow, type DealScope, type ForYouGroup } from "@/core/view";
 import { CheckIcon, PlusIcon, SearchIcon } from "../icons";
 import { Sheet } from "./Sheet";
 import type { ListController } from "./use-list";
+
+/**
+ * Where the offer views get their offers and what can be done with them.
+ * A list provides one; so does the generic offers page, which has no list.
+ */
+export interface DealSource {
+  all: DealRow[];
+  /** Offers grouped by what they concern on the list. Null when there is no list. */
+  forYou: ForYouGroup[] | null;
+  chains: string[];
+  setChain(chain: string, on: boolean): void;
+  /** Puts an offer's product on the list. Null when there is no list to put it on. */
+  add: ((deal: Deal) => void) | null;
+}
+
+export const dealSource = (list: ListController): DealSource => ({
+  all: list.view.deals.all,
+  forYou: list.view.deals.forYou,
+  chains: list.chains,
+  setChain: list.setChain,
+  add: list.addDeal,
+});
 
 /** The price-tag icon that stands for deals. */
 export function TagIcon({ size = 15, className = "" }: { size?: number; className?: string }) {
@@ -66,7 +88,7 @@ export function DealLines({ deals, boxed }: { deals: Deal[]; boxed: boolean }) {
 }
 
 /** "Mina butiker": which chains this list shows deals from. */
-export function ChainPicker({ list, compact }: { list: ListController; compact: boolean }) {
+export function ChainPicker({ list, compact }: { list: Pick<DealSource, "chains" | "setChain">; compact: boolean }) {
   return (
     <div className={`flex flex-wrap ${compact ? "gap-1" : "gap-1.5"}`}>
       {DEAL_CHAINS.map((chain) => {
@@ -126,15 +148,16 @@ const fullDate = (iso: string) =>
 /** Everything the store says about one offer. */
 function DealDetail({
   row,
-  list,
+  source,
   center,
   onClose,
 }: {
   row: DealRow;
-  list: ListController;
+  source: DealSource;
   center: boolean;
   onClose(): void;
 }) {
+  const add = source.add;
   const { deal } = row;
   const facts: [string, string][] = [];
   if (deal.comparePrice) facts.push(["Jämförpris", deal.comparePrice]);
@@ -165,6 +188,9 @@ function DealDetail({
         </div>
 
         {deal.description && <p className="text-sm text-ink-2">{deal.description}</p>}
+        {row.related.length > 0 && !row.inList && (
+          <p className="text-sm text-muted">Ni har ”{row.related.join("”, ”")}” på listan.</p>
+        )}
 
         <dl className="overflow-hidden rounded-[14px] border border-[#E9E9E4] text-sm">
           {facts.map(([label, value]) => (
@@ -176,24 +202,27 @@ function DealDetail({
         </dl>
 
         <div className="flex gap-2.5">
-          <button onClick={onClose} className="h-[52px] flex-none rounded-[14px] border border-line bg-paper px-4 font-semibold">
+          <button
+            onClick={onClose}
+            className={`h-[52px] rounded-[14px] border border-line bg-paper px-4 font-semibold ${add || row.inList ? "flex-none" : "flex-1"}`}
+          >
             Stäng
           </button>
           {row.inList ? (
             <span className="flex h-[52px] flex-1 items-center justify-center gap-2 rounded-[14px] bg-accent-soft font-semibold text-accent-ink">
               <CheckIcon size={16} strokeWidth={3} />I listan
             </span>
-          ) : (
+          ) : add ? (
             <button
               onClick={() => {
-                list.addDeal(deal);
+                add(deal);
                 onClose();
               }}
               className="h-[52px] flex-1 rounded-[14px] bg-accent text-base font-semibold text-white hover:bg-[#36299F]"
             >
               Lägg till i listan
             </button>
-          )}
+          ) : null}
         </div>
       </div>
     </Sheet>
@@ -202,15 +231,16 @@ function DealDetail({
 
 function DealItem({
   row,
-  list,
+  source,
   compact,
   onOpen,
 }: {
   row: DealRow;
-  list: ListController;
+  source: DealSource;
   compact: boolean;
   onOpen(row: DealRow): void;
 }) {
+  const add = source.add;
   const { deal } = row;
   const detail = [deal.brand, deal.volume].filter(Boolean).join(", ");
   return (
@@ -251,9 +281,9 @@ function DealItem({
         ) : (
           <span className="flex-none pr-2 text-xs font-semibold text-accent">I listan</span>
         )
-      ) : (
+      ) : add ? (
         <button
-          onClick={() => list.addDeal(deal)}
+          onClick={() => add(deal)}
           aria-label={`Lägg till ${deal.title}`}
           className={
             compact
@@ -263,66 +293,34 @@ function DealItem({
         >
           <PlusIcon size={compact ? 13 : 16} strokeWidth={2.6} />
         </button>
-      )}
+      ) : null}
     </li>
   );
 }
 
 const rowKey = (r: DealRow) => `${r.deal.chain}|${r.deal.title}|${r.deal.brand}|${r.deal.offer}`;
 
-/** The short version beside the list on desktop: offers for this list, and a way in to all of them. */
-export function DealSummary({ list, onExplore }: { list: ListController; onExplore(): void }) {
-  const { relevant, all } = list.view.deals;
-  const note = "px-1.5 py-2.5 text-[13px] text-muted";
-  const shown = relevant.slice(0, 8);
-  const [openKey, setOpenKey] = useState<string | null>(null);
-  const open = openKey ? all.find((r) => rowKey(r) === openKey) : undefined;
-  return (
-    <>
-      {open && <DealDetail row={open} list={list} center onClose={() => setOpenKey(null)} />}
-      {list.chains.length === 0 ? (
-        <p className={note}>Välj minst en butik.</p>
-      ) : all.length === 0 ? (
-        <p className={note}>Inga kampanjer att visa just nu.</p>
-      ) : relevant.length === 0 ? (
-        <p className={note}>Inget av det ni har på listan eller brukar köpa är på kampanj den här veckan.</p>
-      ) : (
-        <ul aria-label="Kampanjer för er">
-          {shown.map((row) => (
-            <DealItem key={rowKey(row)} row={row} list={list} compact onOpen={(r) => setOpenKey(rowKey(r))} />
-          ))}
-        </ul>
-      )}
-      {all.length > 0 && (
-        <button onClick={onExplore} className="hover-ghost w-full rounded-lg px-1.5 py-2 text-left text-xs font-semibold text-accent">
-          Utforska alla {all.length} kampanjer
-        </button>
-      )}
-    </>
-  );
-}
-
 /**
  * Browsing this week's offers: search, pick a department, or see what is on
  * offer for this list. `wide` lays the results out in columns for desktop.
  */
-export function DealExplorer({ list, wide }: { list: ListController; wide: boolean }) {
-  const { all, relevant } = list.view.deals;
+export function DealExplorer({ source, wide }: { source: DealSource; wide: boolean }) {
+  const { all, forYou } = source;
   const [query, setQuery] = useState("");
   // Start with what concerns this list, if anything does.
-  const [scope, setScope] = useState<DealScope>(() => (relevant.length > 0 ? "for-you" : "all"));
-  const explorer = exploreDeals(all, scope, query);
+  const [scope, setScope] = useState<DealScope>(() => (forYou && forYou.length > 0 ? "for-you" : "all"));
+  const explorer = exploreDeals(all, scope, query, forYou);
   const [openKey, setOpenKey] = useState<string | null>(null);
   const open = openKey ? all.find((r) => rowKey(r) === openKey) : undefined;
   // A search looks through everything, so "for you" gives way to "all" while typing.
-  const shownScope: DealScope = query.trim() && scope === "for-you" ? "all" : scope;
+  const shownScope: DealScope = scope === "for-you" && (query.trim() || !forYou) ? "all" : scope;
   const panel = wide
     ? "rounded-[18px] border border-[#E8E8E4] bg-paper shadow-[0_1px_0_rgba(23,22,28,0.02),0_12px_32px_-20px_rgba(23,22,28,0.18)]"
     : "rounded-2xl bg-paper";
 
   return (
     <>
-      {open && <DealDetail row={open} list={list} center={wide} onClose={() => setOpenKey(null)} />}
+      {open && <DealDetail row={open} source={source} center={wide} onClose={() => setOpenKey(null)} />}
       <div className={`${panel} flex flex-col gap-2.5 p-3`}>
         <div className="add-field flex items-center gap-2 rounded-xl border-[1.5px] border-line bg-[#FBFBFA] px-3 transition-shadow">
           <SearchIcon size={17} className="flex-none text-muted" />
@@ -336,17 +334,21 @@ export function DealExplorer({ list, wide }: { list: ListController; wide: boole
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Sök, t.ex. kaffe eller Zoégas"
             autoComplete="off"
+            // A search for part of a word must not be "corrected" into another word.
+            autoCorrect="off"
+            autoCapitalize="none"
+            spellCheck={false}
             enterKeyHint="search"
             className={`min-w-0 flex-1 bg-transparent outline-none ${wide ? "py-[11px] text-[15px]" : "h-11 text-base"}`}
           />
         </div>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
           <span className={`font-semibold text-muted ${wide ? "text-[11px]" : "text-xs"}`}>Mina butiker</span>
-          <ChainPicker list={list} compact={wide} />
+          <ChainPicker list={source} compact={wide} />
         </div>
       </div>
 
-      {list.chains.length === 0 ? (
+      {source.chains.length === 0 ? (
         <p className="px-1.5 text-muted">Välj minst en butik.</p>
       ) : all.length === 0 ? (
         <p className="px-1.5 text-muted">Inga kampanjer att visa just nu.</p>
@@ -384,10 +386,10 @@ export function DealExplorer({ list, wide }: { list: ListController; wide: boole
             <div className={wide ? `${panel} px-1.5 pt-1.5 pb-2.5` : `${panel} overflow-clip shadow-[0_1px_0_rgba(23,22,28,0.03),0_10px_30px_-18px_rgba(23,22,28,0.2)]`}>
               <div className={wide ? "columns-[330px] gap-1.5 [column-rule:1px_solid_#F0F0EC]" : ""}>
                 {explorer.groups.map((g) => {
-                  const name = g.department?.name ?? "För er";
+                  const name = g.title;
                   return (
                     <section key={name} aria-label={name} className={wide ? "px-1 pt-1 pb-2" : ""}>
-                      {g.department && (
+                      {(
                         <div
                           className={
                             wide
@@ -395,7 +397,7 @@ export function DealExplorer({ list, wide }: { list: ListController; wide: boole
                               : "sticky top-0 z-[2] flex items-center gap-[7px] bg-white/[0.94] px-3.5 pt-2.5 pb-1 backdrop-blur-sm"
                           }
                         >
-                          <span className="size-[7px] rounded-xs" style={{ background: g.department.dot }} />
+                          {g.dot && <span className="size-[7px] rounded-xs" style={{ background: g.dot }} />}
                           <h3 className="text-[11px] font-bold tracking-[0.07em] text-ink-2 uppercase">{name}</h3>
                           <span className="text-[11px] text-faint tabular-nums">{g.rows.length}</span>
                         </div>
@@ -405,7 +407,7 @@ export function DealExplorer({ list, wide }: { list: ListController; wide: boole
                           <DealItem
                             key={rowKey(row)}
                             row={row}
-                            list={list}
+                            source={source}
                             compact={wide}
                             onOpen={(r) => setOpenKey(rowKey(r))}
                           />

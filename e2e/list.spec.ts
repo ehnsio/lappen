@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
-const isMobile = () => test.info().project.name === "mobile";
+// There is one layout for every screen size; the tests run it at phone and desktop widths.
+const isMobile = () => true;
 
 const newSlug = () => `e2e${Date.now()}${Math.floor(Math.random() * 1e9)}`;
 
@@ -114,7 +115,6 @@ test("edits an item: priority, department and pin; clearing keeps pinned items",
 });
 
 test("swipe right buys, swipe left offers edit and delete", async ({ page }) => {
-  test.skip(!isMobile(), "Swipe is the mobile way of working");
   await openList(page);
   await add(page, "Bananer", "Ägg");
 

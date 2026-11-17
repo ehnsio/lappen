@@ -6,9 +6,13 @@ import { parseText, type Priority } from "./text";
 import type { Deal, Item, Tag } from "./types";
 
 /** What this device has chosen to look at. Never shared with others on the list. */
+/**
+ * `onlyNow`, `onlyDeals` and `focus` are the chips: with none chosen the whole
+ * list shows, and each one chosen adds its items. The hidden ones always take away.
+ */
 export interface Filters {
   onlyNow: boolean;
-  /** Show only items for these dishes. */
+  /** Show items for these dishes. */
   focus: string[];
   /** Dishes whose items are hidden. */
   hiddenTags: string[];
@@ -31,22 +35,32 @@ export interface ItemView {
 
 export interface DealRow {
   deal: Deal;
-  /** The product is already on the list, unbought. */
+  /** This very product is on the list, unbought: an item with the offer's own title. */
   inList: boolean;
-  /** On the list, or something this list has bought before. */
+  /** Unbought items on the list that the offer is about: "Hel kyckling" for an offer on chicken legs. */
+  related: string[];
+  /** About something on the list, or something this list has added before. */
   relevant: boolean;
   /** Where in the store it is; "okand" when the register does not know the product. */
   cat: DepartmentId;
 }
 
+/** Offers that concern one thing: an item on the list, or what the list usually has. */
+export interface ForYouGroup {
+  title: string;
+  rows: DealRow[];
+}
+
 export interface DealsView {
   /** Every offer in the list's chains. */
   all: DealRow[];
+  /** Offers per item on the list, then offers on what the list usually has. */
+  forYou: ForYouGroup[];
   /** Offers on what this list has on it or has bought before. */
   relevant: DealRow[];
   /** Every other offer in the list's chains. */
   others: DealRow[];
-  /** Relevant offers that are not on the list yet: the number on the tab. */
+  /** Offers on things the list usually has but does not have right now: the number on the tab. */
   newCount: number;
 }
 
@@ -80,7 +94,7 @@ export interface ListView {
   tags: TagView[];
   /** How many dishes and priorities are hidden. */
   hiddenCount: number;
-  /** What the list is narrowed to, e.g. "Tacokväll, behövs nu". Null when showing everything. */
+  /** What the list is narrowed to, e.g. "behövs nu + Tacokväll". Null when showing everything. */
   filterLabel: string | null;
   /** Ids of the open items currently shown: what "mark all" acts on. */
   shownOpenIds: string[];
@@ -118,10 +132,13 @@ export function buildView(
     if (!i.bought && filters.hiddenPrios.includes(i.prio)) return false;
     const tags = liveTags(i);
     if (tags.length > 0 && tags.every((t) => hiddenTags.has(t.id))) return false;
-    if (filters.onlyNow && i.prio !== 1) return false;
-    if (filters.onlyDeals && dealsFor(i).length === 0) return false;
-    if (focus.length > 0 && !focus.some((id) => i.tagIds.includes(id))) return false;
-    return true;
+    // The chips add up: choosing "Kampanj" and a dish shows what is on offer and what the dish needs.
+    if (!filters.onlyNow && !filters.onlyDeals && focus.length === 0) return true;
+    return (
+      (filters.onlyNow && i.prio === 1) ||
+      (filters.onlyDeals && dealsFor(i).length > 0) ||
+      focus.some((id) => i.tagIds.includes(id))
+    );
   };
 
   const views: ItemView[] = state.items
@@ -147,18 +164,36 @@ export function buildView(
   const countPrio = (p: Priority) => allOpen.filter((i) => i.prio === p).length;
 
   const labelBits: string[] = [];
-  if (focus.length > 0) labelBits.push(focus.map((id) => tagById.get(id)!.name).join(" + "));
-  if (filters.onlyDeals) labelBits.push("kampanjvaror");
   if (filters.onlyNow) labelBits.push("behövs nu");
+  if (filters.onlyDeals) labelBits.push("kampanjvaror");
+  labelBits.push(...focus.map((id) => tagById.get(id)!.name));
 
-  const onList = new Set(allOpen.flatMap(dealsFor));
+  const relatedTo = new Map<Deal, string[]>();
+  for (const item of allOpen) {
+    for (const deal of dealsFor(item)) relatedTo.set(deal, [...(relatedTo.get(deal) ?? []), item.text]);
+  }
+  const openTexts = new Set(allOpen.map((i) => i.text.toLowerCase()));
   const usuallyBought = new Set(Object.values(state.purchases).flatMap((p) => dealsForText(p.text)));
+  const rowOf = new Map<Deal, DealRow>();
   const rows: DealRow[] = deals.map((deal) => {
     const product = matcher.product(matcher.match(deal.title)?.key ?? "");
-    const inList = onList.has(deal);
-    return { deal, inList, relevant: inList || usuallyBought.has(deal), cat: product?.cat ?? "okand" };
+    const related = relatedTo.get(deal) ?? [];
+    const row: DealRow = {
+      deal,
+      inList: openTexts.has(deal.title.toLowerCase()),
+      related,
+      relevant: related.length > 0 || usuallyBought.has(deal),
+      cat: product?.cat ?? "okand",
+    };
+    rowOf.set(deal, row);
+    return row;
   });
   const relevant = rows.filter((r) => r.relevant);
+  const usual = relevant.filter((r) => r.related.length === 0);
+  const forYou: ForYouGroup[] = [
+    ...allOpen.map((item) => ({ title: item.text, rows: dealsFor(item).map((d) => rowOf.get(d)!) })),
+    { title: "Ni brukar köpa", rows: usual },
+  ].filter((g) => g.rows.length > 0);
 
   return {
     departments,
@@ -169,9 +204,10 @@ export function buildView(
     dealCount: allOpen.filter((i) => dealsFor(i).length > 0).length,
     deals: {
       all: rows,
+      forYou,
       relevant,
       others: rows.filter((r) => !r.relevant),
-      newCount: relevant.filter((r) => !r.inList).length,
+      newCount: usual.length,
     },
     prioCounts: { 1: countPrio(1), 2: countPrio(2), 3: countPrio(3) },
     tags: state.tags.map((tag) => {
@@ -185,7 +221,7 @@ export function buildView(
       };
     }),
     hiddenCount: hiddenTags.size + filters.hiddenPrios.length,
-    filterLabel: labelBits.length > 0 ? labelBits.join(", ") : null,
+    filterLabel: labelBits.length > 0 ? labelBits.join(" + ") : null,
     shownOpenIds: shownOpen.map((v) => v.item.id),
   };
 }
@@ -253,8 +289,9 @@ export function suggestions(state: ListState, query: string, limit = 18): Sugges
 export type DealScope = "for-you" | "all" | DepartmentId;
 
 export interface DealGroup {
-  /** Null for the "for you" group, which mixes departments. */
-  department: Department | null;
+  title: string;
+  /** The department's colour; absent for groups that are not a department. */
+  dot?: string;
   rows: DealRow[];
 }
 
@@ -268,28 +305,34 @@ export interface DealExplorer {
 /** Offers the register cannot place are "other", not "unsorted": nobody needs to sort them. */
 const dealDepartmentName = (id: DepartmentId) => (id === "okand" ? "Övrigt" : DEPARTMENT_BY_ID[id].name);
 
+const byTitle = (a: DealRow, b: DealRow) =>
+  a.deal.title.localeCompare(b.deal.title, "sv") || a.deal.chain.localeCompare(b.deal.chain, "sv");
+
 /**
  * Narrows and groups offers for browsing. A search looks through every offer,
  * whatever scope is chosen: someone typing "kaffe" wants all the coffee.
+ * `forYou` is null where there is no list to relate the offers to.
  */
-export function exploreDeals(rows: readonly DealRow[], scope: DealScope, query: string): DealExplorer {
+export function exploreDeals(
+  rows: readonly DealRow[],
+  scope: DealScope,
+  query: string,
+  forYou: readonly ForYouGroup[] | null,
+): DealExplorer {
   const q = query.trim();
   const found = q
     ? rows.filter((r) => fuzzyIncludes(q, `${r.deal.title} ${r.deal.brand ?? ""} ${r.deal.chain}`))
     : rows;
-  const byTitle = (a: DealRow, b: DealRow) =>
-    a.deal.title.localeCompare(b.deal.title, "sv") || a.deal.chain.localeCompare(b.deal.chain, "sv");
-  const inDepartment = (id: DepartmentId) => found.filter((r) => r.cat === id).sort(byTitle);
   const group = (id: DepartmentId): DealGroup => ({
-    department: { ...DEPARTMENT_BY_ID[id], name: dealDepartmentName(id) },
-    rows: inDepartment(id),
+    title: dealDepartmentName(id),
+    dot: DEPARTMENT_BY_ID[id].dot,
+    rows: found.filter((r) => r.cat === id).sort(byTitle),
   });
 
-  const forYou = found.filter((r) => r.relevant).sort(byTitle);
-  const effective: DealScope = q && scope === "for-you" ? "all" : scope;
-  const groups =
+  const effective: DealScope = scope === "for-you" && (q || !forYou) ? "all" : scope;
+  const groups: DealGroup[] =
     effective === "for-you"
-      ? [{ department: null, rows: forYou }]
+      ? (forYou ?? []).map((g) => ({ title: g.title, rows: [...g.rows].sort(byTitle) }))
       : effective === "all"
         ? DEPARTMENTS.map((d) => group(d.id))
         : [group(effective)];
@@ -297,7 +340,9 @@ export function exploreDeals(rows: readonly DealRow[], scope: DealScope, query: 
   return {
     groups: groups.filter((g) => g.rows.length > 0),
     counts: [
-      { scope: "for-you" as DealScope, label: "För er", count: forYou.length },
+      ...(forYou
+        ? [{ scope: "for-you" as DealScope, label: "För er", count: new Set(forYou.flatMap((g) => g.rows)).size }]
+        : []),
       { scope: "all" as DealScope, label: "Alla", count: found.length },
       ...DEPARTMENTS.map((d) => ({
         scope: d.id as DealScope,
@@ -307,4 +352,20 @@ export function exploreDeals(rows: readonly DealRow[], scope: DealScope, query: 
     ],
     total: found.length,
   };
+}
+
+/**
+ * Offers when there is no list to relate them to: the generic offers page.
+ * Nothing is "for you" and nothing is on a list.
+ */
+export function genericDealRows(deals: readonly Deal[], chains: readonly string[], matcher: Matcher): DealRow[] {
+  return deals
+    .filter((d) => chains.includes(d.chain))
+    .map((deal) => ({
+      deal,
+      inList: false,
+      related: [],
+      relevant: false,
+      cat: matcher.product(matcher.match(deal.title)?.key ?? "")?.cat ?? "okand",
+    }));
 }

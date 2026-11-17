@@ -5,7 +5,7 @@ import { useRef, useState, type PointerEvent } from "react";
 import type { ItemView } from "@/core/view";
 import { PRIORITIES, tagStyle } from "@/core/types";
 import { CheckIcon, ChecklistIcon, ChevronDownIcon, DotsIcon, FilterIcon, NowBadge, PlusIcon, SearchIcon, TrashIcon } from "../icons";
-import { DealBadge, DealExplorer, TagIcon } from "./deals";
+import { DealBadge, DealExplorer, dealSource, TagIcon } from "./deals";
 import { ListMenu, type DialogKind } from "./dialogs";
 import {
   ItemEditor,
@@ -13,7 +13,7 @@ import {
   LiveLine,
   OfflineNote,
   PendingQuestion,
-  PRIO_COLOR,
+  PrioMark,
   Ring,
   summary,
   Switch,
@@ -121,11 +121,6 @@ function SwipeRow({
           transition: drag === null ? "transform 240ms cubic-bezier(.2,.8,.2,1)" : "none",
         }}
       >
-        <span
-          aria-hidden="true"
-          className="absolute top-3 bottom-3 left-0 w-[3px] rounded-r-xs"
-          style={{ background: done ? "transparent" : PRIO_COLOR[item.prio] }}
-        />
         <button
           onClick={() => list.toggleBought(item.id)}
           aria-label={`${done ? "Ångra avbockning av" : "Bocka av"} ${item.text}`}
@@ -303,11 +298,6 @@ function AddSheet({ list, onClose, onNewTag }: { list: ListController; onClose()
 }
 
 const sectionLabel = "text-xs font-bold tracking-[0.06em] text-ink-2 uppercase";
-const PRIO_SOFT = {
-  1: { bg: "var(--color-now-bg)", fg: "var(--color-now-ink)" },
-  2: { bg: "var(--color-normal-bg)", fg: "var(--color-normal-ink)" },
-  3: { bg: "var(--color-later-bg)", fg: "var(--color-later-ink)" },
-} as const;
 const chip = "flex h-8 flex-none items-center gap-[5px] rounded-full border px-3 text-[13px] font-semibold";
 const iconButton =
   "flex size-10 flex-none items-center justify-center rounded-xl bg-paper shadow-[0_1px_2px_rgba(23,22,28,0.08)]";
@@ -335,8 +325,12 @@ export function MobileList({ list, onDialog }: { list: ListController; onDialog(
   };
   const openNewTag = () => setSheet({ kind: "newtag" });
   const focused = view.tags.filter((t) => t.focused);
+  // The card describes one choice; with several chips chosen the chips themselves say what is shown.
+  const chosen = focused.length + (filters.onlyNow ? 1 : 0) + (filters.onlyDeals ? 1 : 0);
   const focusCard =
-    focused.length === 1
+    chosen !== 1
+      ? null
+      : focused.length === 1
       ? {
           name: focused[0].tag.when ? `${focused[0].tag.name} · ${focused[0].tag.when}` : focused[0].tag.name,
           meta: `${focused[0].bought} av ${focused[0].total} avbockade`,
@@ -344,9 +338,9 @@ export function MobileList({ list, onDialog }: { list: ListController; onDialog(
           fg: tagStyle(focused[0].tag).fg,
           tagId: focused[0].tag.id,
         }
-      : filters.onlyNow && focused.length === 0
+      : filters.onlyNow
         ? { name: "Behövs nu", meta: "Det här ska med idag", bg: "var(--color-now-bg)", fg: "var(--color-now-ink)", tagId: null }
-        : filters.onlyDeals && focused.length === 0
+        : filters.onlyDeals
           ? {
               name: "På kampanj i era butiker",
               meta: "Köp dem där kampanjen gäller",
@@ -359,7 +353,8 @@ export function MobileList({ list, onDialog }: { list: ListController; onDialog(
   const isList = tab === "list";
 
   return (
-    <div className="flex h-dvh flex-col text-[15px] leading-[1.35]">
+    // One layout for every screen: a phone-width column, centred on anything wider.
+    <div className="relative mx-auto flex h-dvh w-full max-w-[560px] flex-col text-[15px] leading-[1.35]">
       <header className="flex flex-col gap-2.5 pt-3.5 pr-3 pb-2 pl-4">
         <div className="flex items-center gap-3">
           <Link href="/listor" aria-label={`${list.state.name}, byt lista`} className="flex min-w-0 flex-1 flex-col items-start">
@@ -517,20 +512,20 @@ export function MobileList({ list, onDialog }: { list: ListController; onDialog(
             <h2 className="font-display text-xl font-bold tracking-[-0.03em]">Veckans kampanjer</h2>
             <p className="mt-0.5 text-[13px] text-muted">Sök, bläddra per avdelning, eller se vad som gäller er lista.</p>
           </div>
-          <DealExplorer list={list} wide={false} />
+          <DealExplorer source={dealSource(list)} wide={false} />
           <p className="px-1.5 text-[11px] text-faint">Uppdateras varje vecka. Priserna kan skilja sig i din butik.</p>
         </main>
       )}
 
       <UndoBar
         list={list}
-        className="fixed right-[84px] bottom-20 left-3 z-[4] min-h-[46px] rounded-[14px] py-0.5 pr-1 pl-4 text-sm shadow-[0_12px_28px_-8px_rgba(23,22,28,0.4)] [&>button]:h-10"
+        className="absolute right-[84px] bottom-20 left-3 z-[4] min-h-[46px] rounded-[14px] py-0.5 pr-1 pl-4 text-sm shadow-[0_12px_28px_-8px_rgba(23,22,28,0.4)] [&>button]:h-10"
       />
 
       <button
         onClick={() => setSheet({ kind: "add" })}
         aria-label="Lägg till vara"
-        className={`fixed right-4 bottom-20 z-[3] size-14 ${isList ? "flex" : "hidden"} items-center justify-center rounded-[18px] bg-accent text-white shadow-[0_10px_24px_-8px_rgba(69,55,200,0.6),0_2px_6px_rgba(23,22,28,0.12)]`}
+        className={`absolute right-4 bottom-20 z-[3] size-14 ${isList ? "flex" : "hidden"} items-center justify-center rounded-[18px] bg-accent text-white shadow-[0_10px_24px_-8px_rgba(69,55,200,0.6),0_2px_6px_rgba(23,22,28,0.12)]`}
       >
         <PlusIcon size={24} strokeWidth={2.6} />
         {list.target && (
@@ -649,15 +644,12 @@ export function MobileList({ list, onDialog }: { list: ListController; onDialog(
                       onClick={() => list.togglePrio(p)}
                       aria-pressed={on}
                       aria-label={`Visa ${PRIORITIES[p].label}`}
-                      className="flex min-h-[60px] flex-col items-center gap-1 rounded-xl border-[1.5px] px-1 py-2.5 text-sm font-semibold"
-                      style={
-                        on
-                          ? { borderColor: PRIO_COLOR[p], background: PRIO_SOFT[p].bg, color: PRIO_SOFT[p].fg }
-                          : { borderColor: "#E2E2DC", background: "#FFFFFF", color: "var(--color-muted)" }
-                      }
+                      className={`flex min-h-[60px] flex-col items-center gap-1 rounded-xl border-[1.5px] px-1 py-2.5 text-sm font-semibold ${
+                        on ? "border-ink bg-paper" : "border-[#E2E2DC] bg-surface text-muted"
+                      }`}
                     >
-                      <span className="flex items-center gap-1.5">
-                        <span className="size-2.5 rounded-full" style={{ background: PRIO_COLOR[p], opacity: on ? 1 : 0.35 }} />
+                      <span className={`flex items-center gap-1.5 ${on ? "" : "opacity-60"}`}>
+                        <PrioMark prio={p} />
                         {PRIORITIES[p].label}
                       </span>
                       <span className={`text-xs font-medium ${on ? "" : "line-through"}`}>{view.prioCounts[p]} varor</span>

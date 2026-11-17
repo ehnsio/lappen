@@ -1,6 +1,6 @@
 {
   "version": "0.0.1",
   "configurations": [
-    { "name": "lappen", "runtimeExecutable": "pnpm", "runtimeArgs": ["dev", "--port", "3000"], "port": 3000 }
+    { "name": "lappen", "runtimeExecutable": "pnpm", "runtimeArgs": ["dev", "--port", "3002"], "port": 3002 }
   ]
 }

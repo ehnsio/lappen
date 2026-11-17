@@ -121,6 +121,29 @@ export function DotsIcon({ size = 16, ...rest }: IconProps) {
   );
 }
 
+/** A clock: marks what can wait. */
+export function LaterIcon({ size = 15, label }: { size?: number; label?: string }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2.2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      role={label ? "img" : undefined}
+      aria-label={label}
+      aria-hidden={label ? undefined : true}
+      className="flex-none text-faint"
+    >
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 7.5V12l3 2" />
+    </svg>
+  );
+}
+
 /** The red "!" that marks Behövs nu. */
 export function NowBadge({ size = 15, label }: { size?: number; label?: string }) {
   return (

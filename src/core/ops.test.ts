@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { applyOp, emptyList, type ListState, type Op } from "./ops";
 import { matcher } from "./register";
 import type { Item } from "./types";
-import { buildView, exploreDeals, NO_FILTERS, planAdd, suggestions } from "./view";
+import { buildView, exploreDeals, genericDealRows, NO_FILTERS, planAdd, suggestions } from "./view";
 
 const item = (id: string, text: string, extra: Partial<Item> = {}): Item => ({
   id,
@@ -244,7 +244,17 @@ describe("dishes", () => {
   it("focuses on one or several dishes", () => {
     expect(texts({ focus: ["t2"] })).toEqual(["Citron", "Lax"]);
     expect(texts({ focus: ["t1", "t2"] })).toEqual(["Avokado", "Citron", "Lax", "Nötfärs"]);
-    expect(buildView(s, { ...NO_FILTERS, focus: ["t1"], onlyNow: true }, matcher).filterLabel).toBe("Tacokväll, behövs nu");
+    expect(buildView(s, { ...NO_FILTERS, focus: ["t1"], onlyNow: true }, matcher).filterLabel).toBe("behövs nu + Tacokväll");
+  });
+
+  it("adds up the chips instead of narrowing", () => {
+    // Middag has Lax and Citron; Mjölk becomes needed now but belongs to no dish.
+    const urgent = applyOp(s, { type: "setPrio", id: "5", prio: 1 });
+    const both = buildView(urgent, { ...NO_FILTERS, focus: ["t2"], onlyNow: true }, matcher);
+    expect(both.departments.flatMap((d) => d.items).map((v) => v.item.text).sort()).toEqual(["Citron", "Lax", "Mjölk", "Nötfärs"]);
+    // Hidden things stay hidden whatever is chosen.
+    const hidden = buildView(urgent, { ...NO_FILTERS, focus: ["t2"], onlyNow: true, hiddenPrios: [1] }, matcher);
+    expect(hidden.shownOpenIds.sort()).toEqual(["3", "4"]);
   });
 
   it("hides a dish, but keeps items that also belong to a visible one", () => {
@@ -350,28 +360,47 @@ describe("deals", () => {
     expect(buildView(none, NO_FILTERS, matcher, deals).dealCount).toBe(0);
   });
 
-  it("puts offers on what the list has or usually buys first", () => {
+  it("relates offers to the items they are about, without calling them all 'on the list'", () => {
     const v = buildView(s, NO_FILTERS, matcher, deals);
-    expect(v.deals.relevant.map((r) => [r.deal.title, r.inList])).toEqual([
-      ["Bryggkaffe", true],
-      ["Kaffe", true],
-      ["Bananer", false],
-    ]);
+    const row = (title: string) => v.deals.all.find((r) => r.deal.title === title)!;
+    // The list has "Kaffe mellanrost": both coffee offers are about it, but neither is that exact item.
+    expect(row("Bryggkaffe")).toMatchObject({ related: ["Kaffe mellanrost"], inList: false, relevant: true });
+    expect(row("Kaffe")).toMatchObject({ related: ["Kaffe mellanrost"], inList: false });
+    // Bananas are not on the list but have been before.
+    expect(row("Bananer")).toMatchObject({ related: [], relevant: true });
     // Avokado is bought already, so its offer is no longer about this trip.
-    expect(v.deals.others.map((r) => r.deal.title)).toEqual(["Avokado 3-pack", "Tomtebloss"]);
+    expect(row("Avokado 3-pack")).toMatchObject({ related: [], relevant: false });
     expect(v.deals.newCount).toBe(1);
+
+    const exact = applyOp(s, { type: "putItems", items: [item("9", "bananer")] });
+    expect(buildView(exact, NO_FILTERS, matcher, deals).deals.all.find((r) => r.deal.title === "Bananer")).toMatchObject({
+      inList: true,
+      related: ["bananer"],
+    });
+  });
+
+  it("groups the offers for this list by the item they are about", () => {
+    const v = buildView(s, NO_FILTERS, matcher, deals);
+    expect(v.deals.forYou.map((g) => [g.title, g.rows.map((r) => r.deal.title)])).toEqual([
+      ["Kaffe mellanrost", ["Bryggkaffe", "Kaffe"]],
+      ["Ni brukar köpa", ["Bananer"]],
+    ]);
   });
 
   describe("exploring", () => {
-    const rows = buildView(s, NO_FILTERS, matcher, deals).deals.all;
-    const titles = (e: ReturnType<typeof exploreDeals>) => e.groups.map((g) => [g.department?.name ?? "För er", g.rows.map((r) => r.deal.title)]);
+    const view = buildView(s, NO_FILTERS, matcher, deals).deals;
+    const explore = (scope: Parameters<typeof exploreDeals>[1], query = "") => exploreDeals(view.all, scope, query, view.forYou);
+    const titles = (e: ReturnType<typeof exploreDeals>) => e.groups.map((g) => [g.title, g.rows.map((r) => r.deal.title)]);
 
-    it("starts with offers for this list", () => {
-      expect(titles(exploreDeals(rows, "for-you", ""))).toEqual([["För er", ["Bananer", "Bryggkaffe", "Kaffe"]]]);
+    it("starts with offers for this list, under the item they are about", () => {
+      expect(titles(explore("for-you"))).toEqual([
+        ["Kaffe mellanrost", ["Bryggkaffe", "Kaffe"]],
+        ["Ni brukar köpa", ["Bananer"]],
+      ]);
     });
 
     it("groups everything by department, with unknown products under Övrigt", () => {
-      expect(titles(exploreDeals(rows, "all", ""))).toEqual([
+      expect(titles(explore("all"))).toEqual([
         ["Frukt & grönt", ["Avokado 3-pack", "Bananer"]],
         ["Skafferi", ["Bryggkaffe", "Kaffe"]],
         ["Övrigt", ["Tomtebloss"]],
@@ -379,11 +408,11 @@ describe("deals", () => {
     });
 
     it("shows one department", () => {
-      expect(titles(exploreDeals(rows, "skafferi", ""))).toEqual([["Skafferi", ["Bryggkaffe", "Kaffe"]]]);
+      expect(titles(explore("skafferi"))).toEqual([["Skafferi", ["Bryggkaffe", "Kaffe"]]]);
     });
 
     it("counts what each choice would show", () => {
-      expect(exploreDeals(rows, "all", "").counts.map((c) => `${c.label} ${c.count}`)).toEqual([
+      expect(explore("all").counts.map((c) => `${c.label} ${c.count}`)).toEqual([
         "För er 3",
         "Alla 5",
         "Frukt & grönt 2",
@@ -393,11 +422,23 @@ describe("deals", () => {
     });
 
     it("searches every offer, forgiving a typo, even from the for-you view", () => {
-      const e = exploreDeals(rows, "for-you", "avokaod");
+      const e = explore("for-you", "avokaod");
       expect(titles(e)).toEqual([["Frukt & grönt", ["Avokado 3-pack"]]]);
       expect(e.total).toBe(1);
-      expect(exploreDeals(rows, "all", "hemköp").total).toBe(2);
-      expect(exploreDeals(rows, "all", "xyzzy").groups).toEqual([]);
+      expect(explore("all", "hemköp").total).toBe(2);
+      expect(explore("all", "xyzzy").groups).toEqual([]);
+    });
+
+    it("has no for-you view when there is no list", () => {
+      const rows = genericDealRows(deals, ["Willys"], matcher);
+      const e = exploreDeals(rows, "for-you", "", null);
+      expect(e.counts.map((c) => c.label)).toEqual(["Alla", "Frukt & grönt", "Skafferi", "Övrigt"]);
+      expect(titles(e)).toEqual([
+        ["Frukt & grönt", ["Bananer"]],
+        ["Skafferi", ["Bryggkaffe"]],
+        ["Övrigt", ["Tomtebloss"]],
+      ]);
+      expect(rows.every((r) => !r.inList && !r.relevant)).toBe(true);
     });
   });
 });

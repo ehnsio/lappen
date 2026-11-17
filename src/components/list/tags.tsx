@@ -143,6 +143,7 @@ export function TagForm({
           onKeyDown={onKeyDown}
           placeholder="T.ex. Kräftskiva"
           autoComplete="off"
+          enterKeyHint="done"
           autoFocus={compact}
           className={field}
         />
@@ -155,6 +156,7 @@ export function TagForm({
           onKeyDown={onKeyDown}
           placeholder="T.ex. lör 28/11"
           autoComplete="off"
+          enterKeyHint="done"
           className={field}
         />
       </label>

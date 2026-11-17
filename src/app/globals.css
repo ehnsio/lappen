@@ -87,7 +87,22 @@ body {
   box-shadow: 0 0 0 4px rgba(69, 55, 200, 0.12);
 }
 
-/* Bottom sheets. */
+/* Bottom sheets. --keyboard is the height the on-screen keyboard covers and --visible the
+   height that can be seen; both are set in Sheet.tsx. */
+.sheet,
+.dialog {
+  --keyboard: 0px;
+  /* Never taller than what can be seen above the keyboard, whatever height a sheet asks for. */
+  max-height: calc(var(--visible, 100dvh) - 12px) !important;
+  transition: bottom 180ms ease-out;
+}
+
+/* The part of a sheet that scrolls may shrink; the rest keeps its size. */
+.sheet > .overflow-y-auto,
+.dialog > .overflow-y-auto {
+  min-height: 0;
+}
+
 .sheet::backdrop,
 .dialog::backdrop {
   background: rgba(20, 20, 18, 0.4);

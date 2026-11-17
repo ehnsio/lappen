@@ -49,6 +49,7 @@ function NameForm({
           placeholder={placeholder}
           maxLength={30}
           autoComplete="off"
+          enterKeyHint="done"
           className={field}
         />
       </label>
