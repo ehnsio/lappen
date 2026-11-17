@@ -1,11 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useRef, useState, type PointerEvent } from "react";
+import { useRef, useState, type PointerEvent, type ReactNode } from "react";
 import type { ItemView } from "@/core/view";
-import { askForChooser } from "@/store/device";
+import { askForChooser, dismissHint, skipHints, useOpenHints } from "@/store/device";
 import { PRIORITIES, tagStyle } from "@/core/types";
-import { CheckIcon, ChecklistIcon, ChevronDownIcon, DotsIcon, FilterIcon, NowBadge, PlusIcon, SearchIcon, TrashIcon } from "../icons";
+import { CheckIcon, ChecklistIcon, ChevronDownIcon, FilterIcon, NowBadge, PencilIcon, PlusIcon, SearchIcon, TrashIcon } from "../icons";
 import { DealBadge, DealExplorer, DealImage, dealSource, TagIcon } from "./deals";
 import { ListMenu, type DialogKind } from "./dialogs";
 import {
@@ -35,6 +35,27 @@ interface Gesture {
   y0: number;
   base: number;
   moving: boolean;
+}
+
+/** A tip shown once, where it applies. It can be closed, or all tips skipped. */
+function Hint({ onClose, children }: { onClose(): void; children: ReactNode }) {
+  return (
+    <aside aria-label="Tips" className="mt-2.5 rounded-[14px] bg-accent-soft px-3.5 py-2.5 text-[13px] text-accent-ink">
+      <div className="flex items-start gap-2">
+        <div className="min-w-0 flex-1">{children}</div>
+        <button
+          onClick={onClose}
+          aria-label="Stäng tipset"
+          className="-mt-1.5 -mr-2 flex size-8 flex-none items-center justify-center text-lg leading-none"
+        >
+          ×
+        </button>
+      </div>
+      <button onClick={skipHints} className="mt-1 text-xs underline underline-offset-2 opacity-80">
+        Visa inga fler tips
+      </button>
+    </aside>
+  );
 }
 
 function SwipeRow({
@@ -81,6 +102,7 @@ function SwipeRow({
     const g = gesture.current;
     gesture.current = null;
     if (!g?.moving) return;
+    dismissHint("swipe");
     const v = drag ?? 0;
     setDrag(null);
     if (v > BUY_AT) {
@@ -159,7 +181,7 @@ function SwipeRow({
           aria-label={`Ändra ${item.text}`}
           className="flex h-[46px] w-[38px] flex-none items-center justify-center border-b border-[#F2F2EF] text-[#A9A8AE]"
         >
-          <DotsIcon />
+          <PencilIcon size={15} />
         </button>
       </div>
     </li>
@@ -321,6 +343,20 @@ export function MobileList({ list, onDialog }: { list: ListController; onDialog(
   const [tab, setTab] = useState<"list" | "deals">("list");
   const [revealed, setRevealed] = useState<string | null>(null);
   const { view, filters } = list;
+  // Sharing by any route means the tip about sharing has done its job.
+  const openDialog = (kind: DialogKind) => {
+    if (kind === "share") dismissHint("share");
+    onDialog(kind);
+  };
+  // One tip at a time: first how a row works, then, while nobody else has joined, how to share.
+  const openHints = useOpenHints();
+  const alone = Object.keys(list.state.members ?? {}).length <= 1;
+  const hint =
+    view.allOpenCount > 0 && openHints.has("swipe")
+      ? "swipe"
+      : list.state.items.length > 0 && alone && openHints.has("share")
+        ? "share"
+        : null;
 
   const allViews = view.departments.flatMap((d) => d.items);
   const editing = sheet?.kind === "item" ? allViews.find((v) => v.item.id === sheet.id) : undefined;
@@ -391,7 +427,7 @@ export function MobileList({ list, onDialog }: { list: ListController; onDialog(
               </span>
             )}
           </button>
-          <ListMenu list={list} bulk buttonClass={iconButton} onOpen={onDialog} />
+          <ListMenu list={list} bulk buttonClass={iconButton} onOpen={openDialog} />
         </div>
         <div className={`-mr-3 -ml-4 gap-1.5 overflow-x-auto pr-3 pl-4 [scrollbar-width:none] ${isList ? "flex" : "hidden"}`}>
           <button
@@ -516,6 +552,22 @@ export function MobileList({ list, onDialog }: { list: ListController; onDialog(
             </p>
           )}
         </div>
+        {hint === "swipe" && (
+          <Hint onClose={() => dismissHint("swipe")}>
+            <strong>Tips:</strong> svep en vara åt höger för att bocka av den, åt vänster för att ändra eller ta bort.
+          </Hint>
+        )}
+        {hint === "share" && (
+          <Hint onClose={() => dismissHint("share")}>
+            <strong>Handlar ni flera?</strong> Skicka länken, så ser alla samma lista direkt.{" "}
+            <button
+              onClick={() => openDialog("share")}
+              className="font-semibold underline underline-offset-2"
+            >
+              Dela listan
+            </button>
+          </Hint>
+        )}
         {view.boughtCount > 0 && (
           <p className="flex items-center justify-center gap-1.5 px-3 pt-1 text-center text-xs text-faint">
             <span>Avbockade varor försvinner från listan i natt.</span>

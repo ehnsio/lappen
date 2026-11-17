@@ -5,7 +5,7 @@ import { newList } from "./helpers";
 test.use({ serviceWorkers: "allow" });
 
 test("an installed list opens and works without a connection", async ({ page, context, request }) => {
-  await page.addInitScript(() => localStorage.setItem("lappen:name", "Adin"));
+  await page.addInitScript(() => (localStorage.setItem("lappen:intro", "1"), localStorage.setItem("lappen:name", "Adin")));
   const slug = await newList(request);
   await page.goto(`/l/${slug}`);
   await expect(page.getByRole("button", { name: "Fler val" })).toBeVisible();
@@ -52,7 +52,7 @@ test("a list reached from the start page, as in the installed app, starts offlin
   // so it is reached by moving inside the app, never loaded as a page of its own.
   const app = await browser.newContext({ ...test.info().project.use, serviceWorkers: "allow" });
   const page = await app.newPage();
-  await page.addInitScript(() => localStorage.setItem("lappen:name", "Adin"));
+  await page.addInitScript(() => (localStorage.setItem("lappen:intro", "1"), localStorage.setItem("lappen:name", "Adin")));
   await page.goto("/");
   await page.getByLabel("Har du en länk till en lista?").fill(`https://lappen.example/l/${slug}`);
   await page.getByRole("button", { name: "Öppna" }).click();

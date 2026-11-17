@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { askForChooser, chooserDone, forgetList } from "@/store/device";
+import { askForChooser, chooserDone, forgetList, introDone, useIntroSeen } from "@/store/device";
 import { listStore, useListSnapshot } from "@/store/list-store";
 import { ListDialog, type DialogKind } from "./dialogs";
 import { MobileList } from "./Mobile";
@@ -17,6 +17,7 @@ export function ListApp() {
   // Being in a list uses up any request to see the chooser: the next visit home goes to a list again.
   useEffect(() => chooserDone(), []);
   const [askedName, setAskedName] = useState(false);
+  const introSeen = useIntroSeen();
 
   if (status === "deleted" || status === "missing") {
     const gone = status === "deleted";
@@ -49,11 +50,12 @@ export function ListApp() {
   // or until the server has answered for a link this device has not seen before.
   if (!list) return null;
 
-  // The first time on this device: ask who is shopping, once per visit.
-  const shown = dialog ?? (!list.myName && !askedName ? "name" : null);
+  // The first time on this device: show how the app works, then ask who is shopping, once per visit.
+  const shown = dialog ?? (!introSeen ? "intro" : !list.myName && !askedName ? "name" : null);
   const close = () => {
     setDialog(null);
-    setAskedName(true);
+    if (shown === "intro") introDone();
+    else setAskedName(true);
   };
 
   return (

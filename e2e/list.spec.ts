@@ -7,7 +7,7 @@ const isMobile = () => true;
 /** Opens a list as someone who has already told this device their name. */
 async function openList(page: Page, slug?: string, name = "Testare") {
   slug ??= await newList(page.request);
-  await page.addInitScript((n) => localStorage.setItem("lappen:name", n), name);
+  await page.addInitScript((n) => (localStorage.setItem("lappen:intro", "1"), localStorage.setItem("lappen:name", n)), name);
   await page.goto(`/l/${slug}`);
   await expect(page.getByRole("heading", { name: "Hemma" })).toBeVisible();
 }
@@ -138,7 +138,7 @@ test("swipe right buys, swipe left offers edit and delete", async ({ page }) => 
 });
 
 test("a list made with Ny lista can be used at once", async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem("lappen:name", "Testare"));
+  await page.addInitScript(() => (localStorage.setItem("lappen:intro", "1"), localStorage.setItem("lappen:name", "Testare")));
   await page.goto("/");
   await page.getByRole("button", { name: "Ny lista" }).click();
   await page.getByLabel("Listans namn").fill("Stugan");
@@ -309,4 +309,31 @@ test("tags an item from its editor and removes a dish with undo", async ({ page 
 
   await page.getByRole("button", { name: "Ångra", exact: true }).click();
   await expect(page.getByRole("img", { name: "Middag med vänner" })).toBeVisible();
+});
+
+test("tips appear one at a time, are remembered as closed, and can all be skipped", async ({ page }) => {
+  await openList(page);
+  const tip = page.getByRole("complementary", { name: "Tips" });
+  await expect(tip).toHaveCount(0);
+
+  await add(page, "Kaffe");
+  await expect(tip).toContainText("svep en vara");
+  await tip.getByRole("button", { name: "Stäng tipset" }).click();
+
+  await expect(tip).toContainText("Handlar ni flera?");
+  await tip.getByRole("button", { name: "Dela listan" }).click();
+  await expect(page.getByRole("dialog", { name: "Dela listan" })).toBeVisible();
+
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Hemma" })).toBeVisible();
+  await expect(tip).toHaveCount(0);
+
+  // On a device that has seen no tips yet, one tap turns them all off.
+  await page.evaluate(() => localStorage.removeItem("lappen:hints"));
+  await page.reload();
+  await tip.getByRole("button", { name: "Visa inga fler tips" }).click();
+  await expect(tip).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Hemma" })).toBeVisible();
+  await expect(tip).toHaveCount(0);
 });

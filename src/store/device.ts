@@ -154,3 +154,71 @@ export function newSlug(): string {
 export function newId(): string {
   return crypto.randomUUID();
 }
+
+/** One-time tips shown in place the first time they are relevant. */
+export type HintId = "swipe" | "share";
+
+const HINTS_KEY = "lappen:hints";
+/** Stored in place of single ids when the person asked for no tips at all. */
+const NO_HINTS = "none";
+
+function readHints(): string {
+  try {
+    return localStorage.getItem(HINTS_KEY) ?? "";
+  } catch {
+    return "";
+  }
+}
+
+function writeHints(value: string) {
+  try {
+    localStorage.setItem(HINTS_KEY, value);
+  } catch {
+    return;
+  }
+  listeners.forEach((l) => l());
+}
+
+/** The tips this device has not seen the end of yet. Empty on the server and when tips are skipped. */
+export function useOpenHints(): ReadonlySet<HintId> {
+  // "-" stands for "not known yet", so nothing flashes before the device's own answer is read.
+  const raw = useSyncExternalStore(subscribe, readHints, () => "-");
+  if (raw === "-" || raw === NO_HINTS) return new Set();
+  const seen = raw.split(",");
+  return new Set((["swipe", "share"] as const).filter((id) => !seen.includes(id)));
+}
+
+/** The person did what the tip says, or closed it: do not show it again. */
+export function dismissHint(id: HintId) {
+  const raw = readHints();
+  if (raw === NO_HINTS || raw.split(",").includes(id)) return;
+  writeHints(raw ? `${raw},${id}` : id);
+}
+
+/** Skip every tip, also the ones not shown yet. */
+export const skipHints = () => writeHints(NO_HINTS);
+
+const INTRO_KEY = "lappen:intro";
+
+function readIntroSeen(): boolean {
+  try {
+    return localStorage.getItem(INTRO_KEY) !== null;
+  } catch {
+    // Storage blocked: it could never be remembered as seen, so do not show it on every visit.
+    return true;
+  }
+}
+
+/** Whether this device has been through, or skipped, the introduction. True until the device's answer is known. */
+export function useIntroSeen(): boolean {
+  return useSyncExternalStore(subscribe, readIntroSeen, () => true);
+}
+
+export function introDone() {
+  try {
+    localStorage.setItem(INTRO_KEY, "1");
+  } catch {
+    return;
+  }
+  listeners.forEach((l) => l());
+}

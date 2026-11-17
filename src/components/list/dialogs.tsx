@@ -6,11 +6,12 @@ import { shoppingDay } from "@/core/text";
 import { askForChooser, forgetList, setDeviceName } from "@/store/device";
 import { listStore } from "@/store/list-store";
 import { DotsIcon } from "../icons";
+import { IntroBody } from "./Intro";
 import { markAllLabel } from "./parts";
 import { Sheet } from "./Sheet";
 import type { ListController } from "./use-list";
 
-export type DialogKind = "share" | "rename" | "name" | "delete" | "members";
+export type DialogKind = "share" | "rename" | "name" | "delete" | "members" | "intro";
 
 const title = "font-display text-[22px] font-bold tracking-[-0.02em]";
 const body = "text-sm text-ink-2";
@@ -224,6 +225,7 @@ function MembersBody({ list, onClose }: { list: ListController; onClose(): void 
 }
 
 const LABELS: Record<DialogKind, string> = {
+  intro: "Så funkar Lappen",
   members: "Vilka är med",
   share: "Dela listan",
   rename: "Byt namn på listan",
@@ -246,7 +248,8 @@ export function ListDialog({
   const input = useRef<HTMLInputElement>(null);
   let content: ReactNode;
 
-  if (kind === "share") content = <ShareBody onClose={onClose} />;
+  if (kind === "intro") content = <IntroBody onClose={onClose} />;
+  else if (kind === "share") content = <ShareBody onClose={onClose} />;
   else if (kind === "members") content = <MembersBody list={list} onClose={onClose} />;
   else if (kind === "delete") content = <DeleteBody list={list} onClose={onClose} />;
   else if (kind === "rename") {
@@ -350,6 +353,9 @@ export function ListMenu({
             </button>
             <button role="menuitem" onClick={run(() => onOpen("name"))} className={item}>
               Ditt namn{list.myName ? `: ${list.myName}` : "…"}
+            </button>
+            <button role="menuitem" onClick={run(() => onOpen("intro"))} className={item}>
+              Så funkar Lappen
             </button>
             <button role="menuitem" onClick={run(() => onOpen("delete"))} className={`${item} text-[#B42318]`}>
               Ta bort listan…

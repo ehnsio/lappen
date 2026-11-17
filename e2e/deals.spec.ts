@@ -32,7 +32,7 @@ const DEALS = [
 
 /** A list on a device that knows its name, with a fixed set of this week's deals. */
 async function openList(page: Page) {
-  await page.addInitScript(() => localStorage.setItem("lappen:name", "Testare"));
+  await page.addInitScript(() => (localStorage.setItem("lappen:intro", "1"), localStorage.setItem("lappen:name", "Testare")));
   await page.route("**/api/deals", (route) => route.fulfill({ json: { deals: DEALS } }));
   await page.goto(`/l/${await newList(page.request)}`);
   await expect(page.getByRole("heading", { name: "Hemma" })).toBeVisible();
@@ -86,7 +86,7 @@ test("items on offer are marked, and the list can be narrowed to them", async ({
   await offers.last().getByRole("button", { name: /^Visa Kaffe, Hemköp/ }).click();
   const detail = page.getByRole("dialog", { name: "Kampanj: Kaffe" });
   await expect(detail).toContainText("medlemspris");
-  await detail.getByRole("button", { name: "Stäng" }).click();
+  await detail.getByRole("button", { name: "Stäng", exact: true }).click();
   await expect(detail).toBeHidden();
   await expect(offers).toHaveCount(2);
 

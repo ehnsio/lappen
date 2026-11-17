@@ -8,7 +8,7 @@ const isMobile = () => true;
 async function device(browser: Browser, slug: string, name: string) {
   const context = await browser.newContext(test.info().project.use);
   const page = await context.newPage();
-  await page.addInitScript((n) => localStorage.setItem("lappen:name", n), name);
+  await page.addInitScript((n) => (localStorage.setItem("lappen:intro", "1"), localStorage.setItem("lappen:name", n)), name);
   await page.goto(`/l/${slug}`);
   await expect(page.getByRole("button", { name: "Fler val" })).toBeVisible();
   return { context, page };
@@ -30,8 +30,15 @@ const menu = async (page: Page, item: string | RegExp) => {
 // Devices learn about each other's changes by polling every few seconds.
 const SYNC = { timeout: 12_000 };
 
-test("asks for a name on first visit and signs check-offs with it", async ({ page }) => {
+test("shows how the app works on first visit, then asks for a name and signs check-offs with it", async ({ page }) => {
   await page.goto(`/l/${await newList(page.request)}`);
+  const intro = page.getByRole("dialog", { name: "Så funkar Lappen" });
+  await expect(intro.getByRole("heading", { name: "En lapp ni delar" })).toBeVisible();
+  await intro.getByRole("button", { name: "Nästa" }).click();
+  await expect(intro.getByRole("heading", { name: "Skriv som du tänker" })).toBeVisible();
+  await intro.getByRole("button", { name: "Hoppa över" }).click();
+  await expect(intro).toBeHidden();
+
   const dialog = page.getByRole("dialog", { name: "Ditt namn" });
   await dialog.getByLabel("Ditt namn").fill("Adin");
   await dialog.getByRole("button", { name: "Spara" }).click();
@@ -45,6 +52,13 @@ test("asks for a name on first visit and signs check-offs with it", async ({ pag
   await page.reload();
   await expect(page.getByRole("button", { name: "Ångra avbockning av Mjölk" })).toBeVisible();
   await expect(dialog).toBeHidden();
+  await expect(intro).toBeHidden();
+
+  // The introduction can be read again from the menu, to the end.
+  await menu(page, "Så funkar Lappen");
+  for (let i = 0; i < 4; i++) await intro.getByRole("button", { name: "Nästa" }).click();
+  await intro.getByRole("button", { name: "Sätt igång" }).click();
+  await expect(intro).toBeHidden();
 });
 
 test("two devices with the same link see each other's changes", async ({ browser, request }) => {
@@ -66,7 +80,7 @@ test("two devices with the same link see each other's changes", async ({ browser
   await expect(members.getByRole("listitem").first()).toContainText("Adin · du");
   await expect(members).toContainText("Sam");
   await expect(members).toContainText("Senast idag");
-  await adin.page.getByRole("button", { name: "Stäng" }).click();
+  await adin.page.getByRole("button", { name: "Stäng", exact: true }).click();
 
   await menu(adin.page, "Byt namn på listan…");
   await adin.page.getByLabel("Listans namn").fill("Stugan");
@@ -113,7 +127,7 @@ test("share shows the link, and deleting for everyone reaches the other device",
 
   await menu(adin.page, "Dela listan…");
   await expect(adin.page.getByLabel("Länk till listan")).toHaveValue(new RegExp(`/l/${slug}$`));
-  await adin.page.getByRole("button", { name: "Stäng" }).click();
+  await adin.page.getByRole("button", { name: "Stäng", exact: true }).click();
 
   await menu(adin.page, "Ta bort listan…");
   await adin.page.getByRole("button", { name: "Radera för alla" }).click();
@@ -147,7 +161,7 @@ test("removing a list from this device leaves it for others", async ({ browser, 
 });
 
 test("the home page goes to the list opened last, and the chooser is still reachable", async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem("lappen:name", "Adin"));
+  await page.addInitScript(() => (localStorage.setItem("lappen:intro", "1"), localStorage.setItem("lappen:name", "Adin")));
   const first = await newList(page.request);
   const second = await newList(page.request);
   await page.goto(`/l/${first}`);
@@ -198,7 +212,7 @@ test("offers can be browsed before there is any list", async ({ page }) => {
 });
 
 test("a new list is named before it is created", async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem("lappen:name", "Adin"));
+  await page.addInitScript(() => (localStorage.setItem("lappen:intro", "1"), localStorage.setItem("lappen:name", "Adin")));
   const synced: string[] = [];
   page.on("request", (r) => {
     if (r.url().includes("/api/l/")) synced.push(r.url());
@@ -223,7 +237,7 @@ test("a new list is named before it is created", async ({ page }) => {
 });
 
 test("opening a link that is not a list creates nothing", async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem("lappen:name", "Adin"));
+  await page.addInitScript(() => (localStorage.setItem("lappen:intro", "1"), localStorage.setItem("lappen:name", "Adin")));
   const slug = `nolist${Date.now()}${Math.floor(Math.random() * 1e9)}`;
   await page.goto(`/l/${slug}`);
   await expect(page.getByRole("heading", { name: "Listan finns inte" })).toBeVisible();
@@ -238,7 +252,7 @@ test("opening a link that is not a list creates nothing", async ({ page }) => {
 });
 
 test("a pasted link opens the list", async ({ page, request }) => {
-  await page.addInitScript(() => localStorage.setItem("lappen:name", "Adin"));
+  await page.addInitScript(() => (localStorage.setItem("lappen:intro", "1"), localStorage.setItem("lappen:name", "Adin")));
   const slug = await newList(request, "Stugan");
 
   await page.goto("/");
