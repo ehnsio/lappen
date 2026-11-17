@@ -22,6 +22,7 @@ export function Start() {
   const create = (name: string) => {
     const slug = newSlug();
     listStore(slug).create(name);
+    setNaming(false);
     router.push(`/l/${slug}`);
   };
 

@@ -36,6 +36,12 @@ export function Sheet({
     if (!dialog || dialog.open) return;
     dialog.showModal();
     (initialFocus?.current ?? dialog).focus();
+    // An open modal makes everything else on the page untouchable, also when the sheet itself
+    // is no longer shown: after moving to another page Next keeps this one, hidden, and its
+    // sheet would block every tap on the new page. So a sheet that goes away closes.
+    return () => {
+      if (dialog.open) dialog.close();
+    };
   }, [initialFocus]);
 
   // On phones the on-screen keyboard covers the bottom of the page without resizing it.
@@ -154,7 +160,9 @@ export function Sheet({
       onClose={(e) => {
         // React passes a sheet's "close" on to the sheets it was opened from. Only this
         // sheet closing counts: closing an offer must not close the item editor under it.
-        if (e.target === e.currentTarget) onClose();
+        // And a sheet that is open again by the time its "close" arrives was not closed
+        // by anyone: it was put away and brought back.
+        if (e.target === e.currentTarget && !e.currentTarget.open) onClose();
       }}
       onClick={(e) => {
         // A click that lands on the dialog itself is a click on the backdrop.

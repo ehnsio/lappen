@@ -137,6 +137,21 @@ test("swipe right buys, swipe left offers edit and delete", async ({ page }) => 
   await expect(page.getByRole("status")).toContainText("Ägg borttagen");
 });
 
+test("a list made with Ny lista can be used at once", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("lappen:name", "Testare"));
+  await page.goto("/");
+  await page.getByRole("button", { name: "Ny lista" }).click();
+  await page.getByLabel("Listans namn").fill("Stugan");
+  await page.getByRole("button", { name: "Skapa listan" }).click();
+  await expect(page.getByRole("heading", { name: "Stugan" })).toBeVisible();
+
+  // The page with the "Ny lista" sheet is kept, hidden, after moving on. Its sheet must not
+  // still be open there: an open sheet makes everything else untouchable, on this page too.
+  await add(page, "Mjölk");
+  await page.getByRole("button", { name: "Bocka av Mjölk" }).click();
+  await expect(page.getByText("0 kvar · 1 avbockade")).toBeVisible();
+});
+
 test("a sheet closes when pulled down, but not while its content is scrolled", async ({ page }) => {
   await openList(page);
   await add(page, "Bananer");
