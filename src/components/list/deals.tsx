@@ -68,25 +68,6 @@ export function DealBadge({ deals }: { deals: Deal[] }) {
   );
 }
 
-/** Every offer on one item, for the item editor. */
-export function DealLines({ deals, boxed }: { deals: Deal[]; boxed: boolean }) {
-  if (deals.length === 0) return null;
-  return (
-    <div className={`flex flex-col gap-1 text-deal-ink ${boxed ? "rounded-[10px] bg-[#FFF6E6] px-2.5 py-2 text-xs" : "text-[13px]"}`}>
-      <span className="font-bold">På kampanj</span>
-      {deals.map((d, i) => (
-        <span key={i} className="flex justify-between gap-2">
-          <span className="min-w-0">
-            <strong>{d.chain}</strong> · {d.title}
-            {d.memberOnly && " (medlem)"}
-          </span>
-          <span className="font-bold whitespace-nowrap">{d.offer}</span>
-        </span>
-      ))}
-    </div>
-  );
-}
-
 /** "Mina butiker": which chains this list shows deals from. */
 export function ChainPicker({ list, compact }: { list: Pick<DealSource, "chains" | "setChain">; compact: boolean }) {
   return (
@@ -299,6 +280,41 @@ function DealItem({
 }
 
 const rowKey = (r: DealRow) => `${r.deal.chain}|${r.deal.title}|${r.deal.brand}|${r.deal.offer}`;
+
+/**
+ * Every offer on one item, for the item editor: the same rows as when browsing
+ * offers, and a tap opens the same sheet with everything the store says.
+ */
+export function DealLines({
+  rows,
+  source,
+  compact,
+  label,
+}: {
+  rows: DealRow[];
+  source: DealSource;
+  compact: boolean;
+  /** Classes for the section heading, so it matches the editor's other headings. */
+  label: string;
+}) {
+  const [openKey, setOpenKey] = useState<string | null>(null);
+  const open = openKey ? rows.find((r) => rowKey(r) === openKey) : undefined;
+  if (rows.length === 0) return null;
+  return (
+    <div className="flex flex-col gap-1.5">
+      <span className={label}>På kampanj</span>
+      <ul
+        aria-label="Kampanjer på varan"
+        className={compact ? "flex flex-col" : "overflow-hidden rounded-[14px] border border-[#E9E9E4]"}
+      >
+        {rows.map((row) => (
+          <DealItem key={rowKey(row)} row={row} source={source} compact={compact} onOpen={(r) => setOpenKey(rowKey(r))} />
+        ))}
+      </ul>
+      {open && <DealDetail row={open} source={source} center={compact} onClose={() => setOpenKey(null)} />}
+    </div>
+  );
+}
 
 /**
  * Browsing this week's offers: search, pick a department, or see what is on

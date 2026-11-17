@@ -70,12 +70,23 @@ test("items on offer are marked, and the list can be narrowed to them", async ({
   await expect(page.getByText("1 kvar · 0 avbockade")).toBeVisible();
   await expect(page.getByRole("button", { name: "Bocka av Mjölk" })).toBeHidden();
 
-  // The editor lists every offer on the item.
+  // The editor shows every offer on the item, the way they look when browsing offers.
   await page.getByRole("button", { name: "Ändra Kaffe mellanrost" }).click();
   const editor = page.getByRole("dialog", { name: "Ändra vara" });
   await expect(editor).toContainText("På kampanj");
-  await expect(editor).toContainText("2 för 129 kr");
-  await expect(editor).toContainText("(medlem)");
+  const offers = editor.getByRole("list", { name: "Kampanjer på varan" }).getByRole("listitem");
+  await expect(offers).toHaveCount(2);
+  await expect(offers.first()).toContainText("Bryggkaffe");
+  await expect(offers.first()).toContainText("Willys · 2 för 89 kr · t.o.m. 31/12");
+  await expect(offers.last()).toContainText("Hemköp · 2 för 129 kr · medlem");
+
+  // A tap opens the whole offer on top of the editor, and closing it comes back to the editor.
+  await offers.last().getByRole("button", { name: /^Visa Kaffe, Hemköp/ }).click();
+  const detail = page.getByRole("dialog", { name: "Kampanj: Kaffe" });
+  await expect(detail).toContainText("medlemspris");
+  await detail.getByRole("button", { name: "Stäng" }).click();
+  await expect(detail).toBeHidden();
+  await expect(offers).toHaveCount(2);
 });
 
 test("exploring offers: for this list, by department, and by search", async ({ page }) => {

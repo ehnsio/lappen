@@ -6,7 +6,7 @@ import type { Priority } from "@/core/text";
 import { PRIORITIES } from "@/core/types";
 import { placementNote, type ItemView } from "@/core/view";
 import { CheckIcon, LaterIcon, NowBadge, PinIcon } from "../icons";
-import { DealLines } from "./deals";
+import { DealLines, dealSource } from "./deals";
 import { ItemTags } from "./tags";
 import type { ListController, LiveHint, Pending } from "./use-list";
 
@@ -248,10 +248,14 @@ export function ItemEditor({
             );
           })}
         </div>
-        {!compact && <DealLines deals={view.deals} boxed={false} />}
       </div>
 
-      {compact && <DealLines deals={view.deals} boxed />}
+      <DealLines
+        rows={list.view.deals.all.filter((r) => view.deals.includes(r.deal))}
+        source={dealSource(list)}
+        compact={compact}
+        label={label}
+      />
 
       {compact ? (
         <div className="flex items-center justify-between">
