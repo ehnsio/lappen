@@ -1,8 +1,8 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
+import { newList } from "./helpers";
 
 // There is one layout for every screen size; the tests run it at phone and desktop widths.
 const isMobile = () => true;
-const newSlug = () => `e2e${Date.now()}${Math.floor(Math.random() * 1e9)}`;
 
 /** A separate device: its own storage, its own name. */
 async function device(browser: Browser, slug: string, name: string) {
@@ -31,7 +31,7 @@ const menu = async (page: Page, item: string | RegExp) => {
 const SYNC = { timeout: 12_000 };
 
 test("asks for a name on first visit and signs check-offs with it", async ({ page }) => {
-  await page.goto(`/l/${newSlug()}`);
+  await page.goto(`/l/${await newList(page.request)}`);
   const dialog = page.getByRole("dialog", { name: "Ditt namn" });
   await dialog.getByLabel("Ditt namn").fill("Adin");
   await dialog.getByRole("button", { name: "Spara" }).click();
@@ -47,8 +47,8 @@ test("asks for a name on first visit and signs check-offs with it", async ({ pag
   await expect(dialog).toBeHidden();
 });
 
-test("two devices with the same link see each other's changes", async ({ browser }) => {
-  const slug = newSlug();
+test("two devices with the same link see each other's changes", async ({ browser, request }) => {
+  const slug = await newList(request);
   const adin = await device(browser, slug, "Adin");
   const sam = await device(browser, slug, "Sam");
 
@@ -77,8 +77,8 @@ test("two devices with the same link see each other's changes", async ({ browser
   await sam.context.close();
 });
 
-test("changes made offline are kept and sent when the connection returns", async ({ browser }) => {
-  const slug = newSlug();
+test("changes made offline are kept and sent when the connection returns", async ({ browser, request }) => {
+  const slug = await newList(request);
   const adin = await device(browser, slug, "Adin");
   const sam = await device(browser, slug, "Sam");
   await add(adin.page, "Bröd");
@@ -104,8 +104,8 @@ test("changes made offline are kept and sent when the connection returns", async
   await sam.context.close();
 });
 
-test("share shows the link, and deleting for everyone reaches the other device", async ({ browser }) => {
-  const slug = newSlug();
+test("share shows the link, and deleting for everyone reaches the other device", async ({ browser, request }) => {
+  const slug = await newList(request);
   const adin = await device(browser, slug, "Adin");
   const sam = await device(browser, slug, "Sam");
   await add(adin.page, "Mjölk");
@@ -126,8 +126,8 @@ test("share shows the link, and deleting for everyone reaches the other device",
   await sam.context.close();
 });
 
-test("removing a list from this device leaves it for others", async ({ browser }) => {
-  const slug = newSlug();
+test("removing a list from this device leaves it for others", async ({ browser, request }) => {
+  const slug = await newList(request);
   const adin = await device(browser, slug, "Adin");
   const sam = await device(browser, slug, "Sam");
   await add(adin.page, "Mjölk");
@@ -148,8 +148,8 @@ test("removing a list from this device leaves it for others", async ({ browser }
 
 test("the home page goes to the list opened last, and the chooser is still reachable", async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("lappen:name", "Adin"));
-  const first = newSlug();
-  const second = newSlug();
+  const first = await newList(page.request);
+  const second = await newList(page.request);
   await page.goto(`/l/${first}`);
   await expect(page.getByRole("button", { name: "Fler val" })).toBeVisible();
   await page.goto(`/l/${second}`);
@@ -216,4 +216,19 @@ test("a new list is named before it is created", async ({ page }) => {
   await page.evaluate(() => localStorage.clear());
   await page.reload();
   await expect(page.getByRole("heading", { name: "Stugan" })).toBeVisible(SYNC);
+});
+
+test("opening a link that is not a list creates nothing", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("lappen:name", "Adin"));
+  const slug = `nolist${Date.now()}${Math.floor(Math.random() * 1e9)}`;
+  await page.goto(`/l/${slug}`);
+  await expect(page.getByRole("heading", { name: "Listan finns inte" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Fler val" })).toHaveCount(0);
+
+  // Still nothing there on a second visit, and nothing was remembered on this device.
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Listan finns inte" })).toBeVisible();
+  await page.getByRole("link", { name: "Till mina listor" }).click();
+  await expect(page).toHaveURL(/\/listor$/);
+  await expect(page.getByRole("heading", { name: "Mina listor" })).toHaveCount(0);
 });

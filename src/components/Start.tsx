@@ -18,7 +18,7 @@ export function Start() {
   // server when the list opens, so a list never exists there under a placeholder name.
   const create = (name: string) => {
     const slug = newSlug();
-    listStore(slug).dispatch({ type: "setName", name });
+    listStore(slug).create(name);
     router.push(`/l/${slug}`);
   };
 

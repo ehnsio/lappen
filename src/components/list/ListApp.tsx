@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 import { forgetList } from "@/store/device";
-import { listStore } from "@/store/list-store";
+import { listStore, useListSnapshot } from "@/store/list-store";
 import { ListDialog, type DialogKind } from "./dialogs";
 import { MobileList } from "./Mobile";
 import { useListController } from "./use-list";
@@ -12,17 +12,22 @@ import { useListController } from "./use-list";
 export function ListApp() {
   const { slug } = useParams<{ slug: string }>();
   const list = useListController(slug);
+  const status = useListSnapshot(slug)?.status;
   const [dialog, setDialog] = useState<DialogKind | null>(null);
   const [askedName, setAskedName] = useState(false);
 
-  // The list lives on the device, so there is nothing to show until hydration.
-  if (!list) return null;
-
-  if (list.status === "deleted") {
+  if (status === "deleted" || status === "missing") {
+    const gone = status === "deleted";
     return (
       <main className="mx-auto flex w-full max-w-[420px] flex-1 flex-col justify-center gap-4 px-4 py-10">
-        <h1 className="font-display text-3xl font-bold tracking-[-0.03em]">Listan har tagits bort</h1>
-        <p className="text-muted">Någon med länken har raderat den här listan för alla.</p>
+        <h1 className="font-display text-3xl font-bold tracking-[-0.03em]">
+          {gone ? "Listan har tagits bort" : "Listan finns inte"}
+        </h1>
+        <p className="text-muted">
+          {gone
+            ? "Någon med länken har raderat den här listan för alla."
+            : "Det finns ingen lista på den här länken. Kontrollera att hela länken kom med."}
+        </p>
         <Link
           href="/listor"
           onClick={() => {
@@ -36,6 +41,10 @@ export function ListApp() {
       </main>
     );
   }
+
+  // The list lives on the device, so there is nothing to show until hydration,
+  // or until the server has answered for a link this device has not seen before.
+  if (!list) return null;
 
   // The first time on this device: ask who is shopping, once per visit.
   const shown = dialog ?? (!list.myName && !askedName ? "name" : null);

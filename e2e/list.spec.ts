@@ -1,12 +1,12 @@
 import { expect, test, type Page } from "@playwright/test";
+import { newList } from "./helpers";
 
 // There is one layout for every screen size; the tests run it at phone and desktop widths.
 const isMobile = () => true;
 
-const newSlug = () => `e2e${Date.now()}${Math.floor(Math.random() * 1e9)}`;
-
 /** Opens a list as someone who has already told this device their name. */
-async function openList(page: Page, slug = newSlug(), name = "Testare") {
+async function openList(page: Page, slug?: string, name = "Testare") {
+  slug ??= await newList(page.request);
   await page.addInitScript((n) => localStorage.setItem("lappen:name", n), name);
   await page.goto(`/l/${slug}`);
   await expect(page.getByRole("heading", { name: "Hemma" })).toBeVisible();

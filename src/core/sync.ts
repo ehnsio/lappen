@@ -11,6 +11,12 @@ export interface SyncRequest {
   since: number;
   /** Changes made on this device that the server has not confirmed. */
   batches: Batch[];
+  /**
+   * The list was made on this device and the server may not have it yet.
+   * Without it, changes to a list the server does not know are refused:
+   * opening a link must never bring a list into existence.
+   */
+  create?: boolean;
 }
 
 export interface SyncResponse {

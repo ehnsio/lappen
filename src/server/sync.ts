@@ -43,6 +43,7 @@ function parse(body: unknown): SyncRequest {
   if (!b || typeof b.since !== "number" || !Array.isArray(b.batches)) {
     throw new SyncError(400, "Malformed request");
   }
+  if (b.create !== undefined && typeof b.create !== "boolean") throw new SyncError(400, "Malformed request");
   let ops = 0;
   for (const batch of b.batches) {
     if (!batch || typeof batch.id !== "string" || !Array.isArray(batch.ops)) {
@@ -59,6 +60,7 @@ function parse(body: unknown): SyncRequest {
 
 /**
  * Applies a device's changes to a list and tells it what is new.
+ * A list the server does not know is a 404, unless the device says it just made it.
  * The row lock means two devices writing at once are applied one after the other.
  */
 export async function syncList(db: Db, slug: string, body: unknown): Promise<SyncResponse> {
@@ -73,21 +75,22 @@ export async function syncList(db: Db, slug: string, body: unknown): Promise<Syn
       .select({ version: lists.version, deletedAt: lists.deletedAt })
       .from(lists)
       .where(eq(lists.slug, slug));
-    if (!head) return { version: 0 };
+    if (!head) throw new SyncError(404, "No such list");
     if (head.deletedAt) return { version: head.version, deleted: true };
     if (head.version === req.since) return { version: head.version };
     const [row] = await db
       .select({ version: lists.version, state: lists.state })
       .from(lists)
       .where(eq(lists.slug, slug));
-    return row ? { version: row.version, state: row.state } : { version: 0 };
+    if (!row) throw new SyncError(404, "No such list");
+    return { version: row.version, state: row.state };
   }
 
   const response = await db.transaction(async (tx): Promise<SyncResponse> => {
-    // Make sure there is a row to lock; a list starts to exist with its first change.
-    await tx.insert(lists).values({ slug, state: emptyList() }).onConflictDoNothing();
+    // Only the device that made the list may bring it into existence.
+    if (req.create) await tx.insert(lists).values({ slug, state: emptyList() }).onConflictDoNothing();
     const [row] = await tx.select().from(lists).where(eq(lists.slug, slug)).for("update");
-    if (!row) return { version: 0 };
+    if (!row) throw new SyncError(404, "No such list");
     if (row.deletedAt) return { version: row.version, deleted: true };
 
     let state: ListState = row.state;

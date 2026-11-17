@@ -9,8 +9,10 @@ import { withPending, type Batch, type SyncRequest, type SyncResponse } from "@/
  * "synced": the server has everything. "pending": changes are on their way.
  * "offline": the last attempt failed; changes wait on this device.
  * "deleted": someone deleted the list for everyone.
+ * "loading": a link opened for the first time; the server has not answered yet.
+ * "missing": there is no list on this link.
  */
-export type SyncStatus = "synced" | "pending" | "offline" | "deleted";
+export type SyncStatus = "synced" | "pending" | "offline" | "deleted" | "loading" | "missing";
 
 export interface ListSnapshot {
   state: ListState;
@@ -22,6 +24,8 @@ export interface ListStore {
   subscribe(listener: () => void): () => void;
   /** Apply changes at once on this device and queue them for the server. */
   dispatch(...ops: Op[]): void;
+  /** Start a new list on this link, with its name as the first change. */
+  create(name: string): void;
   /** Delete the list for everyone. Resolves false if the server could not be reached. */
   deleteForEveryone(): Promise<boolean>;
   /** Drop this device's copy and stop syncing. */
@@ -35,6 +39,8 @@ interface Stored {
   version: number;
   /** Changes made here that the server has not confirmed yet. */
   outbox: Batch[];
+  /** The list was made on this device and the server has not confirmed it yet. */
+  create?: boolean;
 }
 
 const key = (slug: string) => `lappen:list:${slug}`;
@@ -73,11 +79,16 @@ function read(slug: string): Stored {
     if (raw) {
       const parsed = JSON.parse(raw) as Partial<Stored> & Partial<ListState>;
       if (Array.isArray(parsed.outbox)) {
-        return { base: parsed.base ?? null, version: parsed.version ?? 0, outbox: parsed.outbox };
+        return {
+          base: parsed.base ?? null,
+          version: parsed.version ?? 0,
+          outbox: parsed.outbox,
+          ...(parsed.create === true && { create: true }),
+        };
       }
       // A list saved before syncing existed: send its contents to the server as one change.
       if (Array.isArray(parsed.items)) {
-        return { base: null, version: 0, outbox: [{ id: newId(), ops: restoreOps(parsed) }] };
+        return { base: null, version: 0, outbox: [{ id: newId(), ops: restoreOps(parsed) }], create: true };
       }
     }
   } catch {
@@ -90,6 +101,7 @@ function create(slug: string): ListStore {
   let stored = read(slug);
   let failed = false;
   let deleted = false;
+  let missing = false;
   let snapshot: ListSnapshot;
   const listeners = new Set<() => void>();
 
@@ -100,11 +112,15 @@ function create(slug: string): ListStore {
   const refresh = () => {
     const status: SyncStatus = deleted
       ? "deleted"
-      : failed
-        ? "offline"
-        : stored.outbox.length > 0
-          ? "pending"
-          : "synced";
+      : missing
+        ? "missing"
+        : failed
+          ? "offline"
+          : !stored.base && !stored.create
+            ? "loading"
+            : stored.outbox.length > 0
+              ? "pending"
+              : "synced";
     snapshot = { state: withPending(stored.base, stored.outbox), status };
     listeners.forEach((l) => l());
   };
@@ -130,7 +146,7 @@ function create(slug: string): ListStore {
     if (document.hidden && stored.outbox.length === 0) return;
     inFlight = true;
     const sent = stored.outbox;
-    const body: SyncRequest = { since: stored.version, batches: sent };
+    const body: SyncRequest = { since: stored.version, batches: sent, ...(stored.create && { create: true }) };
     try {
       const res = await fetch(`/api/l/${slug}`, {
         method: "POST",
@@ -144,12 +160,8 @@ function create(slug: string): ListStore {
           deleted = true;
           clearTimeout(timer);
         } else {
-          // The server knows less than this device does: it lost the list (a reset database,
-          // say). Hand it back what this device has, rather than letting it be overwritten.
-          if (data.version < stored.version && data.state === undefined && stored.base) {
-            stored = { ...stored, outbox: [{ id: newId(), ops: restoreOps(stored.base) }, ...stored.outbox] };
-          }
-          const changed = data.state !== undefined || sent.length > 0;
+          missing = false;
+          const changed = data.state !== undefined || sent.length > 0 || !!stored.create;
           quietPolls = changed ? 0 : quietPolls + 1;
           stored = {
             base: data.state ?? stored.base,
@@ -158,6 +170,27 @@ function create(slug: string): ListStore {
             outbox: stored.outbox.filter((b) => !sentIds.has(b.id)),
           };
           if (changed) persist();
+        }
+        failed = false;
+      } else if (res.status === 404 && stored.base && !stored.create) {
+        // The server confirmed this list once and no longer has it (a reset database, say).
+        // Hand it back what this device has, ahead of the changes it just refused.
+        stored = {
+          base: stored.base,
+          version: 0,
+          outbox: [{ id: newId(), ops: restoreOps(stored.base) }, ...stored.outbox],
+          create: true,
+        };
+        persist();
+        failed = false;
+      } else if (res.status === 404) {
+        // Nothing on this link, here or on the server: leave no trace of the visit.
+        missing = true;
+        stored = { base: null, version: 0, outbox: [] };
+        try {
+          localStorage.removeItem(key(slug));
+        } catch {
+          // Nothing to remove.
         }
         failed = false;
       } else if (res.status >= 400 && res.status < 500) {
@@ -171,6 +204,8 @@ function create(slug: string): ListStore {
     }
     inFlight = false;
     refresh();
+    // A missing list is only asked about again when the tab or the connection comes back.
+    if (missing) return;
     if (stored.outbox.length > 0 && !failed) schedule(SOON_MS);
     else scheduleNext();
   }
@@ -211,12 +246,16 @@ function create(slug: string): ListStore {
       };
     },
     dispatch(...ops) {
-      if (ops.length === 0 || deleted) return;
+      if (ops.length === 0 || deleted || missing) return;
       stored = { ...stored, outbox: [...stored.outbox, { id: newId(), ops }] };
       persist();
       refresh();
       quietPolls = 0;
       schedule(SOON_MS);
+    },
+    create(name) {
+      stored = { ...stored, create: true };
+      this.dispatch({ type: "setName", name });
     },
     async deleteForEveryone() {
       try {

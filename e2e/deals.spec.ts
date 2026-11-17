@@ -1,8 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
+import { newList } from "./helpers";
 
 // There is one layout for every screen size; the tests run it at phone and desktop widths.
 const isMobile = () => true;
-const newSlug = () => `e2e${Date.now()}${Math.floor(Math.random() * 1e9)}`;
 
 const deal = (chain: string, productKey: string | null, title: string, offer: string, memberOnly = false) => ({
   chain,
@@ -32,7 +32,7 @@ const DEALS = [
 async function openList(page: Page) {
   await page.addInitScript(() => localStorage.setItem("lappen:name", "Testare"));
   await page.route("**/api/deals", (route) => route.fulfill({ json: { deals: DEALS } }));
-  await page.goto(`/l/${newSlug()}`);
+  await page.goto(`/l/${await newList(page.request)}`);
   await expect(page.getByRole("heading", { name: "Hemma" })).toBeVisible();
 }
 

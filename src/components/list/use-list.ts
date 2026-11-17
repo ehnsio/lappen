@@ -120,7 +120,10 @@ const toggle = <T,>(list: T[], value: T): T[] =>
 
 export function useListController(slug: string): ListController | null {
   const snapshot = useListSnapshot(slug);
-  const state = snapshot?.state ?? null;
+  // Until the server has answered for a link this device has not seen, there is no list:
+  // nothing to show, and nothing to write to.
+  const known = snapshot && snapshot.status !== "loading" && snapshot.status !== "missing";
+  const state = known ? snapshot.state : null;
   const myName = useDeviceName();
   const [filters, setFilters] = useState<Filters>(NO_FILTERS);
   const [query, setQuery] = useState("");

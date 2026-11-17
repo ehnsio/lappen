@@ -23,42 +23,55 @@ const item = (id: string, text: string, extra: Partial<Item> = {}): Item => ({
   ...extra,
 });
 const put = (...items: Item[]): Op => ({ type: "putItems", items });
+/** A list that exists on the server, as after "Ny lista". */
+const created = async () => {
+  const s = slug();
+  await syncList(db, s, { since: 0, create: true, batches: [{ id: "new", ops: [{ type: "setName", name: "Hemma" }] }] });
+  return s;
+};
 
 describe("syncList", () => {
-  it("reports an unknown list as empty without creating it", async () => {
-    expect(await syncList(db, slug(), { since: 0, batches: [] })).toEqual({ version: 0 });
+  it("refuses an unknown list, and changes to it, without creating it", async () => {
+    const s = slug();
+    await expect(syncList(db, s, { since: 0, batches: [] })).rejects.toMatchObject({ status: 404 });
+    await expect(
+      syncList(db, s, { since: 0, batches: [{ id: "b1", ops: [put(item("a", "Mjölk"))] }] }),
+    ).rejects.toMatchObject({ status: 404 });
+    await expect(syncList(db, s, { since: 0, batches: [] })).rejects.toMatchObject({ status: 404 });
+  });
+
+  it("creates a list only for the device that says it made it", async () => {
+    const s = slug();
+    const r = await syncList(db, s, {
+      since: 0,
+      create: true,
+      batches: [{ id: "b1", ops: [{ type: "setName", name: "Stugan" }] }],
+    });
+    expect(r).toMatchObject({ version: 1, state: { name: "Stugan" } });
+    // From then on anyone with the link can write to it.
+    const next = await syncList(db, s, { since: 1, batches: [{ id: "b2", ops: [put(item("a", "Mjölk"))] }] });
+    expect(next.state?.items).toHaveLength(1);
   });
 
   it("applies changes and returns the new state", async () => {
-    const s = slug();
-    const r = await syncList(db, s, { since: 0, batches: [{ id: "b1", ops: [put(item("a", "Mjölk"))] }] });
-    expect(r.version).toBe(1);
+    const s = await created();
+    const r = await syncList(db, s, { since: 1, batches: [{ id: "b1", ops: [put(item("a", "Mjölk"))] }] });
+    expect(r.version).toBe(2);
     expect(r.state?.items.map((i) => i.text)).toEqual(["Mjölk"]);
   });
 
   it("answers a poll with just the version when nothing is new", async () => {
     const s = slug();
-    await syncList(db, s, { since: 0, batches: [{ id: "b1", ops: [put(item("a", "Mjölk"))] }] });
+    await syncList(db, s, { since: 0, create: true, batches: [{ id: "b1", ops: [put(item("a", "Mjölk"))] }] });
     expect(await syncList(db, s, { since: 1, batches: [] })).toEqual({ version: 1 });
     expect((await syncList(db, s, { since: 0, batches: [] })).state?.items).toHaveLength(1);
-  });
-
-  it("answers a check without taking a lock or creating the list", async () => {
-    const s = slug();
-    // A check on a list nobody has written to must not bring it into existence.
-    expect(await syncList(db, s, { since: 3, batches: [] })).toEqual({ version: 0 });
-    expect(await syncList(db, s, { since: 0, batches: [] })).toEqual({ version: 0 });
-    await syncList(db, s, { since: 0, batches: [{ id: "b1", ops: [put(item("a", "Mjölk"))] }] });
-    // Behind: gets the list. Up to date: gets only the version.
-    expect((await syncList(db, s, { since: 0, batches: [] })).state?.items).toHaveLength(1);
-    expect(await syncList(db, s, { since: 1, batches: [] })).toEqual({ version: 1 });
   });
 
   it("merges changes from two devices", async () => {
     const s = slug();
-    await syncList(db, s, { since: 0, batches: [{ id: "phone-1", ops: [put(item("a", "Mjölk"))] }] });
+    await syncList(db, s, { since: 0, create: true, batches: [{ id: "phone-1", ops: [put(item("a", "Mjölk"))] }] });
     // The laptop has not seen the phone's item yet.
-    const r = await syncList(db, s, { since: 0, batches: [{ id: "laptop-1", ops: [put(item("b", "Bröd"))] }] });
+    const r = await syncList(db, s, { since: 0, create: true, batches: [{ id: "laptop-1", ops: [put(item("b", "Bröd"))] }] });
     expect(r.version).toBe(2);
     expect(r.state?.items.map((i) => i.text)).toEqual(["Mjölk", "Bröd"]);
   });
@@ -67,9 +80,9 @@ describe("syncList", () => {
     const s = slug();
     const at = "2026-11-17T17:42:00Z";
     const batch = { id: "b1", ops: [{ type: "putItems", items: [item("a", "Mjölk")], added: true, at } as Op] };
-    await syncList(db, s, { since: 0, batches: [batch] });
+    await syncList(db, s, { since: 0, create: true, batches: [batch] });
     // The response was lost on the way; the device sends the same batch again.
-    const again = await syncList(db, s, { since: 0, batches: [batch] });
+    const again = await syncList(db, s, { since: 0, create: true, batches: [batch] });
     expect(again.version).toBe(1);
     expect(again.state?.purchases.mjölk.count).toBe(1);
   });
@@ -78,20 +91,20 @@ describe("syncList", () => {
     await expect(syncList(db, "short", { since: 0, batches: [] })).rejects.toMatchObject({ status: 404 });
     await expect(syncList(db, slug(), { nope: true })).rejects.toMatchObject({ status: 400 });
     await expect(
-      syncList(db, slug(), { since: 0, batches: [{ id: "x", ops: [{ type: "dropEverything" }] }] }),
+      syncList(db, slug(), { since: 0, create: true, batches: [{ id: "x", ops: [{ type: "dropEverything" }] }] }),
     ).rejects.toMatchObject({ status: 400 });
   });
 
   it("refuses a list that grows too large", async () => {
     const big = Array.from({ length: 400 }, (_, i) => item(`i${i}`, "x".repeat(700)));
-    await expect(syncList(db, slug(), { since: 0, batches: [{ id: "b", ops: [put(...big)] }] })).rejects.toMatchObject({
+    await expect(syncList(db, slug(), { since: 0, create: true, batches: [{ id: "b", ops: [put(...big)] }] })).rejects.toMatchObject({
       status: 413,
     });
   });
 
   it("tells every device when a list is deleted, and stops accepting changes", async () => {
     const s = slug();
-    await syncList(db, s, { since: 0, batches: [{ id: "b1", ops: [put(item("a", "Mjölk"))] }] });
+    await syncList(db, s, { since: 0, create: true, batches: [{ id: "b1", ops: [put(item("a", "Mjölk"))] }] });
     await deleteList(db, s);
     expect(await syncList(db, s, { since: 1, batches: [] })).toMatchObject({ deleted: true });
     const late = await syncList(db, s, { since: 1, batches: [{ id: "b2", ops: [put(item("b", "Bröd"))] }] });
@@ -102,9 +115,9 @@ describe("syncList", () => {
   it("tallies texts the register does not know, with the department chosen", async () => {
     const s = slug();
     const learn: Op = { type: "learn", text: "Grillhandske", cat: "hushall" };
-    await syncList(db, s, { since: 0, batches: [{ id: "b1", ops: [put(item("a", "Grillhandske", { cat: "hushall" })), learn] }] });
-    await syncList(db, slug(), { since: 0, batches: [{ id: "b1", ops: [learn, put(item("m", "Mjölk"))] }] });
-    await syncList(db, slug(), { since: 0, batches: [{ id: "b1", ops: [put(item("z", "Grillhandske", { cat: "okand" }))] }] });
+    await syncList(db, s, { since: 0, create: true, batches: [{ id: "b1", ops: [put(item("a", "Grillhandske", { cat: "hushall" })), learn] }] });
+    await syncList(db, slug(), { since: 0, create: true, batches: [{ id: "b1", ops: [learn, put(item("m", "Mjölk"))] }] });
+    await syncList(db, slug(), { since: 0, create: true, batches: [{ id: "b1", ops: [put(item("z", "Grillhandske", { cat: "okand" }))] }] });
 
     const rows = await db.select().from(unmatched);
     expect(rows).toHaveLength(1);
