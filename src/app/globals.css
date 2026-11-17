@@ -38,6 +38,21 @@ body {
 }
 
 @layer base {
+  /* Nothing here is wider than the screen, but iOS still lets a finger drag the
+     page, or anything that scrolls up and down, sideways and bounce back. Only
+     the chip rows scroll sideways, and they keep that movement to themselves. */
+  html {
+    overscroll-behavior-x: none;
+  }
+  .overflow-y-auto {
+    overflow-x: hidden;
+    overscroll-behavior-x: none;
+  }
+  .overflow-x-auto {
+    overflow-y: hidden;
+    overscroll-behavior-x: contain;
+  }
+
   button,
   [role="menuitem"] {
     cursor: pointer;
