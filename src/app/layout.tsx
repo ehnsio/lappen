@@ -1,5 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import { Inter, Inter_Tight } from "next/font/google";
+import { Suspense } from "react";
+import { InstallLink } from "@/components/InstallLink";
+import { ServiceWorker } from "@/components/ServiceWorker";
 import "./globals.css";
 
 const inter = Inter({
@@ -33,7 +36,13 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="sv"
       className={`${inter.variable} ${interTight.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col">{children}</body>
+      <body className="min-h-full flex flex-col">
+        {children}
+        <Suspense>
+          <ServiceWorker />
+          <InstallLink />
+        </Suspense>
+      </body>
     </html>
   );
 }

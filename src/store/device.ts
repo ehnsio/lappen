@@ -1,6 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import type { Carried } from "@/core/install";
 
 /** Things only this device knows: which lists it has opened. */
 export interface KnownList {
@@ -127,6 +128,27 @@ export function useChooserAsked(): boolean {
     () => chooserAsked,
     () => false,
   );
+}
+
+const CARRIED_KEY = "lappen:carried";
+
+/**
+ * Takes in the lists and name an installed app was started with. The app opens
+ * at the same address every time, so the same text is only taken in once:
+ * otherwise a list removed in the app would come back at every start.
+ */
+export function takeInCarried(text: string, carried: Carried) {
+  try {
+    if (localStorage.getItem(CARRIED_KEY) === text) return;
+    localStorage.setItem(CARRIED_KEY, text);
+  } catch {
+    return;
+  }
+  // Oldest first, so the most recently opened ends up on top, as it was in the browser.
+  for (const list of [...carried.lists].reverse()) {
+    if (!readLists().some((l) => l.slug === list.slug)) rememberList(list);
+  }
+  if (carried.name && !readName()) setDeviceName(carried.name);
 }
 
 const DEVICE_KEY = "lappen:device";

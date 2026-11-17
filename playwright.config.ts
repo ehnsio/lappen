@@ -16,6 +16,8 @@ export default defineConfig({
     locale: "sv-SE",
     timezoneId: "Europe/Stockholm",
     trace: "on-first-retry",
+    // Tests stub network calls, which a service worker would answer first. The offline test turns it on.
+    serviceWorkers: "block",
   },
   projects: [
     { name: "mobile", use: { ...devices["Pixel 7"] } },

@@ -2,7 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useSyncExternalStore } from "react";
-import { useChooserAsked, useKnownLists } from "@/store/device";
+import { decodeCarried } from "@/core/install";
+import { takeInCarried, useChooserAsked, useKnownLists } from "@/store/device";
 import { Start } from "./Start";
 
 const never = () => () => {};
@@ -23,6 +24,13 @@ export function Home() {
   );
   const chooser = useChooserAsked();
   const last = chooser ? undefined : lists[0]?.slug;
+
+  // An installed app starts with the browser's lists and name in its address.
+  useEffect(() => {
+    const text = new URLSearchParams(window.location.search).get("med");
+    const carried = decodeCarried(text);
+    if (text && carried) takeInCarried(text, carried);
+  }, []);
 
   useEffect(() => {
     if (last) router.replace(`/l/${last}`);

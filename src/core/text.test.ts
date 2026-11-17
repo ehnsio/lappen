@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { decodeCarried, encodeCarried, startUrl } from "./install";
+import { slugFromLink } from "./sync";
 import { fold, norm, parseText, shoppingDay, tokenize } from "./text";
 
 describe("parseText", () => {
@@ -61,5 +63,48 @@ describe("shoppingDay", () => {
   it("follows summer time", () => {
     expect(shoppingDay("2026-07-01T01:59:00Z")).toBe("2026-06-30"); // 03:59 in Sweden
     expect(shoppingDay("2026-07-01T02:00:00Z")).toBe("2026-07-01"); // 04:00 in Sweden
+  });
+});
+
+describe("slugFromLink", () => {
+  const slug = "abcDEF0123456789abcdef";
+  it.each([
+    [`https://lappen.example/l/${slug}`, slug],
+    [`  https://lappen.example/l/${slug}?x=1  `, slug],
+    [`Här är listan: https://lappen.example/l/${slug}.`, slug],
+    [`/l/${slug}`, slug],
+    [slug, slug],
+  ])("%j → the list", (text, expected) => {
+    expect(slugFromLink(text)).toBe(expected);
+  });
+
+  it.each(["", "mjölk", "https://lappen.example/kampanjer", "https://lappen.example/l/short"])("%j → nothing", (text) => {
+    expect(slugFromLink(text)).toBeNull();
+  });
+});
+
+describe("carrying lists into an installed app", () => {
+  const slug = "abcDEF0123456789abcdef";
+  const carried = { name: "Adin", lists: [{ slug, name: "Hemma" }, { slug: slug.toUpperCase(), name: "Stugan åäö" }] };
+
+  it("survives the round trip through an address", () => {
+    const url = new URL(startUrl(encodeCarried(carried)), "https://lappen.example");
+    expect(url.pathname).toBe("/");
+    expect(decodeCarried(url.searchParams.get("med"))).toEqual(carried);
+  });
+
+  it("is just the home page when there is nothing to carry", () => {
+    expect(startUrl(null)).toBe("/");
+    expect(startUrl(encodeCarried({ name: "", lists: [] }))).toBe("/");
+  });
+
+  it("ignores anything malformed, since the text comes from an address", () => {
+    expect(decodeCarried("not json")).toBeNull();
+    expect(decodeCarried('{"l":"nope"}')).toBeNull();
+    expect(decodeCarried("x".repeat(5000))).toBeNull();
+    expect(decodeCarried(JSON.stringify({ n: 5, l: [["short", "A"], [slug, "B"], [slug]] }))).toEqual({
+      name: "",
+      lists: [{ slug, name: "B" }],
+    });
   });
 });

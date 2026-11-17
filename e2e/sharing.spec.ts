@@ -236,3 +236,60 @@ test("opening a link that is not a list creates nothing", async ({ page }) => {
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByRole("heading", { name: "Mina listor" })).toHaveCount(0);
 });
+
+test("a pasted link opens the list", async ({ page, request }) => {
+  await page.addInitScript(() => localStorage.setItem("lappen:name", "Adin"));
+  const slug = await newList(request, "Stugan");
+
+  await page.goto("/");
+  await page.getByLabel("Har du en länk till en lista?").fill("inte en länk");
+  await page.getByRole("button", { name: "Öppna" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "ser inte ut som en länk" })).toBeVisible();
+
+  await page.getByLabel("Har du en länk till en lista?").fill(`Här: https://lappen.example/l/${slug}`);
+  await page.getByRole("button", { name: "Öppna" }).click();
+  await expect(page).toHaveURL(new RegExp(`/l/${slug}$`));
+  await expect(page.getByRole("heading", { name: "Stugan" })).toBeVisible(SYNC);
+});
+
+test("installing the app carries the lists and the name into its own storage", async ({ browser, request }) => {
+  const home = await newList(request, "Hemma");
+  const cabin = await newList(request, "Stugan");
+
+  // In the browser: two lists opened, the cabin last.
+  const safari = await device(browser, home, "Adin");
+  await safari.page.goto(`/l/${cabin}`);
+  await expect(safari.page.getByRole("heading", { name: "Stugan" })).toBeVisible(SYNC);
+
+  // "Add to Home Screen" reads the first manifest link on the page.
+  const href = await safari.page.locator('link[rel="manifest"]').first().getAttribute("href");
+  expect(href).toContain("/install.webmanifest?med=");
+  const manifest = await (await request.get(href!)).json();
+  expect(manifest).toMatchObject({ id: "/", scope: "/", display: "standalone" });
+
+  // The installed app: storage of its own, started at the manifest's address.
+  const app = await browser.newContext(test.info().project.use);
+  const page = await app.newPage();
+  await page.goto(manifest.start_url);
+  await expect(page).toHaveURL(new RegExp(`/l/${cabin}$`));
+  await expect(page.getByRole("heading", { name: "Stugan" })).toBeVisible(SYNC);
+  // The name came along, so nobody is asked again.
+  await expect(page.getByRole("dialog", { name: "Ditt namn" })).toHaveCount(0);
+
+  await page.getByRole("link", { name: /byt lista/i }).click();
+  await expect(page.getByRole("link", { name: "Stugan" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Hemma" })).toBeVisible();
+
+  // The app starts at the same address every time. A list removed in the app must not come back.
+  await page.getByRole("link", { name: "Stugan" }).click();
+  await page.getByRole("button", { name: "Fler val" }).click();
+  await page.getByRole("menuitem", { name: "Ta bort listan…" }).click();
+  await page.getByRole("button", { name: "Ta bort härifrån" }).click();
+  await page.goto(manifest.start_url);
+  await expect(page).toHaveURL(new RegExp(`/l/${home}$`));
+  await page.getByRole("link", { name: /byt lista/i }).click();
+  await expect(page.getByRole("link", { name: "Stugan" })).toHaveCount(0);
+
+  await safari.context.close();
+  await app.close();
+});

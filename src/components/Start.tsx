@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { slugFromLink } from "@/core/sync";
 import { newSlug, useKnownLists } from "@/store/device";
 import { listStore } from "@/store/list-store";
 import { ChecklistIcon, PlusIcon } from "./icons";
@@ -13,6 +14,8 @@ export function Start() {
   const router = useRouter();
   const lists = useKnownLists();
   const [naming, setNaming] = useState(false);
+  const [link, setLink] = useState("");
+  const [badLink, setBadLink] = useState(false);
 
   // The name is the list's first change. It waits on this device and reaches the
   // server when the list opens, so a list never exists there under a placeholder name.
@@ -57,6 +60,47 @@ export function Start() {
         <PlusIcon size={18} />
         Ny lista
       </button>
+
+      <form
+        className="flex flex-col gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          const slug = slugFromLink(link);
+          if (slug) router.push(`/l/${slug}`);
+          else setBadLink(true);
+        }}
+      >
+        <label htmlFor="open-link" className="text-xs font-bold tracking-[0.06em] text-ink-2 uppercase">
+          Har du en länk till en lista?
+        </label>
+        <div className="flex gap-2">
+          <input
+            id="open-link"
+            value={link}
+            onChange={(e) => {
+              setLink(e.target.value);
+              setBadLink(false);
+            }}
+            placeholder="Klistra in länken här"
+            autoComplete="off"
+            autoCorrect="off"
+            autoCapitalize="none"
+            spellCheck={false}
+            enterKeyHint="go"
+            aria-invalid={badLink}
+            aria-describedby={badLink ? "open-link-error" : undefined}
+            className="h-[52px] min-w-0 flex-1 rounded-[14px] border border-[#DADAD3] bg-paper px-3 text-base"
+          />
+          <button type="submit" className="h-[52px] flex-none rounded-[14px] border border-line bg-paper px-4 font-semibold">
+            Öppna
+          </button>
+        </div>
+        {badLink && (
+          <p id="open-link-error" role="alert" className="text-sm font-semibold text-[#B42318]">
+            Det där ser inte ut som en länk till en lista.
+          </p>
+        )}
+      </form>
     </main>
     {naming && <NewListDialog create={create} onClose={() => setNaming(false)} />}
     <SiteNav current="list" />

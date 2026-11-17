@@ -33,3 +33,14 @@ export function withPending(base: ListState | null, outbox: readonly Batch[]): L
 }
 
 export const SLUG_PATTERN = /^[A-Za-z0-9]{16,64}$/;
+
+/**
+ * The list a pasted text points at: a whole link ("https://…/l/abc…"), a path,
+ * or just the code at the end. Null when it is none of those.
+ */
+export function slugFromLink(text: string): string | null {
+  const trimmed = text.trim();
+  const fromLink = /\/l\/([A-Za-z0-9]{16,64})(?![A-Za-z0-9])/.exec(trimmed)?.[1];
+  if (fromLink) return fromLink;
+  return SLUG_PATTERN.test(trimmed) ? trimmed : null;
+}
