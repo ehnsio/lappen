@@ -16,6 +16,9 @@ const interTight = Inter_Tight({
 export const metadata: Metadata = {
   title: "Lappen – delad handlingslista",
   description: "En delad handlingslista för hushållet.",
+  applicationName: "Lappen",
+  // The name under the icon on an iPhone home screen.
+  appleWebApp: { title: "Lappen", capable: true, statusBarStyle: "default" },
 };
 
 export const viewport: Viewport = {
