@@ -46,8 +46,16 @@ export function useKnownLists(): KnownList[] {
   return useSyncExternalStore(subscribe, readLists, () => EMPTY);
 }
 
+/**
+ * Lists left or deleted during this visit. The list's screen can still be
+ * alive for a moment after that, and must not put the list straight back.
+ * Opening the link again is a new page load, which starts this over.
+ */
+const left = new Set<string>();
+
 /** Remember a list on this device, most recently opened first. */
 export function rememberList(list: KnownList) {
+  if (left.has(list.slug)) return;
   const next = [list, ...readLists().filter((l) => l.slug !== list.slug)];
   try {
     localStorage.setItem(LISTS_KEY, JSON.stringify(next));
@@ -59,6 +67,7 @@ export function rememberList(list: KnownList) {
 
 /** Stop listing a list on this device. */
 export function forgetList(slug: string) {
+  left.add(slug);
   try {
     localStorage.setItem(LISTS_KEY, JSON.stringify(readLists().filter((l) => l.slug !== slug)));
   } catch {
@@ -89,6 +98,35 @@ export function setDeviceName(name: string) {
     return;
   }
   listeners.forEach((l) => l());
+}
+
+/**
+ * Whether the next visit to the home page should show the list chooser rather
+ * than jump to the last list. It is set by the links inside the app and lives
+ * only in memory, so loading or refreshing the home page always goes to the list.
+ */
+let chooserAsked = false;
+const setChooser = (asked: boolean) => {
+  if (chooserAsked === asked) return;
+  chooserAsked = asked;
+  listeners.forEach((l) => l());
+};
+/** Called by the links inside the app that lead to the chooser. */
+export const askForChooser = () => setChooser(true);
+/** Called when a list opens: the request has been used. */
+export const chooserDone = () => setChooser(false);
+
+/**
+ * Whether the chooser was asked for. A hook rather than a value read once:
+ * Next keeps the home page alive in the background between visits, so it has
+ * to hear about a request made after it was first shown.
+ */
+export function useChooserAsked(): boolean {
+  return useSyncExternalStore(
+    subscribe,
+    () => chooserAsked,
+    () => false,
+  );
 }
 
 const DEVICE_KEY = "lappen:device";

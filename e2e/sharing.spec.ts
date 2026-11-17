@@ -117,7 +117,7 @@ test("share shows the link, and deleting for everyone reaches the other device",
 
   await menu(adin.page, "Ta bort listan…");
   await adin.page.getByRole("button", { name: "Radera för alla" }).click();
-  await expect(adin.page).toHaveURL(/\/listor$/);
+  await expect(adin.page).toHaveURL(/\/$/);
   await expect(adin.page.getByRole("link", { name: "Hemma" })).toHaveCount(0);
 
   await expect(sam.page.getByRole("heading", { name: "Listan har tagits bort" })).toBeVisible(SYNC);
@@ -135,7 +135,7 @@ test("removing a list from this device leaves it for others", async ({ browser, 
 
   await menu(adin.page, "Ta bort listan…");
   await adin.page.getByRole("button", { name: "Ta bort härifrån" }).click();
-  await expect(adin.page).toHaveURL(/\/listor$/);
+  await expect(adin.page).toHaveURL(/\/$/);
 
   // Coming back with the link brings everything back.
   await adin.page.goto(`/l/${slug}`);
@@ -158,11 +158,15 @@ test("the home page goes to the list opened last, and the chooser is still reach
   await page.goto("/");
   await expect(page).toHaveURL(new RegExp(`/l/${second}$`));
 
-  // "Byt lista" opens the chooser instead of bouncing back.
+  // "Byt lista" shows the chooser on the home page instead of bouncing back.
   await page.getByRole("link", { name: /byt lista/i }).click();
-  await expect(page).toHaveURL(/\/listor$/);
+  await expect(page).toHaveURL(/\/$/);
   await expect(page.getByRole("heading", { name: "Mina listor" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Hemma" })).toHaveCount(2);
+
+  // Refreshing the home page is a fresh visit: back to the last list.
+  await page.reload();
+  await expect(page).toHaveURL(new RegExp(`/l/${second}$`));
 });
 
 test("offers can be browsed before there is any list", async ({ page }) => {
@@ -200,7 +204,7 @@ test("a new list is named before it is created", async ({ page }) => {
     if (r.url().includes("/api/l/")) synced.push(r.url());
   });
 
-  await page.goto("/listor");
+  await page.goto("/");
   await page.getByRole("button", { name: "Ny lista" }).click();
   await expect(page.getByRole("heading", { name: "Vad ska listan heta?" })).toBeVisible();
   // Asking for a name creates nothing, here or on the server.
@@ -229,6 +233,6 @@ test("opening a link that is not a list creates nothing", async ({ page }) => {
   await page.reload();
   await expect(page.getByRole("heading", { name: "Listan finns inte" })).toBeVisible();
   await page.getByRole("link", { name: "Till mina listor" }).click();
-  await expect(page).toHaveURL(/\/listor$/);
+  await expect(page).toHaveURL(/\/$/);
   await expect(page.getByRole("heading", { name: "Mina listor" })).toHaveCount(0);
 });

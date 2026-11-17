@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useState } from "react";
-import { forgetList } from "@/store/device";
+import { useEffect, useState } from "react";
+import { askForChooser, chooserDone, forgetList } from "@/store/device";
 import { listStore, useListSnapshot } from "@/store/list-store";
 import { ListDialog, type DialogKind } from "./dialogs";
 import { MobileList } from "./Mobile";
@@ -14,6 +14,8 @@ export function ListApp() {
   const list = useListController(slug);
   const status = useListSnapshot(slug)?.status;
   const [dialog, setDialog] = useState<DialogKind | null>(null);
+  // Being in a list uses up any request to see the chooser: the next visit home goes to a list again.
+  useEffect(() => chooserDone(), []);
   const [askedName, setAskedName] = useState(false);
 
   if (status === "deleted" || status === "missing") {
@@ -29,8 +31,9 @@ export function ListApp() {
             : "Det finns ingen lista på den här länken. Kontrollera att hela länken kom med."}
         </p>
         <Link
-          href="/listor"
+          href="/"
           onClick={() => {
+            askForChooser();
             listStore(slug).forget();
             forgetList(slug);
           }}

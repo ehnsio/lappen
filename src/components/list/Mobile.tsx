@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRef, useState, type PointerEvent } from "react";
 import type { ItemView } from "@/core/view";
+import { askForChooser } from "@/store/device";
 import { PRIORITIES, tagStyle } from "@/core/types";
 import { CheckIcon, ChecklistIcon, ChevronDownIcon, DotsIcon, FilterIcon, NowBadge, PlusIcon, SearchIcon, TrashIcon } from "../icons";
 import { DealBadge, DealExplorer, dealSource, TagIcon } from "./deals";
@@ -357,7 +358,12 @@ export function MobileList({ list, onDialog }: { list: ListController; onDialog(
     <div className="relative mx-auto flex h-dvh w-full max-w-[560px] flex-col text-[15px] leading-[1.35]">
       <header className="flex flex-col gap-2.5 pt-3.5 pr-3 pb-2 pl-4">
         <div className="flex items-center gap-3">
-          <Link href="/listor" aria-label={`${list.state.name}, byt lista`} className="flex min-w-0 flex-1 flex-col items-start">
+          <Link
+            href="/"
+            onClick={askForChooser}
+            aria-label={`${list.state.name}, byt lista`}
+            className="flex min-w-0 flex-1 flex-col items-start"
+          >
             <div className="flex max-w-full items-center gap-[5px] font-display text-2xl leading-[1.1] font-bold tracking-[-0.035em]">
               <h1 className="truncate">{list.state.name}</h1>
               <ChevronDownIcon size={14} className="flex-none text-faint" />

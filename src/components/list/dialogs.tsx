@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useRef, useState, type ReactNode } from "react";
 import { shoppingDay } from "@/core/text";
-import { forgetList, setDeviceName } from "@/store/device";
+import { askForChooser, forgetList, setDeviceName } from "@/store/device";
 import { listStore } from "@/store/list-store";
 import { DotsIcon } from "../icons";
 import { markAllLabel } from "./parts";
@@ -139,7 +139,8 @@ function DeleteBody({ list, onClose }: { list: ListController; onClose(): void }
   const leave = () => {
     listStore(list.slug).forget();
     forgetList(list.slug);
-    router.push("/listor");
+    askForChooser();
+    router.push("/");
   };
   const deleteForAll = async () => {
     setBusy(true);

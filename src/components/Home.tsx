@@ -2,14 +2,15 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useSyncExternalStore } from "react";
-import { useKnownLists } from "@/store/device";
+import { useChooserAsked, useKnownLists } from "@/store/device";
 import { Start } from "./Start";
 
 const never = () => () => {};
 
 /**
- * The home page. Someone who has a list is taken to the one they opened last;
- * everyone else sees the start page. The chooser itself lives at /listor.
+ * The home page. Loading it, or refreshing it, takes someone who has a list
+ * straight to the one they opened last. It only shows the list chooser when
+ * they asked for it from inside the app ("Byt lista"), or have no list yet.
  */
 export function Home() {
   const router = useRouter();
@@ -20,7 +21,8 @@ export function Home() {
     () => true,
     () => false,
   );
-  const last = lists[0]?.slug;
+  const chooser = useChooserAsked();
+  const last = chooser ? undefined : lists[0]?.slug;
 
   useEffect(() => {
     if (last) router.replace(`/l/${last}`);
