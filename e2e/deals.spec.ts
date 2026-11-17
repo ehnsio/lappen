@@ -87,6 +87,45 @@ test("items on offer are marked, and the list can be narrowed to them", async ({
   await detail.getByRole("button", { name: "Stäng" }).click();
   await expect(detail).toBeHidden();
   await expect(offers).toHaveCount(2);
+
+  // Pulling the offer down closes the offer only. The finger is on its title, which Safari
+  // reports as a piece of text, right after the tap on the editor that opened the offer.
+  await offers.last().evaluate((li) => {
+    const button = li.querySelector("button")!;
+    const box = button.getBoundingClientRect();
+    const touch = new Touch({ identifier: 1, target: button, clientX: box.x + 5, clientY: box.y + 5 });
+    button.dispatchEvent(new TouchEvent("touchstart", { bubbles: true, touches: [touch], changedTouches: [touch] }));
+    button.dispatchEvent(new TouchEvent("touchend", { bubbles: true, touches: [], changedTouches: [touch] }));
+    button.click();
+  });
+  await expect(detail).toBeVisible();
+  await detail.evaluate(async (dialog) => {
+    const title = dialog.querySelector("h2")!;
+    const text = title.firstChild!;
+    const box = title.getBoundingClientRect();
+    const fire = (type: string, y: number) => {
+      const touch = new Touch({ identifier: 1, target: text, clientX: box.x + 10, clientY: y });
+      const touches = type === "touchend" ? [] : [touch];
+      text.dispatchEvent(new TouchEvent(type, { bubbles: true, cancelable: true, touches, changedTouches: [touch] }));
+    };
+    fire("touchstart", box.y + 5);
+    for (let i = 1; i <= 8; i++) {
+      fire("touchmove", box.y + 5 + i * 40);
+      await new Promise((r) => setTimeout(r, 40));
+    }
+    fire("touchend", box.y + 325);
+  });
+  await expect(detail).toBeHidden();
+  await expect(editor).toBeVisible();
+  await expect(editor).toHaveCSS("transform", "none");
+  await expect(offers).toHaveCount(2);
+
+  // So does Escape.
+  await offers.first().getByRole("button", { name: /^Visa Bryggkaffe/ }).click();
+  await expect(page.getByRole("dialog", { name: "Kampanj: Bryggkaffe" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog", { name: "Kampanj: Bryggkaffe" })).toBeHidden();
+  await expect(editor).toBeVisible();
 });
 
 test("exploring offers: for this list, by department, and by search", async ({ page }) => {

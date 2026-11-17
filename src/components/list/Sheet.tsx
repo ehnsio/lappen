@@ -84,11 +84,17 @@ export function Sheet({
       return false;
     };
     const onStart = (e: TouchEvent) => {
-      const target = e.target as Element;
       dragging = false;
       pulled = 0;
-      // A sheet opened from inside this one handles its own touches.
-      eligible = e.touches.length === 1 && target.closest("dialog") === dialog && !scrolledDown(target);
+      // Decided afresh for every touch: nothing may be left over from the one before.
+      eligible = false;
+      // Safari can report the text under the finger, not its element, as what was touched.
+      const node = e.target as Node;
+      const target = node instanceof Element ? node : node.parentElement;
+      // Only the sheet on top moves. One with another sheet open on top of it stays put,
+      // and a sheet opened from inside this one handles its own touches.
+      const onTop = !dialog.querySelector("dialog[open]") && target?.closest("dialog") === dialog;
+      eligible = e.touches.length === 1 && !!target && onTop && !scrolledDown(target);
       startX = e.touches[0].clientX;
       startY = e.touches[0].clientY;
       startTime = e.timeStamp;
@@ -114,9 +120,9 @@ export function Sheet({
       dialog.style.transform = `translateY(${pulled}px)`;
     };
     const onEnd = (e: TouchEvent) => {
+      eligible = false;
       if (!dragging) return;
       dragging = false;
-      eligible = false;
       const flicked = pulled > 30 && pulled / Math.max(1, e.timeStamp - startTime) > FLICK_SPEED;
       if (e.type === "touchend" && (pulled > Math.min(CLOSE_DISTANCE, dialog.offsetHeight / 3) || flicked)) {
         dialog.style.transition = "transform 160ms ease-in";
@@ -145,7 +151,11 @@ export function Sheet({
       ref={ref}
       tabIndex={-1}
       aria-label={label}
-      onClose={onClose}
+      onClose={(e) => {
+        // React passes a sheet's "close" on to the sheets it was opened from. Only this
+        // sheet closing counts: closing an offer must not close the item editor under it.
+        if (e.target === e.currentTarget) onClose();
+      }}
       onClick={(e) => {
         // A click that lands on the dialog itself is a click on the backdrop.
         if (e.target === e.currentTarget) onClose();
