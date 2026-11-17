@@ -2,13 +2,25 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useState } from "react";
 import { newSlug, useKnownLists } from "@/store/device";
+import { listStore } from "@/store/list-store";
 import { ChecklistIcon, PlusIcon } from "./icons";
+import { NewListDialog } from "./list/dialogs";
 import { SiteNav } from "./SiteNav";
 
 export function Start() {
   const router = useRouter();
   const lists = useKnownLists();
+  const [naming, setNaming] = useState(false);
+
+  // The name is the list's first change. It waits on this device and reaches the
+  // server when the list opens, so a list never exists there under a placeholder name.
+  const create = (name: string) => {
+    const slug = newSlug();
+    listStore(slug).dispatch({ type: "setName", name });
+    router.push(`/l/${slug}`);
+  };
 
   return (
     <>
@@ -39,13 +51,14 @@ export function Start() {
       )}
 
       <button
-        onClick={() => router.push(`/l/${newSlug()}`)}
+        onClick={() => setNaming(true)}
         className="flex h-[52px] items-center justify-center gap-2 rounded-[14px] bg-accent text-base font-semibold text-white hover:bg-[#36299F]"
       >
         <PlusIcon size={18} />
         Ny lista
       </button>
     </main>
+    {naming && <NewListDialog create={create} onClose={() => setNaming(false)} />}
     <SiteNav current="list" />
     </>
   );

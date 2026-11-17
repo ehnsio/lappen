@@ -23,12 +23,14 @@ function NameForm({
   label,
   initial,
   placeholder,
+  submit = "Spara",
   save,
   inputRef,
 }: {
   label: string;
   initial: string;
   placeholder: string;
+  submit?: string;
   save(value: string): void;
   inputRef: React.RefObject<HTMLInputElement | null>;
 }) {
@@ -55,9 +57,33 @@ function NameForm({
         />
       </label>
       <button type="submit" className={primary}>
-        Spara
+        {submit}
       </button>
     </form>
+  );
+}
+
+/**
+ * Asks what a new list should be called. Nothing exists until the name is given:
+ * `create` gets it and makes the list.
+ */
+export function NewListDialog({ create, onClose }: { create(name: string): void; onClose(): void }) {
+  const input = useRef<HTMLInputElement>(null);
+  return (
+    <Sheet label="Ny lista" onClose={onClose} initialFocus={input}>
+      <div className="flex flex-col gap-4 px-4 pt-3 pb-5">
+        <h2 className={title}>Vad ska listan heta?</h2>
+        <p className={body}>Namnet syns för alla som får länken. Du kan byta det senare.</p>
+        <NameForm
+          label="Listans namn"
+          initial=""
+          placeholder="T.ex. Hemma"
+          submit="Skapa listan"
+          inputRef={input}
+          save={create}
+        />
+      </div>
+    </Sheet>
   );
 }
 

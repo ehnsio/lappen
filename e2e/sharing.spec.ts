@@ -192,3 +192,28 @@ test("offers can be browsed before there is any list", async ({ page }) => {
   await page.getByRole("link", { name: "Lista" }).click();
   await expect(page.getByRole("button", { name: "Ny lista" })).toBeVisible();
 });
+
+test("a new list is named before it is created", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("lappen:name", "Adin"));
+  const synced: string[] = [];
+  page.on("request", (r) => {
+    if (r.url().includes("/api/l/")) synced.push(r.url());
+  });
+
+  await page.goto("/listor");
+  await page.getByRole("button", { name: "Ny lista" }).click();
+  await expect(page.getByRole("heading", { name: "Vad ska listan heta?" })).toBeVisible();
+  // Asking for a name creates nothing, here or on the server.
+  expect(synced).toEqual([]);
+
+  await page.getByLabel("Listans namn").fill("Stugan");
+  await page.getByRole("button", { name: "Skapa listan" }).click();
+  await expect(page).toHaveURL(/\/l\/[A-Za-z0-9]{22}$/);
+  await expect(page.getByRole("heading", { name: "Stugan" })).toBeVisible();
+  await expect(page.getByText("offline, sparas här")).toHaveCount(0);
+
+  // The name is what the server has, not only this device.
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Stugan" })).toBeVisible(SYNC);
+});
