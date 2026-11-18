@@ -241,6 +241,24 @@ test("an offer shows its details and can be put on the list", async ({ page }) =
   await expect(picked).not.toContainText("19,90");
 });
 
+test("a tip says that stores can be chosen, until the picker has been opened", async ({ page }) => {
+  await openList(page);
+  await openDeals(page);
+  const tip = page.getByRole("complementary", { name: "Tips" }).filter({ hasText: "Välj era butiker" });
+  await expect(tip).toContainText("Hos ICA och Coop har varje butik sina egna kampanjer");
+
+  await tip.getByRole("button", { name: "Välj butiker" }).click();
+  const stores = page.getByRole("dialog", { name: "Mina butiker" });
+  await expect(stores).toBeVisible();
+  await stores.getByRole("button", { name: "Klar" }).click();
+  // Having seen where stores are chosen, the tip has done its job, for good.
+  await expect(tip).toBeHidden();
+  await page.reload();
+  await openDeals(page);
+  await expect(page.getByRole("button", { name: "+ Lägg till butik" })).toBeVisible();
+  await expect(tip).toBeHidden();
+});
+
 test("with no chain chosen there are no deals", async ({ page }) => {
   await openList(page);
   await add(page, "Kaffe");

@@ -1,12 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type MouseEvent, type PointerEvent } from "react";
 import type { ItemView } from "@/core/view";
-import { askForChooser, dismissHint, skipHints, useOpenHints } from "@/store/device";
+import { askForChooser, dismissHint, useOpenHints } from "@/store/device";
 import { PRIORITIES, tagStyle } from "@/core/types";
 import { CheckIcon, ChecklistIcon, ChevronDownIcon, FilterIcon, NowBadge, PencilIcon, PlusIcon, TrashIcon } from "../icons";
 import { DealBadge, DealExplorer, DealImage, dealSource, TagIcon } from "./deals";
+import { Hint } from "./Hint";
 import { ListMenu, type DialogKind } from "./dialogs";
 import {
   ItemEditor,
@@ -35,27 +36,6 @@ interface Gesture {
   y0: number;
   base: number;
   moving: boolean;
-}
-
-/** A tip shown once, where it applies. It can be closed, or all tips skipped. */
-function Hint({ onClose, children }: { onClose(): void; children: ReactNode }) {
-  return (
-    <aside aria-label="Tips" className="mt-2.5 rounded-[14px] bg-accent-soft px-3.5 py-2.5 text-[13px] text-accent-ink">
-      <div className="flex items-start gap-2">
-        <div className="min-w-0 flex-1">{children}</div>
-        <button
-          onClick={onClose}
-          aria-label="Stäng tipset"
-          className="-mt-1.5 -mr-2 flex size-8 flex-none items-center justify-center text-lg leading-none"
-        >
-          ×
-        </button>
-      </div>
-      <button onClick={skipHints} className="mt-1 text-xs underline underline-offset-2 opacity-80">
-        Visa inga fler tips
-      </button>
-    </aside>
-  );
 }
 
 function SwipeRow({

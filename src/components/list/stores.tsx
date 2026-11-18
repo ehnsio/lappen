@@ -2,7 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import { CHAIN_STORES, MAX_STORES, type StoreInfo, type StoreRef } from "@/core/types";
+import { dismissHint, useOpenHints } from "@/store/device";
 import { CheckIcon, PlusIcon, SearchIcon } from "../icons";
+import { Hint } from "./Hint";
 import { Sheet } from "./Sheet";
 
 /** What the store views need: the stores followed, and a way to follow or drop one. */
@@ -237,29 +239,46 @@ export function StorePicker({ choice, center, onClose }: { choice: StoreChoice; 
   );
 }
 
-/** "Mina butiker" as a row of chips: the stores followed, each opening the picker, and one to add more. */
+/**
+ * "Mina butiker" as a row of chips: the stores followed, each opening the picker, and one to
+ * add more. Until the picker has been opened once, a tip under the chips says that stores
+ * can be chosen: nothing else on the page gives that away.
+ */
 export function StoreChips({ choice, compact }: { choice: StoreChoice; compact: boolean }) {
   const [open, setOpen] = useState(false);
+  const tip = useOpenHints().has("stores");
+  const pick = () => {
+    dismissHint("stores");
+    setOpen(true);
+  };
   const size = compact ? "h-[26px] px-[9px] text-xs" : "h-[34px] px-3 text-[13px]";
   return (
-    <div className={`flex min-w-0 flex-wrap ${compact ? "gap-1" : "gap-1.5"}`}>
-      {choice.stores.map((s) => (
-        <button
-          key={s.id}
-          onClick={() => setOpen(true)}
-          aria-label={`${s.name}, ändra butiker`}
-          className={`max-w-[220px] truncate rounded-full border border-accent bg-accent-soft font-semibold text-accent-ink ${size}`}
-        >
-          {s.name}
+    <>
+      <div className={`flex min-w-0 flex-wrap ${compact ? "gap-1" : "gap-1.5"}`}>
+        {choice.stores.map((s) => (
+          <button
+            key={s.id}
+            onClick={pick}
+            aria-label={`${s.name}, ändra butiker`}
+            className={`max-w-[220px] truncate rounded-full border border-accent bg-accent-soft font-semibold text-accent-ink ${size}`}
+          >
+            {s.name}
+          </button>
+        ))}
+        <button onClick={pick} className={`flex-none rounded-full border border-dashed border-[#B9B9B2] font-medium text-ink-2 ${size}`}>
+          {choice.stores.length >= MAX_STORES ? "Ändra" : "+ Lägg till butik"}
         </button>
-      ))}
-      <button
-        onClick={() => setOpen(true)}
-        className={`flex-none rounded-full border border-dashed border-[#B9B9B2] font-medium text-ink-2 ${size}`}
-      >
-        {choice.stores.length >= MAX_STORES ? "Ändra" : "+ Lägg till butik"}
-      </button>
+      </div>
+      {tip && (
+        <Hint onClose={() => dismissHint("stores")} className="basis-full">
+          <strong>Välj era butiker.</strong> Hos ICA och Coop har varje butik sina egna kampanjer. Lidl och Willys Hemma finns
+          också att lägga till.{" "}
+          <button onClick={pick} className="font-semibold underline underline-offset-2">
+            Välj butiker
+          </button>
+        </Hint>
+      )}
       {open && <StorePicker choice={choice} center={compact} onClose={() => setOpen(false)} />}
-    </div>
+    </>
   );
 }

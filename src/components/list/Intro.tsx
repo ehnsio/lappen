@@ -125,25 +125,28 @@ function PinFilterArt() {
 
 function DishDealArt() {
   return (
-    <div className={`${card} w-[240px] pb-1.5`}>
-      <div className="flex items-center gap-1.5 px-3 pt-2.5">
-        <span className="rounded-full bg-[#FBEFD9] px-2 py-0.5 text-[11px] font-semibold text-[#8A4B00]">Tacos</span>
-        <span className="text-[10px] text-faint">1 av 3 avbockade</span>
+    <div className="flex w-[260px] flex-col gap-2">
+      <div className="flex gap-1.5">
+        <span className={`${chip} border-accent bg-accent-soft text-accent-ink`}>Willys</span>
+        <span className={`${chip} border-accent bg-accent-soft text-accent-ink`}>ICA Kungsholmen</span>
+        <span className={`${chip} border-dashed border-[#B9B9B2] text-ink-2`}>+ Butik</span>
       </div>
-      <div className={row}>
-        <span className={ring} />
-        <span className="flex-1 font-medium">Köttfärs</span>
-        <span className="rounded-md bg-[#FDEBD3] px-1.5 py-0.5 text-[10px] text-[#8A4B00]">
-          <strong>Willys</strong> 2 för 99 kr
-        </span>
-      </div>
-      <div className={row}>
-        <span className={ring} />
-        <span className="font-medium">Tortillabröd</span>
-      </div>
-      <div className={row}>
-        <Checked />
-        <span className="text-faint line-through">Salsa</span>
+      <div className={`${card} pb-1.5`}>
+        <div className="flex items-center gap-1.5 px-3 pt-2.5">
+          <span className="rounded-full bg-[#FBEFD9] px-2 py-0.5 text-[11px] font-semibold text-[#8A4B00]">Tacos</span>
+          <span className="text-[10px] text-faint">1 av 2 avbockade</span>
+        </div>
+        <div className={row}>
+          <span className={ring} />
+          <span className="flex-1 font-medium">Köttfärs</span>
+          <span className="rounded-md bg-[#FDEBD3] px-1.5 py-0.5 text-[10px] text-[#8A4B00]">
+            <strong>Willys</strong> 2 för 99 kr
+          </span>
+        </div>
+        <div className={row}>
+          <Checked />
+          <span className="text-faint line-through">Salsa</span>
+        </div>
       </div>
     </div>
   );
@@ -176,8 +179,8 @@ const SLIDES: { title: string; text: ReactNode; art: ReactNode }[] = [
     art: <PinFilterArt />,
   },
   {
-    title: "Rätter och kampanjer",
-    text: "Samla varor under en rätt, till exempel Tacos. Under Kampanjer ser ni veckans erbjudanden hos Willys, Hemköp, Lidl, ICA och Coop på det ni ska köpa.",
+    title: "Rätter och era butikers kampanjer",
+    text: "Samla varor under en rätt, till exempel Tacos. Under Kampanjer väljer ni era butiker och ser veckans erbjudanden där på det ni ska köpa. Willys, Hemköp och Lidl har samma kampanjer överallt; hos ICA och Coop väljer ni just er butik.",
     art: <DishDealArt />,
   },
 ];

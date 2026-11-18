@@ -156,7 +156,7 @@ export function newId(): string {
 }
 
 /** One-time tips shown in place the first time they are relevant. */
-export type HintId = "swipe" | "share";
+export type HintId = "swipe" | "share" | "stores";
 
 const HINTS_KEY = "lappen:hints";
 /** Stored in place of single ids when the person asked for no tips at all. */
@@ -185,7 +185,7 @@ export function useOpenHints(): ReadonlySet<HintId> {
   const raw = useSyncExternalStore(subscribe, readHints, () => "-");
   if (raw === "-" || raw === NO_HINTS) return new Set();
   const seen = raw.split(",");
-  return new Set((["swipe", "share"] as const).filter((id) => !seen.includes(id)));
+  return new Set((["swipe", "share", "stores"] as const).filter((id) => !seen.includes(id)));
 }
 
 /** The person did what the tip says, or closed it: do not show it again. */
