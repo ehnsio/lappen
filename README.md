@@ -31,7 +31,7 @@ Production uses Neon. `neon link` (or `neon deploy`) pulls `DATABASE_URL` into `
 | `pnpm deals:import ICA --limit=5 --local` | Read ICA stores' own offers pages with a browser (`pnpm exec playwright install chromium` once). Without `--limit` it reads all of them, about two hours |
 | `pnpm register:review Willys=offers.json` | Show how saved offers match the product register |
 | `pnpm db:generate` | Create a SQL migration from `src/db/schema.ts` |
-| `pnpm db:migrate` | Apply migrations to the database in `DATABASE_URL` |
+| `pnpm db:migrate` | Apply migrations to the database in `DATABASE_URL`. Production gets them by itself when they reach `main` (the Migrate database workflow) |
 
 ## Layout
 
