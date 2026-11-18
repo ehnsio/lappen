@@ -408,6 +408,8 @@ export function useListController(slug: string): ListController | null {
         // Which one of all the "Kaffe" was meant: the one shopping sees the same picture as in the offers.
         product: {
           chain: deal.chain,
+          storeId: deal.storeId,
+          store: stores.find((s) => s.id === deal.storeId)?.name ?? deal.chain,
           title: deal.title,
           brand: deal.brand,
           volume: deal.volume,

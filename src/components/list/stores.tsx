@@ -160,14 +160,14 @@ export function StorePicker({ choice, center, onClose }: { choice: StoreChoice; 
           </section>
         )}
 
-        <section aria-label="Hitta ICA-butik" className="flex flex-col gap-2">
-          <h3 className={sectionLabel}>Hitta din ICA-butik</h3>
-          <p className="-mt-1 text-[13px] text-muted">Varje ICA-butik har sina egna kampanjer.</p>
+        <section aria-label="Hitta butik" className="flex flex-col gap-2">
+          <h3 className={sectionLabel}>Hitta din ICA- eller Coop-butik</h3>
+          <p className="-mt-1 text-[13px] text-muted">Hos ICA och Coop har varje butik sina egna kampanjer.</p>
           <div className="flex gap-2">
             <div className="add-field flex h-12 min-w-0 flex-1 items-center gap-2 rounded-xl border-[1.5px] border-line bg-[#FBFBFA] px-3 transition-shadow">
               <SearchIcon size={17} className="flex-none text-muted" />
               <label htmlFor="store-search" className="sr-only">
-                Sök ICA-butik
+                Sök butik
               </label>
               <input
                 id="store-search"
@@ -202,7 +202,7 @@ export function StorePicker({ choice, center, onClose }: { choice: StoreChoice; 
             <>
               {found.length === 0 ? (
                 <p className="text-[13px] text-muted">
-                  {state === "near" ? "Hittade inga butiker i närheten." : `Ingen ICA-butik matchar ”${query.trim()}”.`}
+                  {state === "near" ? "Hittade inga butiker i närheten." : `Ingen butik matchar ”${query.trim()}”.`}
                 </p>
               ) : (
                 <ul aria-label={state === "near" ? "Butiker nära dig" : "Sökträffar"} className={group}>

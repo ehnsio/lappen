@@ -12,7 +12,11 @@ on:
         type: boolean
         default: true
       ica:
-        description: Also read every ICA store (about two hours)
+        description: Read every ICA store (about two hours)
+        type: boolean
+        default: true
+      coop:
+        description: Read every Coop store (about two hours)
         type: boolean
         default: true
 
@@ -54,5 +58,26 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm deals:import ICA
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+
+  # Coop's stores have their own offers too: each store's page is opened in a browser,
+  # about 700 pages, one every five seconds, and the offers the page gets are read.
+  # Coop's robots.txt leaves these pages open. The owner has chosen to include Coop.
+  # Remove this job if Coop asks.
+  coop:
+    if: github.event_name == 'schedule' || inputs.coop
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm deals:import Coop
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}

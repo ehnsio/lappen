@@ -265,7 +265,7 @@ test("an ICA store is found by name or nearby, and its offers join the list's", 
   let stores = await openStores(page);
   await expect(stores.getByRole("status")).toContainText("2 valda");
 
-  await stores.getByLabel("Sök ICA-butik").fill("kungsholmen");
+  await stores.getByLabel("Sök butik").fill("kungsholmen");
   const hits = stores.getByRole("list", { name: "Sökträffar" });
   await expect(hits.getByRole("button")).toHaveText([/ICA Kvantum Kungsholmen.*Storgatan 1, Stockholm/]);
   await hits.getByRole("button", { name: /Kungsholmen/ }).click();
@@ -274,15 +274,15 @@ test("an ICA store is found by name or nearby, and its offers join the list's", 
 
   // The store is one of "Mina butiker", and its offer on coffee shows next to the others.
   await expect(page.getByRole("button", { name: "ICA Kvantum Kungsholmen, ändra butiker" })).toBeVisible();
-  await expect(page.getByRole("button", { name: /^Visa Bryggkaffe mellanrost, ICA 39 kr\/st/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Visa Bryggkaffe mellanrost, ICA Kvantum Kungsholmen 39 kr\/st/ })).toBeVisible();
   await backToList(page);
   await expect(row(page, "Kaffe")).toContainText("+2");
 
-  // With one ICA store the chain says where; with two, the row names the store.
+  // A whole chain is named by the chain; an ICA store by its own name, since "ICA" does not say which.
   await expect(row(page, "Kaffe")).toContainText("Willys 2 för 89 kr");
   await page.getByRole("button", { name: "Ändra Kaffe" }).click();
   const offers = page.getByRole("dialog", { name: "Ändra vara" }).getByRole("list", { name: "Kampanjer på varan" });
-  await expect(offers.getByRole("button", { name: /^Visa Bryggkaffe mellanrost, ICA 39 kr/ })).toBeVisible();
+  await expect(offers.getByRole("button", { name: /^Visa Bryggkaffe mellanrost, ICA Kvantum Kungsholmen 39 kr/ })).toBeVisible();
   await page.keyboard.press("Escape");
 
   // Nearby: the device's place is sent rounded, and the answer comes with distances.
@@ -322,6 +322,16 @@ test("an ICA store is found by name or nearby, and its offers join the list's", 
   await openDeals(page);
   await expect(page.getByRole("button", { name: /, ändra butiker$/ })).toHaveCount(4);
   await expect(page.getByRole("button", { name: "+ Lägg till butik" })).toBeVisible();
+
+  // A product put on the list from a store's offers remembers which store it was.
+  const fromStore = page.getByRole("listitem").filter({ has: page.getByRole("button", { name: /^Visa Bryggkaffe mellanrost, ICA Nära Nummer 2/ }) });
+  await fromStore.getByRole("button", { name: "Lägg till Bryggkaffe mellanrost" }).click();
+  await backToList(page);
+  await expect(row(page, "Bryggkaffe mellanrost")).toContainText("ICA Nummer 2 35 kr/st");
+  await page.getByRole("button", { name: "Ändra Bryggkaffe mellanrost" }).click();
+  await expect(page.getByRole("dialog", { name: "Ändra vara" }).getByRole("group", { name: "Vald produkt" })).toContainText(
+    "ICA Nära Nummer 2 · 35 kr/st",
+  );
 });
 
 test("choosing Kampanj and a dish shows both groups", async ({ page }) => {

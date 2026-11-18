@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import type { Deal, StoreRef } from "@/core/types";
+import { CHAIN_STORES, type Deal, type StoreRef } from "@/core/types";
 import { exploreDeals, type DealRow, type DealScope, type ForYouGroup } from "@/core/view";
 import { CheckIcon, PlusIcon, SearchIcon } from "../icons";
 import { Sheet } from "./Sheet";
@@ -57,11 +57,11 @@ export const shortStoreName = (name: string) =>
   name.replace(/\s+(Maxi|Kvantum|Supermarket|Nära|Stormarknad|To ?Go)(?=\s|$)/gi, "").replace(/\s+/g, " ").trim() || name;
 
 /**
- * Where an offer is. The chain is enough, and short, until the list follows two stores of
- * the same chain: then only the store's name tells them apart.
+ * Where an offer is. For a chain followed as a whole that is the chain. For chains whose
+ * stores each have their own offers it is the store: "ICA" alone does not say which ICA.
  */
 export function whereIs(deal: Deal, stores: readonly StoreRef[], short = false): string {
-  if (stores.filter((s) => s.chain === deal.chain).length < 2) return deal.chain;
+  if (CHAIN_STORES.some((s) => s.id === deal.storeId)) return deal.chain;
   const name = stores.find((s) => s.id === deal.storeId)?.name;
   return name ? (short ? shortStoreName(name) : name) : deal.chain;
 }

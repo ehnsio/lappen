@@ -15,6 +15,9 @@ export interface Bought {
  */
 export interface WantedProduct {
   chain: string;
+  /** The store it was picked in, and its name: "ICA Kvantum Kungsholmen". Missing on items picked before stores could be chosen. */
+  storeId?: string;
+  store?: string;
   title: string;
   brand: string | null;
   volume: string | null;

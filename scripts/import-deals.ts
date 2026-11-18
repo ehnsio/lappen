@@ -10,12 +10,15 @@
  *   pnpm deals:import ICA                    every ICA store, one page each: about two hours
  *   pnpm deals:import ICA --limit=5          only the first five stores
  *   pnpm deals:import ICA --only=ica-kvantum-kungsholmen-1004599
+ *   pnpm deals:import Coop                   every Coop store, one page each: about two hours
+ *   pnpm deals:import Coop --limit=5         only the first five stores
+ *   pnpm deals:import Coop --only=coop-finn-malmgren
  *
  * Willys and Hemköp: their robots.txt asks for visits between 04:00 and 08:45 UTC and ten
  * seconds between requests. The weekly workflow runs inside that window; this script
  * makes one request per chain and waits between chains.
  *
- * ICA: its site answers browsers only, so its pages are opened in one
+ * ICA and Coop: each store has its own offers page, and the pages are opened in a browser
  * (`pnpm exec playwright install chromium` once), with a pause between stores.
  */
 import { readFile } from "node:fs/promises";
@@ -24,6 +27,7 @@ import { CHAIN_STORES, CHAINS, type Chain } from "@/core/types";
 import type { Db } from "@/db";
 import { offersUrl, parseOffers } from "@/scraper/axfood";
 import { ICA_SITEMAP, icaOffersUrl, icaStorePaths, parseIcaOffers, parseIcaStore } from "@/scraper/ica";
+import { COOP_STORES_PAGE, coopStoreUrl, isCoopOffers, isCoopStoreList, parseCoopOffers, parseCoopStores } from "@/scraper/coop";
 import { importDeals, saveStore, stockholmDate, tallyUnmatched } from "@/server/deals";
 
 config({ path: ".env.local", quiet: true });
@@ -33,6 +37,10 @@ const CRAWL_DELAY_MS = 10_000;
 const ICA_DELAY_MS = 5_000;
 /** This many stores in a row failing means ICA is not answering: stop instead of knocking 1,300 times. */
 const ICA_GIVE_UP_AFTER = 15;
+/** Between two Coop stores. */
+const COOP_DELAY_MS = 5_000;
+/** How long a Coop store's page gets to ask for its offers. Those that have any ask within a few seconds. */
+const COOP_OFFERS_WAIT_MS = 12_000;
 
 const args = process.argv.slice(2);
 const flags = new Map(
@@ -155,6 +163,84 @@ async function importIca(db: Db | null, file?: string) {
   if (failed > Math.max(3, stores / 10)) throw new Error("ICA: too many stores failed");
 }
 
+/**
+ * Every Coop store's page, one after the other, in a browser as it is. A store's page
+ * asks Coop for the store's offers; that answer is what is read. Pictures and fonts are
+ * not fetched. A store whose page asks for no offers has none on the web, and is left as
+ * it was; a store that fails keeps the offers it had.
+ */
+async function importCoop(db: Db | null) {
+  const unmatchedTitles = new Set<string>();
+  let read = 0;
+  let offersTotal = 0;
+  let matched = 0;
+  let without = 0;
+  let failed = 0;
+
+  const { chromium } = await import("@playwright/test");
+  const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined });
+  try {
+    const page = await browser.newPage({ locale: "sv-SE" });
+    await page.route("**/*", (route) =>
+      ["image", "font", "media"].includes(route.request().resourceType()) ? route.abort() : route.continue(),
+    );
+
+    const list = page.waitForResponse((r) => isCoopStoreList(r.url()) && r.ok(), { timeout: 45_000 });
+    await page.goto(COOP_STORES_PAGE, { waitUntil: "domcontentloaded", timeout: 45_000 });
+    let stores = parseCoopStores(await (await list).json());
+    if (stores.length === 0) throw new Error("Coop: no stores in the store list");
+    const only = flags.get("--only")?.split(",").filter(Boolean);
+    if (only) stores = stores.filter((s) => only.some((o) => s.path.includes(`/${o}/`)));
+    const limit = Number(flags.get("--limit") || 0);
+    if (limit > 0) stores = stores.slice(0, limit);
+    console.log(`Coop: ${stores.length} stores to read`);
+
+    let inARow = 0;
+    for (const [i, store] of stores.entries()) {
+      await wait(COOP_DELAY_MS);
+      try {
+        const ledger = store.id.replace("coop-", "");
+        const asked = page
+          .waitForResponse((r) => isCoopOffers(r.url()) && r.url().includes(`/${ledger}?`), { timeout: COOP_OFFERS_WAIT_MS })
+          .catch(() => null);
+        const res = await page.goto(coopStoreUrl(store.path), { waitUntil: "domcontentloaded", timeout: 45_000 });
+        if (!res?.ok()) throw new Error(`HTTP ${res?.status()}`);
+        const answer = await asked;
+        inARow = 0;
+        if (!answer) {
+          without++;
+          if (stores.length <= 20) console.log(`  ${i + 1}/${stores.length} ${store.name}, ${store.city ?? "?"}: no offers on its page`);
+          continue;
+        }
+        if (!answer.ok()) throw new Error(`offers: HTTP ${answer.status()}`);
+        const offers = parseCoopOffers(await answer.json());
+        const summary = await importDeals(db!, store.id, offers, { write: !dryRun, allowEmpty: true });
+        if (!dryRun) await saveStore(db!, store);
+        read++;
+        offersTotal += summary.offers;
+        matched += summary.matched;
+        summary.unmatchedTitles.forEach((t) => unmatchedTitles.add(t));
+        if (stores.length <= 20 || (i + 1) % 50 === 0) {
+          console.log(`  ${i + 1}/${stores.length} ${store.name}, ${store.city ?? "?"}: ${summary.offers} offers`);
+        }
+      } catch (e) {
+        failed++;
+        console.error(`  ${store.path}: ${e instanceof Error ? e.message.split("\n")[0] : e}`);
+        if (++inARow >= ICA_GIVE_UP_AFTER) throw new Error(`Coop: ${inARow} stores in a row failed, giving up`);
+      }
+    }
+  } finally {
+    await browser.close();
+  }
+
+  if (!dryRun) await tallyUnmatched(db!, unmatchedTitles);
+  console.log(
+    `Coop: ${read} stores, ${offersTotal} offers, ${matched} matched to the register, ${without} stores without offers on their page, ${failed} failed${dryRun ? " (dry run, nothing stored)" : ""}`,
+  );
+  if (read === 0) throw new Error("Coop: no store had any offers, which is not believable");
+  if (failed > Math.max(3, read / 10)) throw new Error("Coop: too many stores failed");
+}
+
 async function main() {
   if (targets.length === 0) throw new Error("Name at least one chain, e.g. `pnpm deals:import Willys`.");
   if (!dryRun && !process.env.DATABASE_URL && !flags.has("--local")) {
@@ -165,9 +251,10 @@ async function main() {
   let failed = false;
 
   for (const [i, { chain, file }] of targets.entries()) {
-    if (i > 0 && !file && chain !== "ICA") await wait(CRAWL_DELAY_MS);
+    if (i > 0 && !file && chain !== "ICA" && chain !== "Coop") await wait(CRAWL_DELAY_MS);
     try {
-      if (chain === "ICA") await importIca(database, file);
+      if (chain === "Coop") await importCoop(database);
+      else if (chain === "ICA") await importIca(database, file);
       else await importChain(database, chain, file);
     } catch (e) {
       failed = true;

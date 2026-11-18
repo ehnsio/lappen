@@ -424,6 +424,19 @@ describe("deals", () => {
       expect(titles).not.toContain("Kaffe annan ICA");
     });
 
+    it("shows the offer in the very store a product was picked in", () => {
+      const both = [ica(1), ica(2)].reduce((st, store) => applyOp(st, { type: "setStore", store, on: true }), s);
+      const offers = [
+        { ...deal("ICA", "kaffe", "Mellanrost", "39 kr/st"), storeId: "ica-1" },
+        { ...deal("ICA", "kaffe", "Mellanrost", "35 kr/st"), storeId: "ica-2" },
+      ];
+      const product = { chain: "ICA", storeId: "ica-2", store: "ICA Nära 2", title: "Mellanrost", brand: null, volume: null, image: null };
+      const picked = applyOp(both, { type: "putItems", items: [{ ...item("9", "Mellanrost"), product }] });
+      const view = buildView(picked, NO_FILTERS, matcher, offers).departments.flatMap((d) => d.items).find((v) => v.item.id === "9")!;
+      expect(view.pickedDeal?.offer).toBe("35 kr/st");
+      expect(view.deals[0].storeId).toBe("ica-2");
+    });
+
     it("stops at five, and adding one twice changes nothing", () => {
       let state = s;
       for (const n of [1, 2, 3, 4, 5]) state = applyOp(state, { type: "setStore", store: ica(n), on: true });

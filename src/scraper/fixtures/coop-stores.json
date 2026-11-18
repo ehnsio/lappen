@@ -1,0 +1,41 @@
+[
+ {
+  "storeId": 598,
+  "ledgerAccountNumber": "196183",
+  "name": "Coop Krylbo",
+  "address": "Järnvägsgatan 16",
+  "phone": "010-7412170",
+  "openingHoursToday": "8-20",
+  "latitude": 60.1307271,
+  "longitude": 16.213442,
+  "url": "/butiker-erbjudanden/coop/coop-krylbo/",
+  "city": "Krylbo",
+  "postalCode": "77571"
+ },
+ {
+  "storeId": 1437,
+  "ledgerAccountNumber": "231400",
+  "name": "Stora Coop Ersboda",
+  "address": "Formvägen 4",
+  "phone": "090-104200",
+  "openingHoursToday": "7-22",
+  "latitude": 63.8510454,
+  "longitude": 20.2995939,
+  "url": "/butiker-erbjudanden/stora-coop/stora-coop-ersboda/",
+  "city": "Umeå",
+  "postalCode": "90621"
+ },
+ {
+  "storeId": 55,
+  "ledgerAccountNumber": "016034",
+  "name": "Coop Finn Malmgren",
+  "address": "Finn Malmgrens Väg 11",
+  "phone": "010-7417910",
+  "openingHoursToday": "7-22",
+  "latitude": 59.2954177,
+  "longitude": 18.1011712,
+  "url": "/butiker-erbjudanden/coop/coop-finn-malmgren/",
+  "city": "Johanneshov",
+  "postalCode": "12138"
+ }
+]

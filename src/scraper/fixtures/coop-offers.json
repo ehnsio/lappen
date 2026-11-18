@@ -1,0 +1,1064 @@
+{
+ "sortingGroups": [
+  {
+   "name": "Alla",
+   "id": "alla",
+   "offerAmount": 10,
+   "offers": [
+    {
+     "id": "1041-45460-1091407",
+     "weekNumber": 47,
+     "campaignStartDate": "2026-11-16T00:00:00",
+     "campaignEndDate": "2026-11-22T23:59:59",
+     "externalId": "2340375300007",
+     "viingxCampaignId": "85c35869-a723-4f93-9854-3296400ea274",
+     "storeLedgerAccountNumber": "016034",
+     "channelCodes": [
+      "DR",
+      "FS"
+     ],
+     "roleDescriptions": [
+      "FS",
+      "MF"
+     ],
+     "categoryTeam": {
+      "name": "Ost"
+     },
+     "categoryGroup": "Färsk",
+     "eagId": 45460,
+     "priceInformation": {
+      "discountValue": 75,
+      "isMemberPrice": true,
+      "isItemPriceDiscount": true,
+      "unit": "kg",
+      "dealType": "styckpris",
+      "termStyle": "Discount Price",
+      "quantity": 1
+     },
+     "content": {
+      "title": "Hushållsost",
+      "brand": "Arla",
+      "description": "Fetthalt 17-26%. Välj mellan olika sorter. Gäller ej Götene hushållsost 26% 500g.",
+      "imageUrl": "//res.cloudinary.com/coopsverige/image/upload/v1759604548/cloud/533441.png",
+      "amountInformation": "Ca 500-2200 g.",
+      "limitations": [
+       "0"
+      ],
+      "weightVolume": "2200",
+      "netContentUnit": "Gram",
+      "onlineProductName": "Hushållsost",
+      "parentTitle": "Hushållsost",
+      "parentAmountInformation": "Ca 500-2200 g."
+     },
+     "clusterInteriorOffers": [
+      {
+       "id": "1041-45460-1153751",
+       "weekNumber": 47,
+       "campaignStartDate": "2026-11-16T00:00:00",
+       "campaignEndDate": "2026-11-22T23:59:59",
+       "externalId": "2340420400003",
+       "viingxCampaignId": "85c35869-a723-4f93-9854-3296400ea274",
+       "storeLedgerAccountNumber": "016034",
+       "channelCodes": [
+        "DR",
+        "FS"
+       ],
+       "roleDescriptions": [
+        "FS",
+        "MF"
+       ],
+       "categoryTeam": {
+        "name": "Ost"
+       },
+       "categoryGroup": "Färsk",
+       "eagId": 45460,
+       "priceInformation": {
+        "discountValue": 75,
+        "isMemberPrice": true,
+        "isItemPriceDiscount": true,
+        "unit": "kg",
+        "dealType": "styckpris",
+        "termStyle": "Discount Price",
+        "quantity": 1
+       },
+       "content": {
+        "title": "Götene Hushållsost",
+        "brand": "Arla",
+        "description": "Fetthalt 17-26%. Välj mellan olika sorter. Gäller ej Götene hushållsost 26% 500g.",
+        "imageUrl": "//res.cloudinary.com/coopsverige/image/upload/v1759604548/cloud/533441.png",
+        "amountInformation": "1200 Gram",
+        "limitations": [
+         "0"
+        ],
+        "weightVolume": "1200",
+        "netContentUnit": "Gram",
+        "onlineProductName": "Götene Hushållsost",
+        "parentTitle": "Hushållsost",
+        "parentAmountInformation": "Ca 500-2200 g."
+       },
+       "otherLogos": [],
+       "unifiedSplash": {
+        "value": "75",
+        "decimal": "00",
+        "unit": "kg",
+        "tag": "Medlemspris"
+       },
+       "clusterInteriorOffers": []
+      }
+     ],
+     "otherLogos": [],
+     "unifiedSplash": {
+      "value": "75",
+      "decimal": "00",
+      "unit": "kg",
+      "tag": "Medlemspris"
+     }
+    },
+    {
+     "id": "1041-37632-1049220",
+     "weekNumber": 47,
+     "campaignStartDate": "2026-11-16T00:00:00",
+     "campaignEndDate": "2026-11-22T23:59:59",
+     "externalId": "2385912200006",
+     "viingxCampaignId": "805ee1f2-cf1f-4462-9b30-205fc2036792",
+     "storeLedgerAccountNumber": "016034",
+     "channelCodes": [
+      "DR",
+      "FS"
+     ],
+     "roleDescriptions": [
+      "FS",
+      "MF"
+     ],
+     "categoryTeam": {
+      "name": "Färskt Protein"
+     },
+     "categoryGroup": "Färsk",
+     "eagId": 37632,
+     "priceInformation": {
+      "discountValue": 79.9,
+      "isMemberPrice": true,
+      "isItemPriceDiscount": true,
+      "unit": "kg",
+      "dealType": "styckpris",
+      "termStyle": "Discount Price",
+      "quantity": 1
+     },
+     "content": {
+      "title": "Färsk fläskfilé",
+      "brand": "Danmark/Danish Crown",
+      "description": "Kyld. I bit. ",
+      "imageUrl": "//res.cloudinary.com/coopsverige/image/upload/v1651671893/cloud/251579.png",
+      "amountInformation": "Ca 590 g.",
+      "limitations": [
+       "0"
+      ],
+      "dealOfferLimitText": "Max 3 st/hushåll.",
+      "weightVolume": "590",
+      "netContentUnit": "Gram",
+      "onlineProductName": "Fläskfilé",
+      "parentTitle": "Färsk fläskfilé",
+      "parentAmountInformation": "Ca 590 g."
+     },
+     "clusterInteriorOffers": [],
+     "otherLogos": [],
+     "unifiedSplash": {
+      "value": "79",
+      "decimal": "90",
+      "unit": "kg",
+      "tag": "Medlemspris"
+     }
+    },
+    {
+     "id": "1041-44619-1092268",
+     "weekNumber": 47,
+     "campaignStartDate": "2026-11-16T00:00:00",
+     "campaignEndDate": "2026-11-22T23:59:59",
+     "externalId": "7310350118342",
+     "viingxCampaignId": "6cc1deb3-56e0-4c69-a153-1326d7f089f7",
+     "storeLedgerAccountNumber": "016034",
+     "channelCodes": [
+      "BA",
+      "DR",
+      "FS",
+      "FÖRSTA KÖP"
+     ],
+     "roleDescriptions": [
+      "GV",
+      "FS",
+      "MP",
+      "XP"
+     ],
+     "categoryTeam": {
+      "name": "Konfektyr"
+     },
+     "categoryGroup": "Kolonial",
+     "eagId": 44619,
+     "priceInformation": {
+      "discountValue": 15,
+      "minimumAmount": 2,
+      "unit": "st",
+      "dealType": "pris",
+      "termStyle": "Discount Price",
+      "quantity": 2
+     },
+     "content": {
+      "title": "Kexchoklad",
+      "brand": "Cloetta",
+      "imageUrl": "//res.cloudinary.com/coopsverige/image/upload/v1657117641/cloud/255294.png",
+      "amountInformation": "60 g.",
+      "comparativePriceText": "125kr/kg.",
+      "formattedComparativePriceText": "125kr/kg.",
+      "limitations": [
+       "0"
+      ],
+      "enrichedComparisonPrice": "125kr/kg.",
+      "weightVolume": "60",
+      "netContentUnit": "Gram",
+      "onlineProductName": "Kexchoklad",
+      "parentTitle": "Kexchoklad",
+      "parentAmountInformation": "60 g."
+     },
+     "clusterInteriorOffers": [],
+     "otherLogos": [],
+     "unifiedSplash": {
+      "prefix": "2 för",
+      "value": "15:-"
+     }
+    },
+    {
+     "id": "1041-44496-1062308",
+     "weekNumber": 47,
+     "campaignStartDate": "2026-11-16T00:00:00",
+     "campaignEndDate": "2026-11-22T23:59:59",
+     "externalId": "6414301028184",
+     "viingxCampaignId": "101a3e5d-30e6-4c22-8b23-2ac2b3568717",
+     "storeLedgerAccountNumber": "016034",
+     "channelCodes": [
+      "DR",
+      "FS"
+     ],
+     "roleDescriptions": [
+      "FS",
+      "MF",
+      "MP"
+     ],
+     "categoryTeam": {
+      "name": "Hemmet"
+     },
+     "categoryGroup": "Kolonial",
+     "eagId": 44496,
+     "priceInformation": {
+      "discountValue": 100,
+      "isMemberPrice": true,
+      "minimumAmount": 3,
+      "unit": "st",
+      "dealType": "pris",
+      "termStyle": "Discount Price",
+      "quantity": 3
+     },
+     "content": {
+      "title": "Toalettpapper 6-pack",
+      "brand": "Serla",
+      "imageUrl": "//res.cloudinary.com/coopsverige/image/upload/v1733394062/cloud/414034.png",
+      "amountInformation": "996 g.",
+      "comparativePriceText": "33,47/kg.",
+      "formattedComparativePriceText": "33,47/kg.",
+      "limitations": [
+       "0"
+      ],
+      "enrichedComparisonPrice": "33,47/kg.",
+      "weightVolume": "996",
+      "netContentUnit": "Gram",
+      "onlineProductName": "Toalettpapper 6-pack",
+      "parentTitle": "Toalettpapper 6-pack",
+      "parentAmountInformation": "996 g."
+     },
+     "clusterInteriorOffers": [],
+     "otherLogos": [],
+     "unifiedSplash": {
+      "prefix": "3 för",
+      "value": "100:-",
+      "tag": "Medlemspris"
+     }
+    },
+    {
+     "id": "1041-45573-1061400",
+     "weekNumber": 47,
+     "campaignStartDate": "2026-11-16T00:00:00",
+     "campaignEndDate": "2026-11-22T23:59:59",
+     "externalId": "3504182920790",
+     "viingxCampaignId": "2dcff9db-af04-4908-bf38-9f6bb6a16448",
+     "storeLedgerAccountNumber": "016034",
+     "channelCodes": [
+      "DR",
+      "FS",
+      "TV",
+      "TOSÖ"
+     ],
+     "roleDescriptions": [
+      "FS",
+      "MF"
+     ],
+     "categoryTeam": {
+      "name": "Frukt/Grönt/Blommor"
+     },
+     "categoryGroup": "Färsk",
+     "eagId": 45573,
+     "priceInformation": {
+      "discountValue": 29,
+      "isMemberPrice": true,
+      "isItemPriceDiscount": true,
+      "unit": "st",
+      "dealType": "styckpris",
+      "termStyle": "Discount Price",
+      "quantity": 1
+     },
+     "content": {
+      "title": "Snacktomater",
+      "brand": "Spanien/Marocko/Coop",
+      "description": "Klass 1. ",
+      "imageUrl": "//res.cloudinary.com/coopsverige/image/upload/v1727181886/cloud/388638.png",
+      "amountInformation": "400 g.",
+      "comparativePriceText": "72,50/kg.",
+      "formattedComparativePriceText": "72,50/kg.",
+      "limitations": [
+       "0"
+      ],
+      "enrichedComparisonPrice": "72,50/kg.",
+      "weightVolume": "400",
+      "netContentUnit": "Gram",
+      "onlineProductName": "Tomat Babyplommon",
+      "parentTitle": "Snacktomater",
+      "parentAmountInformation": "400 g."
+     },
+     "clusterInteriorOffers": [
+      {
+       "id": "1041-45573-1061400",
+       "weekNumber": 47,
+       "campaignStartDate": "2026-11-16T00:00:00",
+       "campaignEndDate": "2026-11-22T23:59:59",
+       "externalId": "3504182920790",
+       "viingxCampaignId": "2dcff9db-af04-4908-bf38-9f6bb6a16448",
+       "storeLedgerAccountNumber": "016034",
+       "channelCodes": [
+        "DR",
+        "FS",
+        "TV",
+        "TOSÖ"
+       ],
+       "roleDescriptions": [
+        "FS",
+        "MF"
+       ],
+       "categoryTeam": {
+        "name": "Frukt/Grönt/Blommor"
+       },
+       "categoryGroup": "Färsk",
+       "eagId": 45573,
+       "priceInformation": {
+        "discountValue": 29,
+        "isMemberPrice": true,
+        "isItemPriceDiscount": true,
+        "unit": "st",
+        "dealType": "styckpris",
+        "termStyle": "Discount Price",
+        "quantity": 1
+       },
+       "content": {
+        "title": "Tomat Babyplommon",
+        "brand": "Spanien/Marocko/Coop",
+        "description": "Klass 1. ",
+        "imageUrl": "//res.cloudinary.com/coopsverige/image/upload/v1652182305/cloud/251863.png",
+        "amountInformation": "400 Gram",
+        "comparativePriceText": "72,50/kg.",
+        "formattedComparativePriceText": "72,50/kg.",
+        "limitations": [
+         "0"
+        ],
+        "enrichedComparisonPrice": "72,50/kg.",
+        "weightVolume": "400",
+        "netContentUnit": "Gram",
+        "onlineProductName": "Tomat Babyplommon",
+        "parentTitle": "Snacktomater",
+        "parentAmountInformation": "400 g."
+       },
+       "otherLogos": [],
+       "unifiedSplash": {
+        "value": "29:-",
+        "tag": "Medlemspris"
+       },
+       "clusterInteriorOffers": []
+      }
+     ],
+     "otherLogos": [],
+     "unifiedSplash": {
+      "value": "29:-",
+      "tag": "Medlemspris"
+     }
+    },
+    {
+     "id": "1041-37960-1090765",
+     "weekNumber": 47,
+     "campaignStartDate": "2026-11-16T00:00:00",
+     "campaignEndDate": "2026-11-22T23:59:59",
+     "externalId": "2317218000004",
+     "viingxCampaignId": "1bd6ec34-103d-493f-9105-bb27e6d6967f",
+     "storeLedgerAccountNumber": "016034",
+     "channelCodes": [
+      "DR",
+      "FS"
+     ],
+     "roleDescriptions": [
+      "FS",
+      "MF"
+     ],
+     "categoryTeam": {
+      "name": "Färskt Protein"
+     },
+     "categoryGroup": "Färsk",
+     "eagId": 37960,
+     "priceInformation": {
+      "discountValue": 44.9,
+      "isMemberPrice": true,
+      "isItemPriceDiscount": true,
+      "unit": "kg",
+      "dealType": "styckpris",
+      "termStyle": "Discount Price",
+      "quantity": 1
+     },
+     "content": {
+      "title": "Kokt julskinka",
+      "brand": "Sverige/Xtra",
+      "description": "Kyld. ",
+      "imageUrl": "//res.cloudinary.com/coopsverige/image/upload/v1667210134/cloud/264426.png",
+      "amountInformation": "Ca 1800-3200 g.",
+      "limitations": [
+       "0"
+      ],
+      "dealOfferLimitText": "Max 2 st/hushåll.",
+      "weightVolume": "3200",
+      "netContentUnit": "Gram",
+      "onlineProductName": "Julskinka Kokt",
+      "parentTitle": "Kokt julskinka",
+      "parentAmountInformation": "Ca 1800-3200 g."
+     },
+     "clusterInteriorOffers": [
+      {
+       "id": "1041-37960-1055226",
+       "weekNumber": 47,
+       "campaignStartDate": "2026-11-16T00:00:00",
+       "campaignEndDate": "2026-11-22T23:59:59",
+       "externalId": "2317250900003",
+       "viingxCampaignId": "1bd6ec34-103d-493f-9105-bb27e6d6967f",
+       "storeLedgerAccountNumber": "016034",
+       "channelCodes": [
+        "DR",
+        "FS"
+       ],
+       "roleDescriptions": [
+        "FS",
+        "MF"
+       ],
+       "categoryTeam": {
+        "name": "Färskt Protein"
+       },
+       "categoryGroup": "Färsk",
+       "eagId": 37960,
+       "priceInformation": {
+        "discountValue": 44.9,
+        "isMemberPrice": true,
+        "isItemPriceDiscount": true,
+        "unit": "kg",
+        "dealType": "styckpris",
+        "termStyle": "Discount Price",
+        "quantity": 1
+       },
+       "content": {
+        "title": "Julskinka Kokt",
+        "brand": "Sverige/Xtra",
+        "description": "Kyld. ",
+        "imageUrl": "//res.cloudinary.com/coopsverige/image/upload/v1667210134/cloud/264426.png",
+        "amountInformation": "1800 Gram",
+        "limitations": [
+         "0"
+        ],
+        "dealOfferLimitText": "Max 2 st/hushåll.",
+        "weightVolume": "1800",
+        "netContentUnit": "Gram",
+        "onlineProductName": "Julskinka Kokt",
+        "parentTitle": "Kokt julskinka",
+        "parentAmountInformation": "Ca 1800-3200 g."
+       },
+       "otherLogos": [],
+       "unifiedSplash": {
+        "value": "44",
+        "decimal": "90",
+        "unit": "kg",
+        "tag": "Medlemspris"
+       },
+       "clusterInteriorOffers": []
+      }
+     ],
+     "otherLogos": [],
+     "unifiedSplash": {
+      "value": "44",
+      "decimal": "90",
+      "unit": "kg",
+      "tag": "Medlemspris"
+     }
+    },
+    {
+     "id": "1041-45462-1140236",
+     "weekNumber": 47,
+     "campaignStartDate": "2026-11-16T00:00:00",
+     "campaignEndDate": "2026-11-22T23:59:59",
+     "externalId": "6408432000928",
+     "viingxCampaignId": "8bb73bd0-81af-4249-a207-f4b8a3ad16ca",
+     "storeLedgerAccountNumber": "016034",
+     "channelCodes": [
+      "DR",
+      "TV",
+      "BS"
+     ],
+     "roleDescriptions": [
+      "BS",
+      "MF"
+     ],
+     "categoryTeam": {
+      "name": "Mejeri"
+     },
+     "categoryGroup": "Färsk",
+     "eagId": 45462,
+     "priceInformation": {
+      "discountValue": 19,
+      "isMemberPrice": true,
+      "isItemPriceDiscount": true,
+      "unit": "st",
+      "dealType": "styckpris",
+      "termStyle": "Discount Price",
+      "quantity": 1
+     },
+     "content": {
+      "title": "Vaniljyoghurt",
+      "brand": "Valio",
+      "description": "Kyld. Fetthalt 2,1-2,2%. Välj mellan olika sorter. Gäller ej YO-ghurt eller laktosfri.",
+      "imageUrl": "//res.cloudinary.com/coopsverige/image/upload/v1652712421/cloud/200626.png",
+      "amountInformation": "1000 g.",
+      "limitations": [
+       "0"
+      ],
+      "weightVolume": "1000",
+      "netContentUnit": "Gram",
+      "onlineProductName": "Vaniljyoghurt Banan 2,2%",
+      "parentTitle": "Vaniljyoghurt",
+      "parentAmountInformation": "1000 g."
+     },
+     "clusterInteriorOffers": [
+      {
+       "id": "1041-45462-1010187",
+       "weekNumber": 47,
+       "campaignStartDate": "2026-11-16T00:00:00",
+       "campaignEndDate": "2026-11-22T23:59:59",
+       "externalId": "6408432106651",
+       "viingxCampaignId": "8bb73bd0-81af-4249-a207-f4b8a3ad16ca",
+       "storeLedgerAccountNumber": "016034",
+       "channelCodes": [
+        "DR",
+        "TV",
+        "BS"
+       ],
+       "roleDescriptions": [
+        "BS",
+        "MF"
+       ],
+       "categoryTeam": {
+        "name": "Mejeri"
+       },
+       "categoryGroup": "Färsk",
+       "eagId": 45462,
+       "priceInformation": {
+        "discountValue": 19,
+        "isMemberPrice": true,
+        "isItemPriceDiscount": true,
+        "unit": "st",
+        "dealType": "styckpris",
+        "termStyle": "Discount Price",
+        "quantity": 1
+       },
+       "content": {
+        "title": "Yoghurt Vanilj & jordgubb 2,1%",
+        "brand": "Valio",
+        "description": "Kyld. Fetthalt 2,1-2,2%. Välj mellan olika sorter. Gäller ej YO-ghurt eller laktosfri.",
+        "imageUrl": "//res.cloudinary.com/coopsverige/image/upload/v1589539587/399890.png",
+        "amountInformation": "1000 Gram",
+        "limitations": [
+         "0"
+        ],
+        "weightVolume": "1000",
+        "netContentUnit": "Gram",
+        "onlineProductName": "Yoghurt Vanilj & jordgubb 2,1%",
+        "parentTitle": "Vaniljyoghurt",
+        "parentAmountInformation": "1000 g."
+       },
+       "otherLogos": [],
+       "unifiedSplash": {
+        "value": "19:-",
+        "tag": "Medlemspris"
+       },
+       "clusterInteriorOffers": []
+      }
+     ],
+     "otherLogos": [],
+     "unifiedSplash": {
+      "value": "19:-",
+      "tag": "Medlemspris"
+     }
+    },
+    {
+     "id": "1384-45278-1000987",
+     "weekNumber": 47,
+     "campaignStartDate": "2026-11-16T00:00:00",
+     "campaignEndDate": "2026-11-22T23:59:59",
+     "externalId": "7310100690395",
+     "viingxCampaignId": "91532f61-ad44-4f23-99aa-3afa236b3732",
+     "storeLedgerAccountNumber": "163400",
+     "channelCodes": [
+      "DR",
+      "IB"
+     ],
+     "roleDescriptions": [
+      "MP",
+      "XP"
+     ],
+     "categoryTeam": {
+      "name": "Barnet"
+     },
+     "categoryGroup": "Kolonial",
+     "eagId": 45278,
+     "priceInformation": {
+      "dealType": "Ladder Deal",
+      "termStyle": "Ladder Deal",
+      "steps": [
+       {
+        "discountValue": 55,
+        "quantity": 5,
+        "unit": "st",
+        "comparisonPrice": "Jfr-pris vid köp av 5: 91,67/kg",
+        "dealType": "pris"
+       },
+       {
+        "discountValue": 100,
+        "quantity": 10,
+        "unit": "st",
+        "comparisonPrice": "Jfr-pris vid köp av 10: 83,33/kg",
+        "dealType": "pris"
+       }
+      ]
+     },
+     "content": {
+      "title": "Grötklämmis",
+      "brand": "Semper",
+      "description": "Välj mellan olika sorter.",
+      "imageUrl": "//res.cloudinary.com/coopsverige/image/upload/v1758135270/cloud/517594.png",
+      "amountInformation": "120 g.",
+      "limitations": [
+       "0"
+      ],
+      "weightVolume": "120",
+      "netContentUnit": "Gram",
+      "onlineProductName": "Grötklämmis Mango Banan & Äpple 6 mån",
+      "parentTitle": "Grötklämmis",
+      "parentAmountInformation": "120 g."
+     },
+     "clusterInteriorOffers": [
+      {
+       "id": "1384-45278-1001026",
+       "weekNumber": 47,
+       "campaignStartDate": "2026-11-16T00:00:00",
+       "campaignEndDate": "2026-11-22T23:59:59",
+       "externalId": "7310100690470",
+       "viingxCampaignId": "91532f61-ad44-4f23-99aa-3afa236b3732",
+       "storeLedgerAccountNumber": "163400",
+       "channelCodes": [
+        "DR",
+        "IB"
+       ],
+       "roleDescriptions": [
+        "MP",
+        "XP"
+       ],
+       "categoryTeam": {
+        "name": "Barnet"
+       },
+       "categoryGroup": "Kolonial",
+       "eagId": 45278,
+       "priceInformation": {
+        "dealType": "Ladder Deal",
+        "termStyle": "Ladder Deal",
+        "steps": [
+         {
+          "discountValue": 55,
+          "quantity": 5,
+          "unit": "st",
+          "comparisonPrice": "Jfr-pris vid köp av 5: 91,67/kg",
+          "dealType": "pris"
+         },
+         {
+          "discountValue": 100,
+          "quantity": 10,
+          "unit": "st",
+          "comparisonPrice": "Jfr-pris vid köp av 10: 83,33/kg",
+          "dealType": "pris"
+         }
+        ]
+       },
+       "content": {
+        "title": "Grötklämmis Äpple & persika 6 Mån",
+        "brand": "Semper",
+        "description": "Välj mellan olika sorter.",
+        "imageUrl": "//res.cloudinary.com/coopsverige/image/upload/v1641814267/cloud/242780.png",
+        "amountInformation": "120 Gram",
+        "limitations": [
+         "0"
+        ],
+        "weightVolume": "120",
+        "netContentUnit": "Gram",
+        "onlineProductName": "Grötklämmis Äpple & persika 6 Mån",
+        "parentTitle": "Grötklämmis",
+        "parentAmountInformation": "120 g."
+       },
+       "otherLogos": [],
+       "unifiedSplash": {},
+       "clusterInteriorOffers": []
+      }
+     ],
+     "otherLogos": [],
+     "unifiedSplash": {}
+    },
+    {
+     "id": "1384-44632-1010124",
+     "weekNumber": 47,
+     "campaignStartDate": "2026-11-16T00:00:00",
+     "campaignEndDate": "2026-11-22T23:59:59",
+     "externalId": "13989",
+     "viingxCampaignId": "0bee8de1-6256-4e48-a575-9d8312eeb8db",
+     "storeLedgerAccountNumber": "163400",
+     "channelCodes": [
+      "DR",
+      "IB"
+     ],
+     "roleDescriptions": [
+      "MP",
+      "XP"
+     ],
+     "categoryTeam": {
+      "name": "Barnet"
+     },
+     "categoryGroup": "Kolonial",
+     "eagId": 44632,
+     "priceInformation": {
+      "discountValue": 20,
+      "minimumAmount": 2,
+      "isPercentageDiscount": true,
+      "unit": "st",
+      "dealType": "pris",
+      "termStyle": "Percentage Off",
+      "quantity": 2
+     },
+     "content": {
+      "title": "Babyvård",
+      "brand": "Libero",
+      "description": "Libero babyvård och tillbehör. Gäller ej blöjor. Välj mellan olika sorter.",
+      "imageUrl": "//res.cloudinary.com/coopsverige/image/upload/v1759325355/cloud/529413.png",
+      "amountInformation": "6-384 st, 150-200 ml",
+      "limitations": [
+       "0"
+      ],
+      "dealOfferRulesText": "20% rabatt vid köp av 2",
+      "weightVolume": "384",
+      "netContentUnit": "Styck",
+      "onlineProductName": "Våtservetter Baby Wipes Box",
+      "parentTitle": "Babyvård",
+      "parentAmountInformation": "6-384 st, 150-200 ml"
+     },
+     "clusterInteriorOffers": [
+      {
+       "id": "1384-44632-1048625",
+       "weekNumber": 47,
+       "campaignStartDate": "2026-11-16T00:00:00",
+       "campaignEndDate": "2026-11-22T23:59:59",
+       "externalId": "7322540441093",
+       "viingxCampaignId": "0bee8de1-6256-4e48-a575-9d8312eeb8db",
+       "storeLedgerAccountNumber": "163400",
+       "channelCodes": [
+        "DR",
+        "IB"
+       ],
+       "roleDescriptions": [
+        "MP",
+        "XP"
+       ],
+       "categoryTeam": {
+        "name": "Barnet"
+       },
+       "categoryGroup": "Kolonial",
+       "eagId": 44632,
+       "priceInformation": {
+        "discountValue": 20,
+        "minimumAmount": 2,
+        "isPercentageDiscount": true,
+        "unit": "st",
+        "dealType": "pris",
+        "termStyle": "Percentage Off",
+        "quantity": 2
+       },
+       "content": {
+        "title": "Blöjpåsar",
+        "brand": "Libero",
+        "description": "Libero babyvård och tillbehör. Gäller ej blöjor. Välj mellan olika sorter.",
+        "imageUrl": "//res.cloudinary.com/coopsverige/image/upload/v1736930405/cloud/424143.png",
+        "amountInformation": "45 Styck",
+        "limitations": [
+         "0"
+        ],
+        "dealOfferRulesText": "20% rabatt vid köp av 2",
+        "weightVolume": "45",
+        "netContentUnit": "Styck",
+        "onlineProductName": "Blöjpåsar",
+        "parentTitle": "Babyvård",
+        "parentAmountInformation": "6-384 st, 150-200 ml"
+       },
+       "otherLogos": [],
+       "unifiedSplash": {
+        "prefix": "2 för",
+        "value": "20%",
+        "suffix": "rabatt"
+       },
+       "clusterInteriorOffers": []
+      }
+     ],
+     "otherLogos": [],
+     "unifiedSplash": {
+      "prefix": "2 för",
+      "value": "20%",
+      "suffix": "rabatt"
+     }
+    },
+    {
+     "id": "1384-45881-1003759",
+     "weekNumber": 47,
+     "campaignStartDate": "2026-11-16T00:00:00",
+     "campaignEndDate": "2026-11-22T23:59:59",
+     "externalId": "7311311002557",
+     "viingxCampaignId": "fb40092e-dc78-4b82-9378-5956a283030f",
+     "storeLedgerAccountNumber": "163400",
+     "channelCodes": [
+      "DR",
+      "IB"
+     ],
+     "roleDescriptions": [
+      "MP",
+      "XP"
+     ],
+     "categoryTeam": {
+      "name": "Kolonial"
+     },
+     "categoryGroup": "Kolonial",
+     "eagId": 45881,
+     "priceInformation": {
+      "unit": "st",
+      "dealType": "pris",
+      "termStyle": "Buy X, Pay Y",
+      "buyAmount": 5,
+      "payAmount": 4,
+      "claim": "Billigaste på köpet"
+     },
+     "content": {
+      "title": "Kryddor i påse",
+      "brand": "Santa Maria",
+      "description": "Välj mellan olika sorter.",
+      "imageUrl": "//res.cloudinary.com/coopsverige/image/upload/v1702452033/cloud/310064.png",
+      "amountInformation": "4-75 g.",
+      "limitations": [
+       "0"
+      ],
+      "weightVolume": "28",
+      "netContentUnit": "Gram",
+      "onlineProductName": "Senapsfrö Brunt",
+      "parentTitle": "Kryddor i påse",
+      "parentAmountInformation": "4-75 g."
+     },
+     "clusterInteriorOffers": [
+      {
+       "id": "1384-45881-1009719",
+       "weekNumber": 47,
+       "campaignStartDate": "2026-11-16T00:00:00",
+       "campaignEndDate": "2026-11-22T23:59:59",
+       "externalId": "7311311004896",
+       "viingxCampaignId": "fb40092e-dc78-4b82-9378-5956a283030f",
+       "storeLedgerAccountNumber": "163400",
+       "channelCodes": [
+        "DR",
+        "IB"
+       ],
+       "roleDescriptions": [
+        "MP",
+        "XP"
+       ],
+       "categoryTeam": {
+        "name": "Kolonial"
+       },
+       "categoryGroup": "Kolonial",
+       "eagId": 45881,
+       "priceInformation": {
+        "unit": "st",
+        "dealType": "pris",
+        "termStyle": "Buy X, Pay Y",
+        "buyAmount": 5,
+        "payAmount": 4,
+        "claim": "Billigaste på köpet"
+       },
+       "content": {
+        "title": "Paprika",
+        "brand": "Santa Maria",
+        "description": "Välj mellan olika sorter.",
+        "imageUrl": "//res.cloudinary.com/coopsverige/image/upload/v1531225554/329743.png",
+        "amountInformation": "70 Gram",
+        "limitations": [
+         "0"
+        ],
+        "weightVolume": "70",
+        "netContentUnit": "Gram",
+        "onlineProductName": "Paprika",
+        "parentTitle": "Kryddor i påse",
+        "parentAmountInformation": "4-75 g."
+       },
+       "otherLogos": [],
+       "unifiedSplash": {},
+       "clusterInteriorOffers": []
+      }
+     ],
+     "otherLogos": [],
+     "unifiedSplash": {}
+    }
+   ]
+  },
+  {
+   "name": "Frukt & grönt",
+   "id": "x",
+   "offerAmount": 1,
+   "offers": [
+    {
+     "id": "1041-45460-1091407",
+     "weekNumber": 47,
+     "campaignStartDate": "2026-11-16T00:00:00",
+     "campaignEndDate": "2026-11-22T23:59:59",
+     "externalId": "2340375300007",
+     "viingxCampaignId": "85c35869-a723-4f93-9854-3296400ea274",
+     "storeLedgerAccountNumber": "016034",
+     "channelCodes": [
+      "DR",
+      "FS"
+     ],
+     "roleDescriptions": [
+      "FS",
+      "MF"
+     ],
+     "categoryTeam": {
+      "name": "Ost"
+     },
+     "categoryGroup": "Färsk",
+     "eagId": 45460,
+     "priceInformation": {
+      "discountValue": 75,
+      "isMemberPrice": true,
+      "isItemPriceDiscount": true,
+      "unit": "kg",
+      "dealType": "styckpris",
+      "termStyle": "Discount Price",
+      "quantity": 1
+     },
+     "content": {
+      "title": "Hushållsost",
+      "brand": "Arla",
+      "description": "Fetthalt 17-26%. Välj mellan olika sorter. Gäller ej Götene hushållsost 26% 500g.",
+      "imageUrl": "//res.cloudinary.com/coopsverige/image/upload/v1759604548/cloud/533441.png",
+      "amountInformation": "Ca 500-2200 g.",
+      "limitations": [
+       "0"
+      ],
+      "weightVolume": "2200",
+      "netContentUnit": "Gram",
+      "onlineProductName": "Hushållsost",
+      "parentTitle": "Hushållsost",
+      "parentAmountInformation": "Ca 500-2200 g."
+     },
+     "clusterInteriorOffers": [
+      {
+       "id": "1041-45460-1153751",
+       "weekNumber": 47,
+       "campaignStartDate": "2026-11-16T00:00:00",
+       "campaignEndDate": "2026-11-22T23:59:59",
+       "externalId": "2340420400003",
+       "viingxCampaignId": "85c35869-a723-4f93-9854-3296400ea274",
+       "storeLedgerAccountNumber": "016034",
+       "channelCodes": [
+        "DR",
+        "FS"
+       ],
+       "roleDescriptions": [
+        "FS",
+        "MF"
+       ],
+       "categoryTeam": {
+        "name": "Ost"
+       },
+       "categoryGroup": "Färsk",
+       "eagId": 45460,
+       "priceInformation": {
+        "discountValue": 75,
+        "isMemberPrice": true,
+        "isItemPriceDiscount": true,
+        "unit": "kg",
+        "dealType": "styckpris",
+        "termStyle": "Discount Price",
+        "quantity": 1
+       },
+       "content": {
+        "title": "Götene Hushållsost",
+        "brand": "Arla",
+        "description": "Fetthalt 17-26%. Välj mellan olika sorter. Gäller ej Götene hushållsost 26% 500g.",
+        "imageUrl": "//res.cloudinary.com/coopsverige/image/upload/v1759604548/cloud/533441.png",
+        "amountInformation": "1200 Gram",
+        "limitations": [
+         "0"
+        ],
+        "weightVolume": "1200",
+        "netContentUnit": "Gram",
+        "onlineProductName": "Götene Hushållsost",
+        "parentTitle": "Hushållsost",
+        "parentAmountInformation": "Ca 500-2200 g."
+       },
+       "otherLogos": [],
+       "unifiedSplash": {
+        "value": "75",
+        "decimal": "00",
+        "unit": "kg",
+        "tag": "Medlemspris"
+       },
+       "clusterInteriorOffers": []
+      }
+     ],
+     "otherLogos": [],
+     "unifiedSplash": {
+      "value": "75",
+      "decimal": "00",
+      "unit": "kg",
+      "tag": "Medlemspris"
+     }
+    }
+   ]
+  }
+ ]
+}

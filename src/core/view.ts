@@ -128,7 +128,9 @@ export function buildView(
   const pickedDeal = (i: Item): Deal | null => {
     const p = i.product;
     if (!p) return null;
-    return deals.find((d) => d.chain === p.chain && d.title === p.title && d.brand === p.brand) ?? null;
+    // In the very store it was picked in; items picked before stores could be chosen only know the chain.
+    const there = (d: Deal) => (p.storeId ? d.storeId === p.storeId : d.chain === p.chain);
+    return deals.find((d) => there(d) && d.title === p.title && d.brand === p.brand) ?? null;
   };
   const dealsFor = (i: Item) => {
     const found = dealsForText(i.text);

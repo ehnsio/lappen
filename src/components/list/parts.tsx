@@ -214,10 +214,10 @@ export function ItemEditor({
                   {whereIs(view.pickedDeal, list.stores)} · <span className="font-bold text-deal-ink">{view.pickedDeal.offer}</span>
                   {view.pickedDeal.memberOnly && " · medlem"} · t.o.m. {shortDate(view.pickedDeal.validTo)}
                 </>
-              ) : list.stores.some((s) => s.chain === item.product!.chain) ? (
-                `Kampanjen hos ${item.product.chain} är slut`
+              ) : list.stores.some((s) => (item.product!.storeId ? s.id === item.product!.storeId : s.chain === item.product!.chain)) ? (
+                `Kampanjen hos ${item.product.store ?? item.product.chain} är slut`
               ) : (
-                `Vald hos ${item.product.chain}, som inte är bland era butiker`
+                `Vald hos ${item.product.store ?? item.product.chain}, som inte är bland era butiker`
               )}
             </span>
           </span>
