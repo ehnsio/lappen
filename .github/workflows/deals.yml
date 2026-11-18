@@ -9,12 +9,12 @@ on:
     inputs:
       chains:
         description: Chains to import, separated by spaces
-        default: Willys Hemköp
+        default: Willys Hemköp ICA
 
 jobs:
   import:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -23,9 +23,11 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # ICA's site answers browsers only, so its offers page is opened in one.
+      - run: pnpm exec playwright install --with-deps chromium
       # One request per chain per week. Hemköp's terms of use limit its content to
       # personal use and its robots.txt disallows this URL pattern; the owner has chosen
       # to include it. Remove a chain here if the store asks.
-      - run: pnpm deals:import ${{ inputs.chains || 'Willys Hemköp' }}
+      - run: pnpm deals:import ${{ inputs.chains || 'Willys Hemköp ICA' }}
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}

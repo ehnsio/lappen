@@ -18,7 +18,9 @@ export const productKeyFor = (offer: Pick<Offer, "title">) => matcher.match(offe
 
 /** What makes two imported offers the same offer. */
 const fingerprint = (o: Offer) =>
-  [o.chain, o.title, o.brand, o.volume, o.offer, o.validFrom, o.validTo].map((v) => v ?? "").join("|");
+  o.key
+    ? `${o.chain}|#${o.key}`
+    : [o.chain, o.title, o.brand, o.volume, o.offer, o.validFrom, o.validTo].map((v) => v ?? "").join("|");
 
 /**
  * Stores a chain's offers from one import. Nothing is deleted: offers seen
@@ -35,7 +37,8 @@ export async function importDeals(db: Db, chain: Chain, offers: Offer[], write =
   // The same offer can appear twice in one response; the database takes each once.
   const unique = [...new Map(offers.map((o) => [fingerprint(o), o])).values()];
   const rows = unique.map((o) => {
-    const { limit, ...rest } = o;
+    const { limit, key, ...rest } = o;
+    void key;
     return { ...rest, purchaseLimit: limit, productKey: productKeyFor(o), fingerprint: fingerprint(o), lastSeenAt: seenAt };
   });
   const missing = rows.filter((r) => !r.productKey);
@@ -49,6 +52,11 @@ export async function importDeals(db: Db, chain: Chain, offers: Offer[], write =
         set: {
           lastSeenAt: seenAt,
           // Details the store may have corrected since last time.
+          title: sql`excluded.title`,
+          brand: sql`excluded.brand`,
+          volume: sql`excluded.volume`,
+          offer: sql`excluded.offer`,
+          validTo: sql`excluded.valid_to`,
           productKey: sql`excluded.product_key`,
           image: sql`excluded.image`,
           description: sql`excluded.description`,

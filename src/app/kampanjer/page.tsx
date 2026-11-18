@@ -3,7 +3,7 @@ import { DealsPage } from "@/components/DealsPage";
 
 export const metadata: Metadata = {
   title: "Veckans kampanjer – Lappen",
-  description: "Veckans erbjudanden från Willys och Hemköp, sökbara och sorterade per avdelning.",
+  description: "Veckans erbjudanden från Willys, Hemköp och ICA, sökbara och sorterade per avdelning.",
 };
 
 export default function Page() {

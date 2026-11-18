@@ -1,0 +1,591 @@
+{
+ "offers": {
+  "weeklyOffers": [
+   {
+    "id": "5004211273",
+    "details": {
+     "brand": "ICA. Spanien",
+     "customerInformation": "Klass 1",
+     "disclaimer": "",
+     "packageInformation": "1 kg",
+     "name": "Småcitrus i nät",
+     "mechanicInfo": "20 kr/st",
+     "isSelfScan": false
+    },
+    "category": {
+     "articleGroupName": "Frukt & Grönt",
+     "articleGroupId": 4,
+     "expandedArticleGroupId": 4
+    },
+    "validTo": "2026-11-22T00:00:00",
+    "comparisonPrice": "20:00/kg",
+    "condition": "",
+    "restriction": "",
+    "parsedMechanics": {
+     "type": "Standard",
+     "benefitType": "FIXED",
+     "quantity": 1,
+     "unitSign": ":-",
+     "value1": "",
+     "value2": "20",
+     "value3": "",
+     "value4": "/st"
+    },
+    "stores": [
+     {
+      "storeMarketingName": "ICA Kvantum Kungsholmen",
+      "BMSStoreId": 16628,
+      "regularPrice": "28,90",
+      "ecomDisclaimer": "",
+      "onlineInd": true,
+      "storeInd": true,
+      "referencePriceText": "Ord.pris 28:90 kr."
+     }
+    ],
+    "picture": {
+     "baseUrl": "https://assets.icanet.se",
+     "fileName": "nn6k1tqo2j1bxknjlce6"
+    },
+    "eans": [
+     {
+      "id": "7318690132301",
+      "articleDescription": "Småcitrus i nät",
+      "image": "https://assets.icanet.se/q_auto,f_auto/c_lpad,h_200,w_200,e_sharpen:70/7318690132301.jpg"
+     }
+    ],
+    "traits": [
+     "Stammis",
+     "Butiksunikt"
+    ],
+    "type": 1,
+    "parentId": "0"
+   },
+   {
+    "id": "5004223548",
+    "details": {
+     "brand": "ICA. Spanien/Marocko/Portugal",
+     "customerInformation": "Klass 1",
+     "disclaimer": "",
+     "packageInformation": "125 g",
+     "name": "Hallon i ask",
+     "mechanicInfo": "22 kr/st",
+     "isSelfScan": true
+    },
+    "category": {
+     "articleGroupName": "Frukt & Grönt",
+     "articleGroupId": 4,
+     "expandedArticleGroupId": 4
+    },
+    "validTo": "2026-11-22T00:00:00",
+    "comparisonPrice": "176:00/kg",
+    "condition": "",
+    "restriction": "Max 1 köp/hushåll",
+    "parsedMechanics": {
+     "type": "Standard",
+     "benefitType": "FIXED",
+     "quantity": 0,
+     "unitSign": ":-",
+     "value1": "",
+     "value2": "22",
+     "value3": "",
+     "value4": "/st"
+    },
+    "stores": [
+     {
+      "storeMarketingName": "ICA Kvantum Kungsholmen",
+      "BMSStoreId": 16628,
+      "regularPrice": "40",
+      "ecomDisclaimer": "",
+      "onlineInd": false,
+      "storeInd": true,
+      "referencePriceText": "Ord.pris 40:00 kr."
+     }
+    ],
+    "picture": {
+     "baseUrl": "https://assets.icanet.se",
+     "fileName": "oizsnvqwrq7wsv8gr6c0"
+    },
+    "eans": [
+     {
+      "id": "7318693254062",
+      "articleDescription": "Hallon 125g Klass 1 ICA",
+      "image": "https://assets.icanet.se/q_auto,f_auto/c_lpad,h_200,w_200,e_sharpen:70/7318693254062.jpg"
+     }
+    ],
+    "traits": [
+     "Stammis",
+     "Butiksunikt"
+    ],
+    "type": 1,
+    "parentId": "0"
+   },
+   {
+    "id": "5004223577",
+    "details": {
+     "brand": "Coca-Cola",
+     "customerInformation": "",
+     "disclaimer": "",
+     "packageInformation": "10 x 33 cl",
+     "name": "Läsk",
+     "mechanicInfo": "2 för 110 kr +pant",
+     "isSelfScan": false
+    },
+    "category": {
+     "articleGroupName": "Skafferivaror",
+     "articleGroupId": 9,
+     "expandedArticleGroupId": 18
+    },
+    "validTo": "2026-11-22T00:00:00",
+    "comparisonPrice": "16:67/liter + pant",
+    "condition": "",
+    "restriction": "Max 1 köp/hushåll",
+    "parsedMechanics": {
+     "type": "Standard",
+     "benefitType": "FIXED",
+     "quantity": 2,
+     "unitSign": ":-",
+     "value1": "2 för",
+     "value2": "110",
+     "value3": "",
+     "value4": "+pant"
+    },
+    "stores": [
+     {
+      "storeMarketingName": "ICA Kvantum Kungsholmen",
+      "BMSStoreId": 16628,
+      "regularPrice": "77,78-80,80",
+      "ecomDisclaimer": "",
+      "onlineInd": true,
+      "storeInd": true,
+      "referencePriceText": "Ord.pris 77:78-80:80 kr."
+     }
+    ],
+    "picture": {
+     "baseUrl": "https://assets.icanet.se/$y_h,$x_w,$pi_current:public_id/c_fit,w_$x,h_$y,u_nymwtwnat1anios1l2cp,x_$y_mul_-0.3,y_$x_mul_-0.3",
+     "fileName": "rlr2cmf5yk3vbbfkcfra"
+    },
+    "eans": [
+     {
+      "id": "5449000259189",
+      "articleDescription": "Coca-Cola Zero 10x33cl",
+      "image": "https://assets.icanet.se/q_auto,f_auto/c_lpad,h_200,w_200,e_sharpen:70/5449000259189.jpg"
+     }
+    ],
+    "traits": [
+     "Stammis",
+     "Butiksunikt"
+    ],
+    "type": 1,
+    "parentId": "0"
+   },
+   {
+    "id": "5004223646",
+    "details": {
+     "brand": "Arla",
+     "customerInformation": "Storbit. Gäller: Gouda, Edamer, Gräddis, Jämtgård, Storsjö, Väner, Humlan, Port Salut (700 g)",
+     "disclaimer": "",
+     "packageInformation": "ca 1200 g",
+     "name": "Familjefavoriter",
+     "mechanicInfo": "79 kr/kg",
+     "isSelfScan": false
+    },
+    "category": {
+     "articleGroupName": "Färskvaror",
+     "articleGroupId": 6,
+     "expandedArticleGroupId": 13
+    },
+    "validTo": "2026-11-22T00:00:00",
+    "comparisonPrice": "",
+    "condition": "",
+    "restriction": "",
+    "parsedMechanics": {
+     "type": "Standard",
+     "benefitType": "FIXED",
+     "quantity": 0,
+     "unitSign": ":-",
+     "value1": "",
+     "value2": "79",
+     "value3": "",
+     "value4": "/kg"
+    },
+    "stores": [
+     {
+      "storeMarketingName": "ICA Kvantum Kungsholmen",
+      "BMSStoreId": 16628,
+      "regularPrice": "106,50-125,10",
+      "ecomDisclaimer": "",
+      "onlineInd": true,
+      "storeInd": true,
+      "referencePriceText": "Ord.pris 106:50-125:10 kr."
+     }
+    ],
+    "picture": {
+     "baseUrl": "https://assets.icanet.se",
+     "fileName": "kc2fmupcsgkq4hiiuunv"
+    },
+    "eans": [
+     {
+      "id": "2340379400000",
+      "articleDescription": "Familjefavoriter Jämtgård 28%",
+      "image": "https://assets.icanet.se/q_auto,f_auto/c_lpad,h_200,w_200,e_sharpen:70/2340379400000.jpg"
+     }
+    ],
+    "traits": [
+     "Stammis",
+     "Butiksunikt"
+    ],
+    "type": 1,
+    "parentId": "0"
+   },
+   {
+    "id": "2006272795",
+    "details": {
+     "brand": "",
+     "customerInformation": "",
+     "disclaimer": "",
+     "packageInformation": "500 ml",
+     "name": "Handdiskmedel",
+     "mechanicInfo": "2 för 22 kr",
+     "isSelfScan": false
+    },
+    "category": {
+     "articleGroupName": "Skafferivaror",
+     "articleGroupId": 9,
+     "expandedArticleGroupId": 21
+    },
+    "validTo": "2026-11-22T00:00:00",
+    "comparisonPrice": "22:00/liter",
+    "condition": "",
+    "restriction": "",
+    "parsedMechanics": {
+     "type": "Standard",
+     "benefitType": "FIXED",
+     "quantity": 2,
+     "unitSign": ":-",
+     "value1": "2 för",
+     "value2": "22",
+     "value3": "",
+     "value4": ""
+    },
+    "stores": [
+     {
+      "storeMarketingName": "ICA Kvantum Kungsholmen",
+      "BMSStoreId": 16628,
+      "regularPrice": "18",
+      "ecomDisclaimer": "",
+      "onlineInd": true,
+      "storeInd": true,
+      "referencePriceText": "Ord.pris 18:00 kr."
+     }
+    ],
+    "picture": {
+     "baseUrl": "https://assets.icanet.se/$y_h,$x_w,$pi_current:public_id/c_fit,w_$x,h_$y,u_pe4g7nglbaur9weoccje,x_$y_mul_-0.3,y_$x_mul_-0.3/",
+     "fileName": "jgvqyymgbzslh8mvwkw3"
+    },
+    "eans": [
+     {
+      "id": "7318690513124",
+      "articleDescription": "Handdiskmedel Citrus",
+      "image": "https://assets.icanet.se/q_auto,f_auto/c_lpad,h_200,w_200,e_sharpen:70/7318690513124.jpg"
+     }
+    ],
+    "traits": [
+     "Butiksunikt"
+    ],
+    "type": 81,
+    "parentId": "0"
+   },
+   {
+    "id": "2006522921",
+    "details": {
+     "brand": "Extra",
+     "customerInformation": "Flera olika sorter",
+     "disclaimer": "",
+     "packageInformation": "26-29 g",
+     "name": "Tuggummi",
+     "mechanicInfo": "10 kr/st",
+     "isSelfScan": false
+    },
+    "category": {
+     "articleGroupName": "Skafferivaror",
+     "articleGroupId": 9,
+     "expandedArticleGroupId": 19
+    },
+    "validTo": "2026-11-23T00:00:00",
+    "comparisonPrice": "344:83-384:62/kg",
+    "condition": "",
+    "restriction": "",
+    "parsedMechanics": {
+     "type": "Standard",
+     "benefitType": "FIXED",
+     "quantity": 0,
+     "unitSign": ":-",
+     "value1": "",
+     "value2": "10",
+     "value3": "",
+     "value4": "/st"
+    },
+    "stores": [
+     {
+      "storeMarketingName": "ICA Kvantum Kungsholmen",
+      "BMSStoreId": 16628,
+      "regularPrice": "19,90",
+      "ecomDisclaimer": "",
+      "onlineInd": false,
+      "storeInd": true,
+      "referencePriceText": "Ord.pris 19:90 kr. 30dgr.pris 10:00 kr."
+     }
+    ],
+    "picture": {
+     "baseUrl": "https://assets.icanet.se/",
+     "fileName": "o8y9hlkg5x3pucwsa2ob"
+    },
+    "eans": [
+     {
+      "id": "4009900399432",
+      "articleDescription": "Extra White Spearm",
+      "image": "https://assets.icanet.se/q_auto,f_auto/c_lpad,h_200,w_200,e_sharpen:70/4009900399432.jpg"
+     }
+    ],
+    "traits": [
+     "Butiksunikt"
+    ],
+    "type": 81,
+    "parentId": "0"
+   },
+   {
+    "id": "2006523907",
+    "details": {
+     "brand": ",",
+     "customerInformation": "",
+     "disclaimer": "",
+     "packageInformation": "kg",
+     "name": "Kålrot",
+     "mechanicInfo": "25 kr/kg",
+     "isSelfScan": false
+    },
+    "category": {
+     "articleGroupName": "Frukt & Grönt",
+     "articleGroupId": 4,
+     "expandedArticleGroupId": 4
+    },
+    "validTo": "2026-11-22T00:00:00",
+    "comparisonPrice": "",
+    "condition": "",
+    "restriction": "",
+    "parsedMechanics": {
+     "type": "Standard",
+     "benefitType": "FIXED",
+     "quantity": 0,
+     "unitSign": ":-",
+     "value1": "",
+     "value2": "25",
+     "value3": "",
+     "value4": "/kg"
+    },
+    "stores": [
+     {
+      "storeMarketingName": "ICA Kvantum Kungsholmen",
+      "BMSStoreId": 16628,
+      "regularPrice": "28",
+      "ecomDisclaimer": "",
+      "onlineInd": false,
+      "storeInd": true,
+      "referencePriceText": "Ord.pris 28:00 kr."
+     }
+    ],
+    "picture": {
+     "baseUrl": "https://assets.icanet.se/",
+     "fileName": "c3olkvsja5sufulp1mcj"
+    },
+    "eans": [
+     {
+      "id": "2092474700003",
+      "articleDescription": "Kålrot",
+      "image": "https://assets.icanet.se/q_auto,f_auto/c_lpad,h_200,w_200,e_sharpen:70/2092474700003.jpg"
+     }
+    ],
+    "traits": [
+     "Butiksunikt"
+    ],
+    "type": 81,
+    "parentId": "0"
+   },
+   {
+    "id": "2006551006",
+    "details": {
+     "brand": "",
+     "customerInformation": "",
+     "disclaimer": "",
+     "packageInformation": "",
+     "name": "Natursnacks lösvikt",
+     "mechanicInfo": "179 kr/kg",
+     "isSelfScan": false
+    },
+    "category": {
+     "articleGroupName": "Skafferivaror",
+     "articleGroupId": 9,
+     "expandedArticleGroupId": 19
+    },
+    "validTo": "2026-11-22T00:00:00",
+    "comparisonPrice": "",
+    "condition": "",
+    "restriction": "",
+    "parsedMechanics": {
+     "type": "Standard",
+     "benefitType": "FIXED",
+     "quantity": 0,
+     "unitSign": ":-",
+     "value1": "",
+     "value2": "179",
+     "value3": "",
+     "value4": "/kg"
+    },
+    "stores": [
+     {
+      "storeMarketingName": "ICA Kvantum Kungsholmen",
+      "BMSStoreId": 16628,
+      "regularPrice": "216,70",
+      "ecomDisclaimer": "",
+      "onlineInd": false,
+      "storeInd": true,
+      "referencePriceText": "Ord.pris 216:70 kr. 30dgr.pris 216:70 kr."
+     }
+    ],
+    "picture": {
+     "baseUrl": "https://assets.icanet.se/",
+     "fileName": "7318690684534"
+    },
+    "eans": [
+     {
+      "id": "2092136400005",
+      "articleDescription": "Natursnacks lösvikt",
+      "image": "https://assets.icanet.se/q_auto,f_auto/c_lpad,h_200,w_200,e_sharpen:70/2092136400005.jpg"
+     }
+    ],
+    "traits": [
+     "Butiksunikt"
+    ],
+    "type": 81,
+    "parentId": "0"
+   },
+   {
+    "id": "5004223557",
+    "details": {
+     "brand": "Njie",
+     "customerInformation": "",
+     "disclaimer": "",
+     "packageInformation": "175-200 g, 330 ml",
+     "name": "ProPud",
+     "mechanicInfo": "4 för 60 kr",
+     "isSelfScan": false
+    },
+    "category": {
+     "articleGroupName": "Mejeri",
+     "articleGroupId": 10,
+     "expandedArticleGroupId": 10
+    },
+    "validTo": "2026-11-22T00:00:00",
+    "comparisonPrice": "45:45/liter, 75:00-85:71/kg",
+    "condition": "",
+    "restriction": "Max 1 köp/hushåll",
+    "parsedMechanics": {
+     "type": "Standard",
+     "benefitType": "FIXED",
+     "quantity": 4,
+     "unitSign": ":-",
+     "value1": "4 för",
+     "value2": "60",
+     "value3": "",
+     "value4": ""
+    },
+    "stores": [
+     {
+      "storeMarketingName": "ICA Kvantum Kungsholmen",
+      "BMSStoreId": 16628,
+      "regularPrice": "18,20-22,50",
+      "ecomDisclaimer": "",
+      "onlineInd": true,
+      "storeInd": true,
+      "referencePriceText": "Ord.pris 18:20-22:50 kr."
+     }
+    ],
+    "picture": {
+     "baseUrl": "https://assets.icanet.se/c_fit,w_357,h_980/c_lpad,w_1000,h_1000,g_center,x_-290,b_transparent/u_yamq2edczuuplbkkymk4,c_fit,w_344,h_980/fl_layer_apply,g_center,x_-77/u_pixdpkibgmi4jggv2fbx,c_fit,w_652,h_419/fl_layer_apply,g_center,x_143,y_280/u_esyzq3s1r8a0ymimmejr,c_fit,w_652,h_419/fl_layer_apply,g_center,x_143,y_-138",
+     "fileName": "kqsumrwgfq1iryljxv9r"
+    },
+    "eans": [
+     {
+      "id": "73143611",
+      "articleDescription": "ProPud Choklad",
+      "image": "https://assets.icanet.se/q_auto,f_auto/c_lpad,h_200,w_200,e_sharpen:70/73143611.jpg"
+     }
+    ],
+    "traits": [
+     "Butiksunikt"
+    ],
+    "type": 1,
+    "parentId": "0"
+   },
+   {
+    "id": "5004223574",
+    "details": {
+     "brand": "Arla",
+     "customerInformation": "Gäller ej eko",
+     "disclaimer": "",
+     "packageInformation": "500 g",
+     "name": "Smör",
+     "mechanicInfo": "39 kr/st",
+     "isSelfScan": false
+    },
+    "category": {
+     "articleGroupName": "Mejeri",
+     "articleGroupId": 10,
+     "expandedArticleGroupId": 10
+    },
+    "validTo": "2026-11-22T00:00:00",
+    "comparisonPrice": "78:00/kg",
+    "condition": "",
+    "restriction": "Max 2 köp/hushåll",
+    "parsedMechanics": {
+     "type": "Standard",
+     "benefitType": "FIXED",
+     "quantity": 1,
+     "unitSign": ":-",
+     "value1": "",
+     "value2": "39",
+     "value3": "",
+     "value4": "/st"
+    },
+    "stores": [
+     {
+      "storeMarketingName": "ICA Kvantum Kungsholmen",
+      "BMSStoreId": 16628,
+      "regularPrice": "61,60-78,60",
+      "ecomDisclaimer": "",
+      "onlineInd": true,
+      "storeInd": true,
+      "referencePriceText": "Ord.pris 61:60-78:60 kr."
+     }
+    ],
+    "picture": {
+     "baseUrl": "https://assets.icanet.se",
+     "fileName": "t07goo7z62vxt6jl4z7h"
+    },
+    "eans": [
+     {
+      "id": "7310865005168",
+      "articleDescription": "Smör Normalsaltat 82%",
+      "image": "https://assets.icanet.se/q_auto,f_auto/c_lpad,h_200,w_200,e_sharpen:70/7310865005168.jpg"
+     }
+    ],
+    "traits": [
+     "Klipp",
+     "Butiksunikt"
+    ],
+    "type": 1,
+    "parentId": "0"
+   }
+  ]
+ }
+}

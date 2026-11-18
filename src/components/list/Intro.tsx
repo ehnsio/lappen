@@ -177,7 +177,7 @@ const SLIDES: { title: string; text: ReactNode; art: ReactNode }[] = [
   },
   {
     title: "Rätter och kampanjer",
-    text: "Samla varor under en rätt, till exempel Tacos. Under Kampanjer ser ni veckans erbjudanden hos Willys och Hemköp på det ni ska köpa.",
+    text: "Samla varor under en rätt, till exempel Tacos. Under Kampanjer ser ni veckans erbjudanden hos Willys, Hemköp och ICA på det ni ska köpa.",
     art: <DishDealArt />,
   },
 ];

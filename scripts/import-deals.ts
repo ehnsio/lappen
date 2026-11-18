@@ -6,6 +6,8 @@
  *   pnpm deals:import Willys=offers.json     read a saved response instead of fetching
  *   pnpm deals:import Willys --local         store in the local development database
  *                                            (stop `pnpm dev` first: it owns those files)
+ *   pnpm deals:import ICA                    opens the store's page in a browser: needs
+ *                                            `pnpm exec playwright install chromium` once
  *
  * The stores' robots.txt asks for visits between 04:00 and 08:45 UTC and ten
  * seconds between requests. The weekly workflow runs inside that window; this
@@ -15,7 +17,8 @@ import { readFile } from "node:fs/promises";
 import { config } from "dotenv";
 import { CHAINS, type Chain } from "@/core/types";
 import { offersUrl, parseOffers } from "@/scraper/axfood";
-import { importDeals } from "@/server/deals";
+import { icaOffersUrl, parseIcaOffers } from "@/scraper/ica";
+import { importDeals, stockholmDate } from "@/server/deals";
 
 config({ path: ".env.local", quiet: true });
 
@@ -30,8 +33,33 @@ const targets = args
     return { chain: chain as Chain, file };
   });
 
+/**
+ * ICA's site answers browsers only, so its page is opened in one, as it is: nothing is
+ * done to make the browser look like something else. The offers are data in the page
+ * itself, so nothing but the page is fetched.
+ */
+async function loadIca(): Promise<unknown> {
+  const { chromium } = await import("@playwright/test");
+  // CHROME_PATH: a Chromium that is already installed, instead of Playwright's own.
+  const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined });
+  try {
+    const page = await browser.newPage({ locale: "sv-SE" });
+    const url = icaOffersUrl();
+    await page.route("**/*", (route) => (route.request().url() === url ? route.continue() : route.abort()));
+    const res = await page.goto(url, { waitUntil: "domcontentloaded", timeout: 45_000 });
+    if (!res?.ok()) throw new Error(`ICA: HTTP ${res?.status()}`);
+    return await page.evaluate(() => (window as unknown as { __INITIAL_DATA__?: unknown }).__INITIAL_DATA__ ?? null);
+  } finally {
+    await browser.close();
+  }
+}
+
+const parse = (chain: Chain, json: unknown) =>
+  chain === "ICA" ? parseIcaOffers(json, stockholmDate()) : parseOffers(chain, json);
+
 async function load(chain: Chain, file?: string): Promise<unknown> {
   if (file) return JSON.parse(await readFile(file, "utf8"));
+  if (chain === "ICA") return loadIca();
   const res = await fetch(offersUrl(chain), {
     headers: { accept: "application/json", "user-agent": "Mozilla/5.0 (compatible; weekly-offers-import)" },
   });
@@ -52,7 +80,7 @@ async function main() {
   for (const [i, { chain, file }] of targets.entries()) {
     if (i > 0 && !file) await new Promise((r) => setTimeout(r, CRAWL_DELAY_MS));
     try {
-      const offers = parseOffers(chain, await load(chain, file));
+      const offers = parse(chain, await load(chain, file));
       // In a dry run there is no database; importDeals does not touch it when write is false.
       const summary = await importDeals(database!, chain, offers, !dryRun);
       console.log(

@@ -1,0 +1,102 @@
+import type { Offer } from "./axfood";
+
+/**
+ * Every ICA store is run by its own owner and sets its own offers, so there is no offer
+ * list for the chain. Until a list can pick its own stores, one store stands in for ICA.
+ *
+ * The offers are in the store's offers page itself, as data the page's own script reads:
+ * `window.__INITIAL_DATA__`. ICA's robots.txt leaves these pages open, but its site only
+ * answers browsers, so the page is opened in one (see scripts/import-deals.ts).
+ */
+export const ICA_STORE = { name: "ICA Kvantum Kungsholmen", path: "ica-kvantum-kungsholmen-1004599" };
+
+export const icaOffersUrl = (store = ICA_STORE) => `https://www.ica.se/erbjudanden/${store.path}/`;
+
+const IMAGE_HOST = "assets.icanet.se";
+
+const text = (value: unknown): string | null =>
+  typeof value === "string" && value.trim() ? value.replace(/\s+/g, " ").trim() : null;
+
+/** "163:40-166:67/kg" → "163,40–166,67 kr/kg"; "16:67/liter + pant" → "16,67 kr/liter + pant". */
+export function formatIcaComparePrice(value: string): string {
+  return value
+    .replace(/(\d):(\d\d)/g, "$1,$2")
+    .replace(/,00(?!\d)/g, "")
+    .replace(/(\d)-(\d)/g, "$1–$2")
+    .replace(/(\d)\//g, "$1 kr/")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/** "34,60-36,10" → "34,60–36,10 kr". */
+const regularPrice = (value: string) => `${value.replace(/,00(?!\d)/g, "").replace(/(\d)-(\d)/g, "$1–$2")} kr`;
+
+interface RawOffer {
+  id?: unknown;
+  details?: {
+    name?: unknown;
+    brand?: unknown;
+    packageInformation?: unknown;
+    mechanicInfo?: unknown;
+    customerInformation?: unknown;
+  } | null;
+  validTo?: unknown;
+  comparisonPrice?: unknown;
+  restriction?: unknown;
+  stores?: { regularPrice?: unknown }[] | null;
+  picture?: { baseUrl?: unknown; fileName?: unknown } | null;
+  traits?: unknown;
+}
+
+function picture(p: RawOffer["picture"]): string | null {
+  const file = text(p?.fileName);
+  // Only from ICA's own image server, and only a plain file name.
+  if (!file || !/^[\w-]+$/.test(file) || p?.baseUrl !== `https://${IMAGE_HOST}`) return null;
+  return `https://${IMAGE_HOST}/c_lpad,q_auto,f_auto,w_200,h_200/${file}`;
+}
+
+/**
+ * Turns the data of one store's offers page into offers. The page does not say when an
+ * offer started, so it counts from `today`, the day it was first seen.
+ * Rows missing a title, an offer or an end date are skipped, as are offers already over.
+ */
+export function parseIcaOffers(data: unknown, today: string): Offer[] {
+  const list = (data as { offers?: { weeklyOffers?: unknown } } | null)?.offers?.weeklyOffers;
+  if (!Array.isArray(list)) throw new Error("ICA: unexpected page data, no weeklyOffers list");
+
+  const offers: Offer[] = [];
+  for (const r of list as RawOffer[]) {
+    const title = text(r?.details?.name);
+    const offer = text(r?.details?.mechanicInfo);
+    const validTo = typeof r?.validTo === "string" && /^\d{4}-\d{2}-\d{2}/.test(r.validTo) ? r.validTo.slice(0, 10) : null;
+    const id = text(r?.id);
+    if (!title || !offer || !validTo || !id || validTo < today) continue;
+    const brand = text(r.details?.brand);
+    const volume = text(r.details?.packageInformation);
+    const compare = text(r.comparisonPrice);
+    const regular = text(r.stores?.[0]?.regularPrice);
+    const traits: unknown[] = Array.isArray(r.traits) ? r.traits : [];
+    offers.push({
+      chain: "ICA",
+      // ICA numbers its offers, which says "the same offer" better than its wording does.
+      key: id,
+      title,
+      // Fruit has the country here, sometimes only a stray comma.
+      brand: brand && /\p{L}/u.test(brand) ? brand : null,
+      // A bare "kg" only repeats what the offer says.
+      volume: volume && /\d/.test(volume) ? volume : null,
+      offer,
+      validFrom: today,
+      validTo,
+      // "Stammis" is the loyalty programme; "Klipp" is a coupon its members load onto their card.
+      memberOnly: traits.includes("Stammis") || traits.includes("Klipp"),
+      image: picture(r.picture),
+      description: text(r.details?.customerInformation),
+      comparePrice: compare ? formatIcaComparePrice(compare) : null,
+      regularPrice: regular ? regularPrice(regular) : null,
+      save: null,
+      limit: text(r.restriction),
+    });
+  }
+  return offers;
+}

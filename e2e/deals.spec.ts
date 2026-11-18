@@ -216,6 +216,7 @@ test("with no chain chosen there are no deals", async ({ page }) => {
   await openDeals(page);
   await page.getByRole("button", { name: "Hemköp", pressed: true }).click();
   await page.getByRole("button", { name: "Willys", pressed: true }).click();
+  await page.getByRole("button", { name: "ICA", pressed: true }).click();
   await expect(page.getByRole("main").getByText("Välj minst en butik.")).toBeVisible();
   await backToList(page);
   await expect(row(page, "Kaffe")).not.toContainText("Willys");

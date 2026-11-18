@@ -82,7 +82,7 @@ export const CHAINS = ["Willys", "Hemköp", "Lidl", "ICA", "Coop"] as const;
 export type Chain = (typeof CHAINS)[number];
 
 /** The chains deals are actually collected for today: the ones a list can pick from. */
-export const DEAL_CHAINS: readonly Chain[] = ["Willys", "Hemköp"];
+export const DEAL_CHAINS: readonly Chain[] = ["Willys", "Hemköp", "ICA"];
 
 /** One offer from a chain this week. */
 export interface Deal {

@@ -18,6 +18,8 @@ export function offersUrl(chain: Chain): string {
 
 export interface Offer {
   chain: Chain;
+  /** The store's own id for the offer, where it has one. */
+  key?: string;
   title: string;
   brand: string | null;
   volume: string | null;
