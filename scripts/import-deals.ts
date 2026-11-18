@@ -2,7 +2,7 @@
  * Fetches this week's offers and stores them as deals, in place of last week's.
  *
  *   pnpm deals:import Willys                 fetch and store (needs DATABASE_URL)
- *   pnpm deals:import Willys WillysHemma Hemköp   several; a name is written without spaces
+ *   pnpm deals:import Willys WillysHemma Hemköp Lidl   several; a name is written without spaces
  *   pnpm deals:import Willys --dry-run       fetch and report, store nothing
  *   pnpm deals:import Willys=offers.json     read a saved response instead of fetching
  *   pnpm deals:import Willys --local         store in the local development database
@@ -28,6 +28,7 @@ import type { Db } from "@/db";
 import { offersUrl, parseOffers } from "@/scraper/axfood";
 import { ICA_SITEMAP, icaOffersUrl, icaStorePaths, parseIcaOffers, parseIcaStore } from "@/scraper/ica";
 import { COOP_STORES_PAGE, coopStoreUrl, isCoopOffers, isCoopStoreList, parseCoopOffers, parseCoopStores } from "@/scraper/coop";
+import { LIDL_HOME, lidlOfferPages, parseLidlOffers } from "@/scraper/lidl";
 import { importDeals, saveStore, stockholmDate, tallyUnmatched } from "@/server/deals";
 
 config({ path: ".env.local", quiet: true });
@@ -69,11 +70,30 @@ async function load(chain: Chain, file?: string): Promise<unknown> {
   return res.json();
 }
 
-/** A chain followed as a whole: one request, one store that stands for all of them. */
+/** Lidl: the front page says which offer pages this week has; each is then fetched, unhurried. */
+async function lidlOffers() {
+  const page = async (url: string) => {
+    const res = await fetch(url, { headers: { accept: "text/html", "user-agent": "Mozilla/5.0 (compatible; weekly-offers-import)" } });
+    if (!res.ok) throw new Error(`Lidl: HTTP ${res.status} for ${url}`);
+    return res.text();
+  };
+  const pages = lidlOfferPages(await page(LIDL_HOME), stockholmDate());
+  if (pages.length === 0) throw new Error("Lidl: no offer pages found on the front page");
+  const offers = [];
+  for (const p of pages) {
+    await wait(CRAWL_DELAY_MS);
+    const found = parseLidlOffers(await page(p.url), p);
+    console.log(`  Lidl, ${p.name}: ${found.length} offers`);
+    offers.push(...found);
+  }
+  return offers;
+}
+
+/** A chain followed as a whole: its offers are the same in every store, or one store stands for all of them. */
 async function importChain(db: Db | null, chain: Chain, file?: string) {
   const store = CHAIN_STORES.find((s) => s.chain === chain);
   if (!store) throw new Error(`${chain} is not followed as a whole chain.`);
-  const offers = parseOffers(chain, await load(chain, file));
+  const offers = chain === "Lidl" ? await lidlOffers() : parseOffers(chain, await load(chain, file));
   // In a dry run there is no database; importDeals does not touch it when write is false.
   const summary = await importDeals(db!, store.id, offers, { write: !dryRun });
   if (!dryRun) await tallyUnmatched(db!, summary.unmatchedTitles);

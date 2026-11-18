@@ -249,7 +249,7 @@ test("with no chain chosen there are no deals", async ({ page }) => {
   await stores.getByRole("button", { name: "Hemköp", pressed: true }).click();
   await stores.getByRole("button", { name: "Willys", pressed: true }).click();
   // Dropped chains can be taken back from the same sheet.
-  await expect(stores.getByRole("region", { name: "Hela kedjor" }).getByRole("button")).toHaveText([/^Willys/, /^Hemköp/, /^Willys Hemma/]);
+  await expect(stores.getByRole("region", { name: "Hela kedjor" }).getByRole("button")).toHaveText([/^Willys/, /^Hemköp/, /^Willys Hemma/, /^Lidl/]);
   await stores.getByRole("button", { name: "Klar" }).click();
   await expect(page.getByRole("main").getByText("Välj minst en butik.")).toBeVisible();
   await backToList(page);

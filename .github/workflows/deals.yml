@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       chains:
-        description: Import Willys, Willys Hemma and Hemköp
+        description: Import Willys, Willys Hemma, Hemköp and Lidl
         type: boolean
         default: true
       ica:
@@ -33,10 +33,11 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      # One request per chain per week, ten seconds apart. Hemköp's terms of use limit its content to
+      # One request per chain per week, ten seconds apart; Lidl is its front page and the week's
+      # handful of offer pages. Hemköp's terms of use limit its content to
       # personal use and its robots.txt disallows this URL pattern; the owner has chosen
       # to include it. Remove a chain here if the store asks.
-      - run: pnpm deals:import Willys WillysHemma Hemköp
+      - run: pnpm deals:import Willys WillysHemma Hemköp Lidl
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
 
