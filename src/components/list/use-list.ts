@@ -43,6 +43,19 @@ export interface LiveHint {
   matches: string | null;
 }
 
+/** Something the add sheet put on the list, for the sheet to confirm. Newest first. */
+export interface Added {
+  id: string;
+  /** Changes each time the same item is added again, so the confirmation can be shown anew. */
+  seq: number;
+  text: string;
+  prio: Priority;
+  /** Name of the department it landed in. */
+  where: string;
+  /** It was on the list already: nothing new was added. */
+  already: boolean;
+}
+
 export interface MemberView {
   id: string;
   name: string;
@@ -67,10 +80,15 @@ export interface ListController {
   toast: Toast | null;
   live: LiveHint | null;
   suggestions: Suggestion[];
-  /** True when the typed text is not one of the suggestions. */
-  showCustom: boolean;
+  /** True when what is typed can be added. */
+  canAdd: boolean;
   setQuery(q: string): void;
   add(raw: string): void;
+  /** What has been added since the add sheet opened. */
+  added: Added[];
+  /** Take back one of them. */
+  undoAdded(id: string): void;
+  clearAdded(): void;
   resolvePending(cat: DepartmentId | null): void;
   toggleBought(id: string): void;
   remove(id: string): void;
@@ -135,6 +153,8 @@ export function useListController(slug: string): ListController | null {
   const [targetId, setTargetId] = useState<string | null>(null);
   const [toast, setToast] = useState<Toast | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const [addedLog, setAddedLog] = useState<{ id: string; seq: number; already: boolean }[]>([]);
+  const addedSeq = useRef(0);
 
   const deals = useDeals();
   const view = useMemo(
@@ -190,6 +210,19 @@ export function useListController(slug: string): ListController | null {
   const addedNow = () => ({ added: true, at: new Date().toISOString() });
   const boughtNow = () => ({ by: myName, at: new Date().toISOString() });
 
+  /** Notes what was just put on the list, oldest first, so the add sheet can say so. */
+  const logAdded = (...entries: { id: string; already: boolean }[]) => {
+    const next = entries.map((e) => ({ ...e, seq: ++addedSeq.current })).reverse();
+    setAddedLog((log) => [...next, ...log.filter((l) => !next.some((n) => n.id === l.id))]);
+  };
+  // Looked up in the list as it is now: what someone else has removed since is not claimed as added.
+  const added: Added[] = addedLog.flatMap((entry) => {
+    const item = state.items.find((i) => i.id === entry.id);
+    if (!item) return [];
+    const where = DEPARTMENT_BY_ID[place(item, state.learned, matcher).cat].name;
+    return [{ ...entry, text: item.text, prio: item.prio, where }];
+  });
+
   const target = state.tags.find((t) => t.id === targetId) ?? null;
   const typed = parseText(query);
   let live: LiveHint | null = null;
@@ -202,7 +235,6 @@ export function useListController(slug: string): ListController | null {
       matches: product ? product.name : null,
     };
   }
-  const typedLower = typed.text.toLowerCase();
 
   const mine = deviceId();
   const members: MemberView[] = Object.entries(state.members ?? {})
@@ -223,7 +255,7 @@ export function useListController(slug: string): ListController | null {
     toast,
     live,
     suggestions: sugs,
-    showCustom: !!typed.text && !sugs.some((s) => s.text.toLowerCase() === typedLower),
+    canAdd: !!typed.text,
     setQuery,
 
     add(raw) {
@@ -231,28 +263,41 @@ export function useListController(slug: string): ListController | null {
       const plan = planAdd(raw, store.get().state, matcher, tagId);
       if (plan.kind === "empty") return;
       setQuery("");
+      const log: { id: string; already: boolean }[] = [];
       // An unanswered question must not swallow what was typed: it goes to Osorterat.
       if (pending) {
-        store.dispatch({
-          type: "putItems",
-          items: [newItem(pending.text, pending.prio, "okand", pending.tagId)],
-          ...addedNow(),
-        });
+        const skipped = newItem(pending.text, pending.prio, "okand", pending.tagId);
+        store.dispatch({ type: "putItems", items: [skipped], ...addedNow() });
+        log.push({ id: skipped.id, already: false });
       }
       setPending(null);
       if (plan.kind === "ask") setPending({ text: plan.text, prio: plan.prio, tagId });
-      else if (plan.kind === "existing") store.dispatch({ type: "putItems", items: [plan.item] });
-      else store.dispatch({ type: "putItems", items: [newItem(plan.text, plan.prio, null, tagId)], ...addedNow() });
+      else if (plan.kind === "existing") {
+        store.dispatch({ type: "putItems", items: [plan.item] });
+        log.push({ id: plan.item.id, already: true });
+      } else {
+        const item = newItem(plan.text, plan.prio, null, tagId);
+        store.dispatch({ type: "putItems", items: [item], ...addedNow() });
+        log.push({ id: item.id, already: false });
+      }
+      logAdded(...log);
     },
+
+    added,
+    undoAdded(id) {
+      store.dispatch({ type: "removeItems", ids: [id] });
+      setAddedLog((log) => log.filter((l) => l.id !== id));
+    },
+    clearAdded: () => setAddedLog([]),
 
     resolvePending(cat) {
       if (!pending) return;
       setPending(null);
-      const add: Op = { type: "putItems", items: [newItem(pending.text, pending.prio, cat ?? "okand", pending.tagId)],
-        ...addedNow(),
-      };
+      const item = newItem(pending.text, pending.prio, cat ?? "okand", pending.tagId);
+      const add: Op = { type: "putItems", items: [item], ...addedNow() };
       if (cat) store.dispatch(add, { type: "learn", text: pending.text, cat });
       else store.dispatch(add);
+      logAdded({ id: item.id, already: false });
     },
 
     toggleBought(id) {

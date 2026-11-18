@@ -36,6 +36,44 @@ test("sorts free text into departments and marks ! as needed now", async ({ page
   await expect(page.getByText("3 kvar · 0 avbockade")).toBeVisible();
 });
 
+test("the add sheet confirms each item, by button or Enter, and can take one back", async ({ page }) => {
+  await openList(page);
+  await page.getByRole("button", { name: "Lägg till vara" }).click();
+  const field = page.getByLabel("Sök eller skriv vara");
+  const button = page.getByRole("button", { name: "Lägg till", exact: true });
+  const added = page.getByRole("region", { name: "Tillagt nu" });
+
+  // Nothing typed: the button says so, and nothing is claimed as added.
+  await expect(button).toHaveAttribute("aria-disabled", "true");
+  await expect(added).toBeHidden();
+
+  await field.fill("mjölk");
+  await button.click();
+  await expect(field).toHaveValue("");
+  // Still typing: the keyboard stays up for the next item.
+  await expect(field).toBeFocused();
+  await expect(added.getByRole("listitem")).toHaveText([/Mjölk.*Mejeri & ägg/]);
+  await expect(page.getByRole("status")).toHaveText("Mjölk tillagd i Mejeri & ägg");
+
+  await field.fill("Avokado");
+  await field.press("Enter");
+  // Newest first: it is what the keyboard leaves room for.
+  await expect(added.getByRole("listitem")).toHaveText([/Avokado.*Frukt & grönt/, /Mjölk/]);
+
+  await field.fill("mjölk");
+  await field.press("Enter");
+  await expect(added.getByRole("listitem")).toHaveText([/Mjölk.*Finns redan i listan/, /Avokado/]);
+
+  await added.getByRole("button", { name: "Ångra Avokado" }).click();
+  await expect(added.getByRole("listitem")).toHaveCount(1);
+  await page.getByRole("button", { name: "Klar" }).click();
+  await expect(page.getByText("1 kvar · 0 avbockade")).toBeVisible();
+
+  // What was added last time is not news the next time the sheet opens.
+  await page.getByRole("button", { name: "Lägg till vara" }).click();
+  await expect(added).toBeHidden();
+});
+
 test("asks once where an unknown item is, then remembers", async ({ page }) => {
   await openList(page);
   if (isMobile()) await page.getByRole("button", { name: "Lägg till vara" }).click();

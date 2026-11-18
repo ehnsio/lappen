@@ -152,6 +152,24 @@ body {
     animation: fade-in 200ms ease-out;
   }
 }
+/* A confirmation in the add sheet arrives with a flash, so the eye catches that something happened. */
+@media (prefers-reduced-motion: no-preference) {
+  .added-row {
+    animation: added-in 900ms ease-out;
+  }
+}
+@keyframes added-in {
+  from {
+    background: var(--color-accent-soft);
+    transform: translateY(-6px);
+    opacity: 0;
+  }
+  25% {
+    background: #d9d4fb;
+    transform: none;
+    opacity: 1;
+  }
+}
 @keyframes sheet-up {
   from {
     transform: translateY(100%);

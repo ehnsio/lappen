@@ -3,6 +3,11 @@
 A shared grocery list for a household. No login: each list lives at a secret link.
 See [PLAN.md](PLAN.md) for decisions, architecture and build phases.
 
+## Live
+
+The app is deployed at **https://lappen-tau.vercel.app** (Vercel, with the Neon database).
+Lists made there are real: make your own with "Ny lista" when trying things out.
+
 ## Develop
 
 ```bash
@@ -20,7 +25,7 @@ Production uses Neon. `neon link` (or `neon deploy`) pulls `DATABASE_URL` into `
 | Command | What it does |
 |---|---|
 | `pnpm test` | Unit tests (matching, text parsing) |
-| `pnpm e2e` | Browser tests with Playwright |
+| `pnpm e2e` | Browser tests with Playwright, against a local server with a throwaway database |
 | `pnpm lint` / `pnpm typecheck` | Static checks |
 | `pnpm deals:import Willys --dry-run` | Fetch this week's offers and report, storing nothing |
 | `pnpm register:review Willys=offers.json` | Show how saved offers match the product register |

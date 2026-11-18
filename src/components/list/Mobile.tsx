@@ -1,11 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useRef, useState, type PointerEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode } from "react";
 import type { ItemView } from "@/core/view";
 import { askForChooser, dismissHint, skipHints, useOpenHints } from "@/store/device";
 import { PRIORITIES, tagStyle } from "@/core/types";
-import { CheckIcon, ChecklistIcon, ChevronDownIcon, FilterIcon, NowBadge, PencilIcon, PlusIcon, SearchIcon, TrashIcon } from "../icons";
+import { CheckIcon, ChecklistIcon, ChevronDownIcon, FilterIcon, NowBadge, PencilIcon, PlusIcon, TrashIcon } from "../icons";
 import { DealBadge, DealExplorer, DealImage, dealSource, TagIcon } from "./deals";
 import { ListMenu, type DialogKind } from "./dialogs";
 import {
@@ -188,12 +188,21 @@ function SwipeRow({
   );
 }
 
+/** Keeps the keyboard up: a tap on a button must not take focus from the field being typed in. */
+const keepFocus = (e: MouseEvent) => e.preventDefault();
+
 function AddSheet({ list, onClose, onNewTag }: { list: ListController; onClose(): void; onNewTag(): void }) {
   const input = useRef<HTMLInputElement>(null);
+  const results = useRef<HTMLDivElement>(null);
   const add = (raw: string) => {
     list.add(raw);
     input.current?.focus();
   };
+  // The keyboard leaves room for a few lines only, and the newest confirmation is the first of them.
+  const newest = list.added[0];
+  useEffect(() => {
+    if (results.current) results.current.scrollTop = 0;
+  }, [newest?.seq]);
 
   return (
     <Sheet label="Lägg till vara" onClose={onClose} initialFocus={input} className="h-[90dvh]">
@@ -204,8 +213,7 @@ function AddSheet({ list, onClose, onNewTag }: { list: ListController; onClose()
             Klar
           </button>
         </div>
-        <div className="flex h-[50px] items-center gap-2 rounded-[14px] border-[1.5px] border-accent px-3 shadow-[0_0_0_3px_rgba(69,55,200,0.14)]">
-          <SearchIcon size={18} className="flex-none text-muted" />
+        <div className="flex h-[54px] items-center gap-2 rounded-[16px] border-[1.5px] border-accent pr-[6px] pl-3.5 shadow-[0_0_0_3px_rgba(69,55,200,0.14)]">
           <label htmlFor="add-mobile" className="sr-only">
             Sök eller skriv vara
           </label>
@@ -220,16 +228,35 @@ function AddSheet({ list, onClose, onNewTag }: { list: ListController; onClose()
                 add(list.query);
               }
             }}
-            placeholder="Skriv fritt, t.ex. ”mjölk laktosfri!”"
+            placeholder="Skriv en vara, t.ex. mjölk"
             autoComplete="off"
-            enterKeyHint="done"
+            // The key that adds must not read "Klar": that is the button that closes the sheet.
+            enterKeyHint="send"
             className="min-w-0 flex-1 bg-transparent text-base outline-none"
           />
+          <button
+            onMouseDown={keepFocus}
+            onClick={() => add(list.query)}
+            // Not `disabled`: a tap on a disabled button would still take the keyboard down.
+            aria-disabled={!list.canAdd}
+            className={`flex h-[40px] flex-none items-center gap-1.5 rounded-[11px] pr-3.5 pl-2.5 text-[15px] font-semibold transition-colors ${
+              list.canAdd
+                ? "bg-accent text-white shadow-[0_4px_10px_-4px_rgba(69,55,200,0.7)] active:bg-accent-ink"
+                : "bg-[#ECEBF3] text-[#9A99A6]"
+            }`}
+          >
+            <PlusIcon size={16} strokeWidth={2.8} />
+            Lägg till
+            <kbd aria-hidden="true" className="hidden font-sans text-[13px] font-medium opacity-70 [@media(hover:hover)]:inline">
+              ↵
+            </kbd>
+          </button>
         </div>
 
         <div className="-mx-4 flex items-center gap-1.5 overflow-x-auto px-4 [scrollbar-width:none]">
           <span className="mr-0.5 flex-none text-[13px] text-muted">Läggs i</span>
           <button
+            onMouseDown={keepFocus}
             onClick={() => list.setTarget(null)}
             aria-pressed={!list.target}
             className={`h-[34px] flex-none rounded-full border px-3 text-[13px] font-semibold ${
@@ -244,6 +271,7 @@ function AddSheet({ list, onClose, onNewTag }: { list: ListController; onClose()
             return (
               <button
                 key={t.id}
+                onMouseDown={keepFocus}
                 onClick={() => list.setTarget(t.id)}
                 aria-pressed={on}
                 className="h-[34px] flex-none rounded-full border px-3 text-[13px] font-semibold"
@@ -268,7 +296,49 @@ function AddSheet({ list, onClose, onNewTag }: { list: ListController; onClose()
             <LiveLine live={list.live} parens />
           </div>
         )}
-        {!list.live?.now && (
+      </div>
+      <div ref={results} className="mt-3 flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 pb-6 *:flex-none">
+        {/* Said aloud for those who do not see the list below grow. */}
+        <p role="status" className="sr-only">
+          {newest && (newest.already ? `${newest.text} finns redan i listan` : `${newest.text} tillagd i ${newest.where}`)}
+        </p>
+        {list.added.length > 0 && (
+          <section aria-label="Tillagt nu" className="flex flex-col gap-1.5">
+            <h3 className={sectionLabel}>
+              Tillagt nu <span className="font-medium text-faint">{list.added.length}</span>
+            </h3>
+            <ul className="overflow-hidden rounded-[14px] border border-[#DCD8F7] bg-[#F7F6FE]">
+              {list.added.map((a) => (
+                <li
+                  key={`${a.id}:${a.seq}`}
+                  className="added-row flex min-h-[44px] items-center gap-2.5 border-b border-[#E7E4FA] pr-1 pl-3 last:border-0"
+                >
+                  <span className="flex size-[22px] flex-none items-center justify-center rounded-full bg-accent text-white">
+                    <CheckIcon size={11} />
+                  </span>
+                  <span className="flex min-w-0 flex-1 items-baseline gap-1.5">
+                    <span className="flex min-w-0 items-center gap-1.5 text-[15px] font-semibold">
+                      <PrioMark prio={a.prio} label />
+                      <span className="truncate">{a.text}</span>
+                    </span>
+                    <span className="flex-none text-xs text-muted">{a.already ? "Finns redan i listan" : a.where}</span>
+                  </span>
+                  {!a.already && (
+                    <button
+                      onMouseDown={keepFocus}
+                      onClick={() => list.undoAdded(a.id)}
+                      aria-label={`Ångra ${a.text}`}
+                      className="h-11 flex-none px-2.5 text-[13px] font-semibold text-accent-ink"
+                    >
+                      Ångra
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+        {list.added.length === 0 && !list.live?.now && (
           <div className="flex items-center gap-2 rounded-[10px] bg-[#FDF1EF] px-2.5 py-[7px] text-[13px] text-ink-2">
             <NowBadge size={18} />
             <span>
@@ -277,50 +347,40 @@ function AddSheet({ list, onClose, onNewTag }: { list: ListController; onClose()
             </span>
           </div>
         )}
-        {list.showCustom && (
-          <button
-            onClick={() => add(list.query)}
-            className="flex h-12 items-center gap-2 rounded-xl bg-accent-soft px-3.5 text-left font-semibold text-accent-ink"
-          >
-            <PlusIcon size={18} />
-            <span className="truncate">Lägg till ”{list.query}”</span>
-          </button>
-        )}
-        <h3 className="mt-0.5 text-xs font-bold tracking-[0.06em] text-ink-2 uppercase">
-          {list.query.trim() ? "Förslag" : "Brukar köpa"}
-        </h3>
-      </div>
-      <div className="min-h-0 flex-1 overflow-y-auto px-4 pt-2 pb-6">
-        {list.suggestions.length === 0 ? (
-          <p className="text-[13px] text-muted">
-            {list.query.trim() ? "Inget ni har lagt till förut matchar." : "Det ni ofta lägger till dyker upp här."}
-          </p>
-        ) : (
-          <div className="grid grid-cols-2 gap-2">
-            {list.suggestions.map((s) => (
-              <button
-                key={s.text}
-                onClick={() => add(s.text)}
-                aria-pressed={s.inList}
-                className={`flex min-h-[66px] flex-col items-start gap-[5px] rounded-[14px] border px-3 py-2.5 text-left ${
-                  s.inList ? "border-accent bg-accent-soft" : "border-[#E7E7E2] bg-paper"
-                }`}
-              >
-                <span className="flex w-full items-center justify-between gap-1.5 text-sm font-semibold">
-                  {s.text}
-                  <span
-                    className={`flex size-[22px] flex-none items-center justify-center rounded-full ${
-                      s.inList ? "bg-accent text-white" : "bg-[#F1F1ED] text-[#3A3A36]"
-                    }`}
-                  >
-                    {s.inList ? <CheckIcon size={11} /> : <PlusIcon size={12} />}
+        <div className="flex flex-col gap-2">
+          <h3 className={sectionLabel}>{list.query.trim() ? "Förslag" : "Brukar köpa"}</h3>
+          {list.suggestions.length === 0 ? (
+            <p className="text-[13px] text-muted">
+              {list.query.trim() ? "Inget ni har lagt till förut matchar." : "Det ni ofta lägger till dyker upp här."}
+            </p>
+          ) : (
+            <div className="grid grid-cols-2 gap-2">
+              {list.suggestions.map((s) => (
+                <button
+                  key={s.text}
+                  onMouseDown={keepFocus}
+                  onClick={() => add(s.text)}
+                  aria-pressed={s.inList}
+                  className={`flex min-h-[66px] flex-col items-start gap-[5px] rounded-[14px] border px-3 py-2.5 text-left ${
+                    s.inList ? "border-accent bg-accent-soft" : "border-[#E7E7E2] bg-paper"
+                  }`}
+                >
+                  <span className="flex w-full items-center justify-between gap-1.5 text-sm font-semibold">
+                    {s.text}
+                    <span
+                      className={`flex size-[22px] flex-none items-center justify-center rounded-full ${
+                        s.inList ? "bg-accent text-white" : "bg-[#F1F1ED] text-[#3A3A36]"
+                      }`}
+                    >
+                      {s.inList ? <CheckIcon size={11} /> : <PlusIcon size={12} />}
+                    </span>
                   </span>
-                </span>
-                <span className="text-xs text-muted">{s.count === 1 ? "Tillagd 1 gång" : `Tillagd ${s.count} ggr`}</span>
-              </button>
-            ))}
-          </div>
-        )}
+                  <span className="text-xs text-muted">{s.count === 1 ? "Tillagd 1 gång" : `Tillagd ${s.count} ggr`}</span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
       </div>
     </Sheet>
   );
@@ -365,6 +425,7 @@ export function MobileList({ list, onDialog }: { list: ListController; onDialog(
     list.setQuery("");
     // The question is only visible in the add sheet; closing it counts as "Hoppa över".
     list.resolvePending(null);
+    list.clearAdded();
   };
   const openNewTag = () => setSheet({ kind: "newtag" });
   const focused = view.tags.filter((t) => t.focused);
