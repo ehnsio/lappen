@@ -14,10 +14,12 @@ export async function GET(request: Request) {
   const near = Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180;
   if (!near && !query.trim()) return Response.json({ error: "Give q, or lat and lng" }, { status: 400 });
   try {
+    const stores = await findStores(await db(), near ? { near: { lat, lng } } : { query });
     return Response.json(
-      { stores: await findStores(await db(), near ? { near: { lat, lng } } : { query }) },
-      // Stores open and close a few times a year.
-      { headers: { "cache-control": "public, max-age=300, s-maxage=86400" } },
+      { stores },
+      // Kept only briefly, and not at all when nothing was found: while the weekly import is
+      // under way, a store that is missing now may be there a minute later.
+      { headers: { "cache-control": stores.length > 0 ? "public, max-age=60, s-maxage=300" : "no-store" } },
     );
   } catch (e) {
     console.error(e);
