@@ -1,7 +1,7 @@
 import { place, type Placement } from "./classify";
 import { DEPARTMENT_BY_ID, DEPARTMENTS, type Department, type DepartmentId } from "./departments";
 import { fuzzyIncludes, sameThing, type Match, type Matcher } from "./match";
-import { chainsOf, type ListState } from "./ops";
+import { storesOf, type ListState } from "./ops";
 import { parseText, type Priority } from "./text";
 import type { Deal, Item, Tag } from "./types";
 
@@ -18,7 +18,7 @@ export interface Filters {
   hiddenTags: string[];
   /** Priorities whose open items are hidden. */
   hiddenPrios: Priority[];
-  /** Show only items that are on offer in the list's chains. */
+  /** Show only items that are on offer in the list's stores. */
   onlyDeals: boolean;
 }
 
@@ -29,11 +29,11 @@ export interface ItemView {
   placement: Placement;
   /** The item's dishes that still exist. */
   tags: Tag[];
-  /** This week's offers on the item in the list's chains. */
+  /** This week's offers on the item in the list's stores. */
   deals: Deal[];
   /**
    * The offer the item's product was picked from, while it is still running in
-   * one of the list's chains. Null once it is over, and for items typed by hand.
+   * one of the list's stores. Null once it is over, and for items typed by hand.
    */
   pickedDeal: Deal | null;
 }
@@ -57,13 +57,13 @@ export interface ForYouGroup {
 }
 
 export interface DealsView {
-  /** Every offer in the list's chains. */
+  /** Every offer in the list's stores. */
   all: DealRow[];
   /** Offers per item on the list, then offers on what the list usually has. */
   forYou: ForYouGroup[];
   /** Offers on what this list has on it or has bought before. */
   relevant: DealRow[];
-  /** Every other offer in the list's chains. */
+  /** Every other offer in the list's stores. */
   others: DealRow[];
   /** Offers on things the list usually has but does not have right now: the number on the tab. */
   newCount: number;
@@ -111,8 +111,8 @@ export function buildView(
   matcher: Matcher,
   allDeals: readonly Deal[] = [],
 ): ListView {
-  const chains = chainsOf(state);
-  const deals = allDeals.filter((d) => chains.includes(d.chain));
+  const stores = new Set(storesOf(state).map((s) => s.id));
+  const deals = allDeals.filter((d) => stores.has(d.storeId));
   // Offers are matched here, with this device's register, rather than trusting the key stored at import.
   const dealsByKey = new Map<string, { deal: Deal; match: Match }[]>();
   for (const deal of deals) {
@@ -374,9 +374,9 @@ export function exploreDeals(
  * Offers when there is no list to relate them to: the generic offers page.
  * Nothing is "for you" and nothing is on a list.
  */
-export function genericDealRows(deals: readonly Deal[], chains: readonly string[], matcher: Matcher): DealRow[] {
+export function genericDealRows(deals: readonly Deal[], storeIds: readonly string[], matcher: Matcher): DealRow[] {
   return deals
-    .filter((d) => chains.includes(d.chain))
+    .filter((d) => storeIds.includes(d.storeId))
     .map((deal) => ({
       deal,
       inList: false,

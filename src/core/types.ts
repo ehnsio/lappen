@@ -81,11 +81,43 @@ export const PRIORITIES: Readonly<
 export const CHAINS = ["Willys", "Hemköp", "Lidl", "ICA", "Coop"] as const;
 export type Chain = (typeof CHAINS)[number];
 
-/** The chains deals are actually collected for today: the ones a list can pick from. */
-export const DEAL_CHAINS: readonly Chain[] = ["Willys", "Hemköp", "ICA"];
+/**
+ * A store whose offers a list follows. The list carries the name too, so "Mina butiker"
+ * can be shown without asking the server, also without reception.
+ */
+export interface StoreRef {
+  id: string;
+  chain: string;
+  name: string;
+}
 
-/** One offer from a chain this week. */
+/**
+ * Chains followed as a whole: one large store's offers stand in for all of them.
+ * ICA is not here: every ICA store sets its own offers, so those are picked store by store.
+ */
+export const CHAIN_STORES: readonly StoreRef[] = [
+  { id: "willys", chain: "Willys", name: "Willys" },
+  { id: "hemkop", chain: "Hemköp", name: "Hemköp" },
+];
+
+/** How many stores a list can follow: more than this and the offers stop being readable. */
+export const MAX_STORES = 5;
+
+/** What a store id looks like: "willys", "ica-1004599". */
+export const STORE_ID_PATTERN = /^[a-z0-9-]{1,40}$/;
+
+/** A store as the store picker shows it. */
+export interface StoreInfo extends StoreRef {
+  address: string | null;
+  city: string | null;
+  /** Kilometres from where the person is, when they asked for stores nearby. */
+  distanceKm?: number;
+}
+
+/** One offer from a store this week. */
 export interface Deal {
+  /** The store the offer is in: one of the list's stores. */
+  storeId: string;
   chain: string;
   /** Register product the offer is for, or null if the title was not recognised. */
   productKey: string | null;

@@ -1,4 +1,4 @@
-import { bigint, boolean, date, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { bigint, boolean, date, doublePrecision, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import type { ListState } from "@/core/ops";
 
 const tz = (name: string) => timestamp(name, { withTimezone: true });
@@ -22,16 +22,34 @@ export const lists = pgTable("lists", {
 });
 
 /**
- * Every offer ever imported. Rows are never deleted: an offer that is still
- * running the next week is the same row with a newer `lastSeenAt`. The app
- * only reads the current ones; the history is kept for our own use.
+ * Stores that can be picked one by one, with what "nära mig" needs to find them.
+ * Chains followed as a whole have no row here; they are listed in the code.
+ */
+export const stores = pgTable("stores", {
+  /** "ica-1004599": the chain and the chain's own number for the store. */
+  id: text("id").primaryKey(),
+  chain: text("chain").notNull(),
+  name: text("name").notNull(),
+  address: text("address"),
+  zip: text("zip"),
+  city: text("city"),
+  lat: doublePrecision("lat"),
+  lng: doublePrecision("lng"),
+  /** The last part of the address of the store's offers page. */
+  path: text("path").notNull(),
+  /** When the store's offers were last fetched. */
+  offersAt: tz("offers_at"),
+});
+
+/**
+ * This week's offers, per store. No history: each import replaces what its store had.
  */
 export const deals = pgTable(
   "deals",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    /** Chain, title, brand, volume, offer and dates joined: what makes an offer the same offer. */
-    fingerprint: text("fingerprint").notNull().unique(),
+    /** A row in `stores`, or a whole chain: "willys". */
+    storeId: text("store_id").notNull(),
     chain: text("chain").notNull(),
     /** Register key, or null when the offer title could not be matched. */
     productKey: text("product_key"),
@@ -53,12 +71,9 @@ export const deals = pgTable(
     purchaseLimit: text("purchase_limit"),
     validFrom: date("valid_from").notNull(),
     validTo: date("valid_to").notNull(),
-    /** When the offer first appeared in an import. */
     scrapedAt: tz("scraped_at").notNull().defaultNow(),
-    /** The latest import that still listed it. Offers missing from a chain's latest import are over. */
-    lastSeenAt: tz("last_seen_at").notNull().defaultNow(),
   },
-  (t) => [index("deals_chain_seen").on(t.chain, t.lastSeenAt)],
+  (t) => [index("deals_store").on(t.storeId)],
 );
 
 /**

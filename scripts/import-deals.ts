@@ -1,30 +1,45 @@
 /**
- * Fetches this week's offers and stores them as deals.
+ * Fetches this week's offers and stores them as deals, in place of last week's.
  *
  *   pnpm deals:import Willys                 fetch and store (needs DATABASE_URL)
  *   pnpm deals:import Willys --dry-run       fetch and report, store nothing
  *   pnpm deals:import Willys=offers.json     read a saved response instead of fetching
  *   pnpm deals:import Willys --local         store in the local development database
  *                                            (stop `pnpm dev` first: it owns those files)
- *   pnpm deals:import ICA                    opens the store's page in a browser: needs
- *                                            `pnpm exec playwright install chromium` once
+ *   pnpm deals:import ICA                    every ICA store, one page each: about two hours
+ *   pnpm deals:import ICA --limit=5          only the first five stores
+ *   pnpm deals:import ICA --only=ica-kvantum-kungsholmen-1004599
  *
- * The stores' robots.txt asks for visits between 04:00 and 08:45 UTC and ten
- * seconds between requests. The weekly workflow runs inside that window; this
- * script makes one request per chain and waits between chains.
+ * Willys and Hemköp: their robots.txt asks for visits between 04:00 and 08:45 UTC and ten
+ * seconds between requests. The weekly workflow runs inside that window; this script
+ * makes one request per chain and waits between chains.
+ *
+ * ICA: its site answers browsers only, so its pages are opened in one
+ * (`pnpm exec playwright install chromium` once), with a pause between stores.
  */
 import { readFile } from "node:fs/promises";
 import { config } from "dotenv";
-import { CHAINS, type Chain } from "@/core/types";
+import { CHAIN_STORES, CHAINS, type Chain } from "@/core/types";
+import type { Db } from "@/db";
 import { offersUrl, parseOffers } from "@/scraper/axfood";
-import { icaOffersUrl, parseIcaOffers } from "@/scraper/ica";
-import { importDeals, stockholmDate } from "@/server/deals";
+import { ICA_SITEMAP, icaOffersUrl, icaStorePaths, parseIcaOffers, parseIcaStore } from "@/scraper/ica";
+import { importDeals, saveStore, stockholmDate, tallyUnmatched } from "@/server/deals";
 
 config({ path: ".env.local", quiet: true });
 
 const CRAWL_DELAY_MS = 10_000;
+/** Between two ICA stores. */
+const ICA_DELAY_MS = 5_000;
+/** This many stores in a row failing means ICA is not answering: stop instead of knocking 1,300 times. */
+const ICA_GIVE_UP_AFTER = 15;
+
 const args = process.argv.slice(2);
-const flags = new Set(args.filter((a) => a.startsWith("--")));
+const flags = new Map(
+  args.filter((a) => a.startsWith("--")).map((a) => {
+    const [name, value = ""] = a.split("=");
+    return [name, value] as const;
+  }),
+);
 const targets = args
   .filter((a) => !a.startsWith("--"))
   .map((a) => {
@@ -32,34 +47,11 @@ const targets = args
     if (!(CHAINS as readonly string[]).includes(chain)) throw new Error(`Unknown chain "${chain}". Known: ${CHAINS.join(", ")}`);
     return { chain: chain as Chain, file };
   });
-
-/**
- * ICA's site answers browsers only, so its page is opened in one, as it is: nothing is
- * done to make the browser look like something else. The offers are data in the page
- * itself, so nothing but the page is fetched.
- */
-async function loadIca(): Promise<unknown> {
-  const { chromium } = await import("@playwright/test");
-  // CHROME_PATH: a Chromium that is already installed, instead of Playwright's own.
-  const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined });
-  try {
-    const page = await browser.newPage({ locale: "sv-SE" });
-    const url = icaOffersUrl();
-    await page.route("**/*", (route) => (route.request().url() === url ? route.continue() : route.abort()));
-    const res = await page.goto(url, { waitUntil: "domcontentloaded", timeout: 45_000 });
-    if (!res?.ok()) throw new Error(`ICA: HTTP ${res?.status()}`);
-    return await page.evaluate(() => (window as unknown as { __INITIAL_DATA__?: unknown }).__INITIAL_DATA__ ?? null);
-  } finally {
-    await browser.close();
-  }
-}
-
-const parse = (chain: Chain, json: unknown) =>
-  chain === "ICA" ? parseIcaOffers(json, stockholmDate()) : parseOffers(chain, json);
+const dryRun = flags.has("--dry-run");
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 async function load(chain: Chain, file?: string): Promise<unknown> {
   if (file) return JSON.parse(await readFile(file, "utf8"));
-  if (chain === "ICA") return loadIca();
   const res = await fetch(offersUrl(chain), {
     headers: { accept: "application/json", "user-agent": "Mozilla/5.0 (compatible; weekly-offers-import)" },
   });
@@ -67,9 +59,102 @@ async function load(chain: Chain, file?: string): Promise<unknown> {
   return res.json();
 }
 
+/** A chain followed as a whole: one request, one store that stands for all of them. */
+async function importChain(db: Db | null, chain: Chain, file?: string) {
+  const store = CHAIN_STORES.find((s) => s.chain === chain);
+  if (!store) throw new Error(`${chain} is not followed as a whole chain.`);
+  const offers = parseOffers(chain, await load(chain, file));
+  // In a dry run there is no database; importDeals does not touch it when write is false.
+  const summary = await importDeals(db!, store.id, offers, { write: !dryRun });
+  if (!dryRun) await tallyUnmatched(db!, summary.unmatchedTitles);
+  console.log(
+    `${chain}: ${summary.offers} offers, ${summary.matched} matched to the register${dryRun ? " (dry run, nothing stored)" : ""}`,
+  );
+  if (summary.unmatchedTitles.length > 0) console.log(`  not in the register: ${summary.unmatchedTitles.join(" · ")}`);
+}
+
+/**
+ * Every ICA store's offers page, one after the other. The pages are opened in a browser,
+ * as it is: nothing is done to make it look like something else. The offers are data in
+ * the page itself, so nothing but the page is fetched. A store that fails keeps the
+ * offers it had. `file` is the saved data of one page, for trying the parser.
+ */
+async function importIca(db: Db | null, file?: string) {
+  const today = stockholmDate();
+  const unmatchedTitles = new Set<string>();
+  let stores = 0;
+  let offersTotal = 0;
+  let matched = 0;
+  let failed = 0;
+
+  const store = async (data: unknown, path: string) => {
+    const info = parseIcaStore(data, path);
+    if (!info) throw new Error("the page does not say which store it is");
+    const offers = parseIcaOffers(data, today);
+    const summary = await importDeals(db!, info.id, offers, { write: !dryRun, allowEmpty: true });
+    if (!dryRun) await saveStore(db!, info);
+    stores++;
+    offersTotal += summary.offers;
+    matched += summary.matched;
+    summary.unmatchedTitles.forEach((t) => unmatchedTitles.add(t));
+    return `${info.name}, ${info.city ?? "?"}: ${summary.offers} offers`;
+  };
+
+  if (file) {
+    const data: unknown = JSON.parse(await readFile(file, "utf8"));
+    const account = (data as { headerStore?: { activeStore?: { accountNumber?: string } } }).headerStore?.activeStore?.accountNumber;
+    console.log(`ICA: ${await store(data, `saved-${account}`)}`);
+  } else {
+    const { chromium } = await import("@playwright/test");
+    // CHROME_PATH: a Chromium that is already installed, instead of Playwright's own.
+    const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined });
+    try {
+      const page = await browser.newPage({ locale: "sv-SE" });
+      let wanted = "";
+      await page.route("**/*", (route) => (route.request().url() === wanted ? route.continue() : route.abort()));
+      const open = async (url: string) => {
+        wanted = url;
+        const res = await page.goto(url, { waitUntil: "domcontentloaded", timeout: 45_000 });
+        if (!res?.ok()) throw new Error(`HTTP ${res?.status()}`);
+        return res;
+      };
+
+      let paths = flags.get("--only")?.split(",").filter(Boolean) ?? icaStorePaths(await (await open(ICA_SITEMAP)).text());
+      if (paths.length === 0) throw new Error("ICA: no stores found in the sitemap");
+      const limit = Number(flags.get("--limit") || 0);
+      if (limit > 0) paths = paths.slice(0, limit);
+      console.log(`ICA: ${paths.length} stores to read`);
+
+      let inARow = 0;
+      for (const [i, path] of paths.entries()) {
+        await wait(ICA_DELAY_MS);
+        try {
+          await open(icaOffersUrl(path));
+          const data = await page.evaluate(() => (window as unknown as { __INITIAL_DATA__?: unknown }).__INITIAL_DATA__ ?? null);
+          const line = await store(data, path);
+          inARow = 0;
+          if (paths.length <= 20 || (i + 1) % 50 === 0) console.log(`  ${i + 1}/${paths.length} ${line}`);
+        } catch (e) {
+          failed++;
+          console.error(`  ${path}: ${e instanceof Error ? e.message.split("\n")[0] : e}`);
+          if (++inARow >= ICA_GIVE_UP_AFTER) throw new Error(`ICA: ${inARow} stores in a row failed, giving up`);
+        }
+      }
+    } finally {
+      await browser.close();
+    }
+  }
+
+  if (!dryRun) await tallyUnmatched(db!, unmatchedTitles);
+  console.log(
+    `ICA: ${stores} stores, ${offersTotal} offers, ${matched} matched to the register, ${failed} stores failed${dryRun ? " (dry run, nothing stored)" : ""}`,
+  );
+  // A few stores without a working page is normal; many is a broken import.
+  if (failed > Math.max(3, stores / 10)) throw new Error("ICA: too many stores failed");
+}
+
 async function main() {
   if (targets.length === 0) throw new Error("Name at least one chain, e.g. `pnpm deals:import Willys`.");
-  const dryRun = flags.has("--dry-run");
   if (!dryRun && !process.env.DATABASE_URL && !flags.has("--local")) {
     throw new Error("DATABASE_URL is not set. Use --dry-run to only report, or --local for the development database.");
   }
@@ -78,15 +163,10 @@ async function main() {
   let failed = false;
 
   for (const [i, { chain, file }] of targets.entries()) {
-    if (i > 0 && !file) await new Promise((r) => setTimeout(r, CRAWL_DELAY_MS));
+    if (i > 0 && !file && chain !== "ICA") await wait(CRAWL_DELAY_MS);
     try {
-      const offers = parse(chain, await load(chain, file));
-      // In a dry run there is no database; importDeals does not touch it when write is false.
-      const summary = await importDeals(database!, chain, offers, !dryRun);
-      console.log(
-        `${chain}: ${summary.offers} offers, ${summary.matched} matched to the register${dryRun ? " (dry run, nothing stored)" : ""}`,
-      );
-      if (summary.unmatchedTitles.length > 0) console.log(`  not in the register: ${summary.unmatchedTitles.join(" · ")}`);
+      if (chain === "ICA") await importIca(database, file);
+      else await importChain(database, chain, file);
     } catch (e) {
       failed = true;
       console.error(e instanceof Error ? e.message : e);

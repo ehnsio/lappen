@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { applyOp, emptyList, type ListState, type Op } from "./ops";
+import { applyOp, emptyList, storesOf, type ListState, type Op } from "./ops";
 import { matcher } from "./register";
-import type { Item } from "./types";
+import { CHAIN_STORES, type Item } from "./types";
 import { buildView, exploreDeals, genericDealRows, NO_FILTERS, planAdd, suggestions } from "./view";
 
 const item = (id: string, text: string, extra: Partial<Item> = {}): Item => ({
@@ -315,7 +315,9 @@ describe("dishes", () => {
 });
 
 describe("deals", () => {
+  const [WILLYS, HEMKOP] = CHAIN_STORES;
   const deal = (chain: string, productKey: string | null, title: string, offer = "10 kr/st") => ({
+    storeId: chain === "Willys" ? "willys" : "hemkop",
     chain,
     productKey,
     title,
@@ -387,18 +389,57 @@ describe("deals", () => {
     expect(kaffe(picked, nextWeek).item.product).toEqual(product);
     expect(kaffe(picked, nextWeek).deals.map((d) => d.chain)).toEqual(["Willys"]);
     // A store the list no longer follows has no offers here.
-    expect(kaffe(applyOp(picked, { type: "setChain", chain: "Hemköp", on: false })).pickedDeal).toBeNull();
+    expect(kaffe(applyOp(picked, { type: "setStore", store: HEMKOP, on: false })).pickedDeal).toBeNull();
     // Typed by hand: nothing was picked.
     expect(kaffe(run([{ type: "putItems", items: [item("1", "Kaffe")] }])).pickedDeal).toBeNull();
   });
 
-  it("only uses the chains the list follows", () => {
-    const willysOnly = applyOp(s, { type: "setChain", chain: "Hemköp", on: false });
+  it("only uses the stores the list follows", () => {
+    const willysOnly = applyOp(s, { type: "setStore", store: HEMKOP, on: false });
     const v = buildView(willysOnly, NO_FILTERS, matcher, deals);
     expect(v.departments.flatMap((d) => d.items).find((x) => x.item.id === "1")!.deals).toHaveLength(1);
     expect([...v.deals.relevant, ...v.deals.others].every((r) => r.deal.chain === "Willys")).toBe(true);
-    const none = applyOp(willysOnly, { type: "setChain", chain: "Willys", on: false });
+    const none = applyOp(willysOnly, { type: "setStore", store: WILLYS, on: false });
     expect(buildView(none, NO_FILTERS, matcher, deals).dealCount).toBe(0);
+  });
+
+  describe("the stores a list follows", () => {
+    const ica = (n: number) => ({ id: `ica-${n}`, chain: "ICA", name: `ICA Nära ${n}` });
+
+    it("starts with the whole chains, and keeps what was chosen when only chains could be", () => {
+      expect(storesOf(s)).toEqual([WILLYS, HEMKOP]);
+      expect(storesOf({ ...s, chains: ["Hemköp"] })).toEqual([HEMKOP]);
+      expect(storesOf({ ...s, chains: [] })).toEqual([]);
+    });
+
+    it("adds single stores next to the chains, and only shows offers from those", () => {
+      const withIca = applyOp(s, { type: "setStore", store: ica(1), on: true });
+      expect(storesOf(withIca)).toEqual([WILLYS, HEMKOP, ica(1)]);
+      const offers = [...deals, { ...deal("ICA", "kaffe", "Kaffe ICA", "39 kr/st"), storeId: "ica-1" }, { ...deal("ICA", "kaffe", "Kaffe annan ICA"), storeId: "ica-2" }];
+      const titles = buildView(withIca, NO_FILTERS, matcher, offers).deals.all.map((r) => r.deal.title);
+      expect(titles).toContain("Kaffe ICA");
+      expect(titles).not.toContain("Kaffe annan ICA");
+    });
+
+    it("stops at five, and adding one twice changes nothing", () => {
+      let state = s;
+      for (const n of [1, 2, 3, 4, 5]) state = applyOp(state, { type: "setStore", store: ica(n), on: true });
+      expect(storesOf(state).map((x) => x.id)).toEqual(["willys", "hemkop", "ica-1", "ica-2", "ica-3"]);
+      expect(applyOp(state, { type: "setStore", store: ica(1), on: true })).toEqual(state);
+      // Dropping one makes room again.
+      const room = applyOp(state, { type: "setStore", store: WILLYS, on: false });
+      expect(storesOf(applyOp(room, { type: "setStore", store: ica(4), on: true }))).toHaveLength(5);
+    });
+
+    it("ignores a store whose id could not be one", () => {
+      const bad = { id: "../etc", chain: "ICA", name: "x" };
+      expect(applyOp(s, { type: "setStore", store: bad, on: true })).toEqual(s);
+    });
+
+    it("still understands a device that picks whole chains", () => {
+      expect(storesOf(applyOp(s, { type: "setChain", chain: "Hemköp", on: false }))).toEqual([WILLYS]);
+      expect(applyOp(s, { type: "setChain", chain: "ICA", on: true })).toEqual(s);
+    });
   });
 
   it("relates offers to the items they are about, without calling them all 'on the list'", () => {
@@ -471,7 +512,7 @@ describe("deals", () => {
     });
 
     it("has no for-you view when there is no list", () => {
-      const rows = genericDealRows(deals, ["Willys"], matcher);
+      const rows = genericDealRows(deals, ["willys"], matcher);
       const e = exploreDeals(rows, "for-you", "", null);
       expect(e.counts.map((c) => c.label)).toEqual(["Alla", "Frukt & grönt", "Skafferi", "Övrigt"]);
       expect(titles(e)).toEqual([

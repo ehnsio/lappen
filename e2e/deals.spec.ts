@@ -5,6 +5,7 @@ import { newList } from "./helpers";
 const isMobile = () => true;
 
 const deal = (chain: string, productKey: string | null, title: string, offer: string, memberOnly = false) => ({
+  storeId: chain === "Willys" ? "willys" : chain === "Hemköp" ? "hemkop" : "ica-1",
   chain,
   productKey,
   title,
@@ -30,10 +31,38 @@ const DEALS = [
   deal("Willys", null, "Tomtebloss", "3 för 30 kr"),
 ];
 
+const ICA_DEALS = [
+  deal("ICA", "kaffe", "Bryggkaffe mellanrost", "39 kr/st"),
+  { ...deal("ICA", "kaffe", "Bryggkaffe mellanrost", "35 kr/st"), storeId: "ica-2" },
+];
+const ICA_STORES = [1, 2, 3, 4, 5].map((n) => ({
+  id: `ica-${n}`,
+  chain: "ICA",
+  name: n === 1 ? "ICA Kvantum Kungsholmen" : `ICA Nära Nummer ${n}`,
+  address: `Storgatan ${n}`,
+  city: n === 1 ? "Stockholm" : "Solna",
+}));
+
+/** Opens "Mina butiker" from the offers view. */
+const openStores = async (page: Page) => {
+  await page.getByRole("button", { name: /Lägg till butik|^Ändra$/ }).click();
+  return page.getByRole("dialog", { name: "Mina butiker" });
+};
+
 /** A list on a device that knows its name, with a fixed set of this week's deals. */
 async function openList(page: Page) {
   await page.addInitScript(() => (localStorage.setItem("lappen:intro", "1"), localStorage.setItem("lappen:name", "Testare")));
-  await page.route("**/api/deals", (route) => route.fulfill({ json: { deals: DEALS } }));
+  // The server answers for the stores asked for, and so does this.
+  await page.route("**/api/deals?*", (route) => {
+    const asked = new URL(route.request().url()).searchParams.get("stores")!.split(",");
+    return route.fulfill({ json: { deals: [...DEALS, ...ICA_DEALS].filter((d) => asked.includes(d.storeId)) } });
+  });
+  await page.route("**/api/stores?*", (route) => {
+    const params = new URL(route.request().url()).searchParams;
+    const q = params.get("q")?.toLowerCase();
+    const found = q ? ICA_STORES.filter((s) => `${s.name} ${s.city}`.toLowerCase().includes(q)) : ICA_STORES.map((s, i) => ({ ...s, distanceKm: 0.4 + i }));
+    return route.fulfill({ json: { stores: found } });
+  });
   await page.goto(`/l/${await newList(page.request)}`);
   await expect(page.getByRole("heading", { name: "Hemma" })).toBeVisible();
 }
@@ -181,7 +210,9 @@ test("an offer shows its details and can be put on the list", async ({ page }) =
   await expect(page.getByRole("group", { name: "Visa" }).getByRole("button", { name: /^För er 3/ })).toBeVisible();
 
   // Turning off a chain removes its offers everywhere.
-  await page.getByRole("button", { name: "Hemköp", pressed: true }).click();
+  const stores = await openStores(page);
+  await stores.getByRole("button", { name: "Hemköp", pressed: true }).click();
+  await stores.getByRole("button", { name: "Klar" }).click();
   await expect(page.getByRole("group", { name: "Visa" }).getByRole("button", { name: /^För er 2/ })).toBeVisible();
   await backToList(page);
   await expect(row(page, "Kaffe")).not.toContainText("+1");
@@ -196,11 +227,11 @@ test("an offer shows its details and can be put on the list", async ({ page }) =
   await expect(picked).toContainText("Willys · 19,90 kr/kg · t.o.m. 31/12");
 
   // When the offer is over the product and its picture stay, without the price.
-  await page.route("**/api/deals", (route) =>
-    route.fulfill({ json: { deals: DEALS.filter((d) => d.title !== "Bananer") } }),
+  await page.route("**/api/deals?*", (route) =>
+    route.fulfill({ json: { deals: DEALS.filter((d) => d.title !== "Bananer" && d.storeId === "willys") } }),
   );
   // Offers are kept on the device for an hour; start from what the store says now.
-  await page.evaluate(() => localStorage.removeItem("lappen:deals:v2"));
+  await page.evaluate(() => localStorage.removeItem("lappen:deals:v3"));
   await page.reload();
   await expect(row(page, "Bananer").locator("img")).toHaveAttribute("src", "https://img.example.test/bananer.png");
   await expect(row(page, "Bananer")).not.toContainText("19,90");
@@ -214,12 +245,83 @@ test("with no chain chosen there are no deals", async ({ page }) => {
   await openList(page);
   await add(page, "Kaffe");
   await openDeals(page);
-  await page.getByRole("button", { name: "Hemköp", pressed: true }).click();
-  await page.getByRole("button", { name: "Willys", pressed: true }).click();
-  await page.getByRole("button", { name: "ICA", pressed: true }).click();
+  const stores = await openStores(page);
+  await stores.getByRole("button", { name: "Hemköp", pressed: true }).click();
+  await stores.getByRole("button", { name: "Willys", pressed: true }).click();
+  // Dropped chains can be taken back from the same sheet.
+  await expect(stores.getByRole("region", { name: "Hela kedjor" }).getByRole("button")).toHaveCount(2);
+  await stores.getByRole("button", { name: "Klar" }).click();
   await expect(page.getByRole("main").getByText("Välj minst en butik.")).toBeVisible();
   await backToList(page);
   await expect(row(page, "Kaffe")).not.toContainText("Willys");
+});
+
+test("an ICA store is found by name or nearby, and its offers join the list's", async ({ page, context }) => {
+  await context.grantPermissions(["geolocation"]);
+  await context.setGeolocation({ latitude: 59.3342, longitude: 18.0451 });
+  await openList(page);
+  await add(page, "Kaffe");
+  await openDeals(page);
+  let stores = await openStores(page);
+  await expect(stores.getByRole("status")).toContainText("2 valda");
+
+  await stores.getByLabel("Sök ICA-butik").fill("kungsholmen");
+  const hits = stores.getByRole("list", { name: "Sökträffar" });
+  await expect(hits.getByRole("button")).toHaveText([/ICA Kvantum Kungsholmen.*Storgatan 1, Stockholm/]);
+  await hits.getByRole("button", { name: /Kungsholmen/ }).click();
+  await expect(stores.getByRole("region", { name: "Valda butiker" }).getByRole("button")).toHaveCount(3);
+  await stores.getByRole("button", { name: "Klar" }).click();
+
+  // The store is one of "Mina butiker", and its offer on coffee shows next to the others.
+  await expect(page.getByRole("button", { name: "ICA Kvantum Kungsholmen, ändra butiker" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Visa Bryggkaffe mellanrost, ICA 39 kr\/st/ })).toBeVisible();
+  await backToList(page);
+  await expect(row(page, "Kaffe")).toContainText("+2");
+
+  // With one ICA store the chain says where; with two, the row names the store.
+  await expect(row(page, "Kaffe")).toContainText("Willys 2 för 89 kr");
+  await page.getByRole("button", { name: "Ändra Kaffe" }).click();
+  const offers = page.getByRole("dialog", { name: "Ändra vara" }).getByRole("list", { name: "Kampanjer på varan" });
+  await expect(offers.getByRole("button", { name: /^Visa Bryggkaffe mellanrost, ICA 39 kr/ })).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  // Nearby: the device's place is sent rounded, and the answer comes with distances.
+  await openDeals(page);
+  stores = await openStores(page);
+  const asked = page.waitForRequest((r) => r.url().includes("/api/stores?lat=59.334&lng=18.045"));
+  await stores.getByRole("button", { name: "Nära mig" }).click();
+  await asked;
+  const near = stores.getByRole("list", { name: "Butiker nära dig" });
+  await expect(near.getByRole("button").first()).toContainText("0,4 km");
+  await expect(near.getByRole("button", { name: /Kungsholmen/ })).toHaveAttribute("aria-pressed", "true");
+
+  // Five is the limit: the rest cannot be chosen until one is dropped.
+  await near.getByRole("button", { name: /Nummer 2/ }).click();
+  await near.getByRole("button", { name: /Nummer 3/ }).click();
+  await expect(stores.getByRole("status")).toContainText("5 av 5 valda");
+  await expect(near.getByRole("button", { name: /Nummer 4/ })).toHaveAttribute("aria-disabled", "true");
+  await near.getByRole("button", { name: /Nummer 4/ }).click({ force: true });
+  await expect(stores.getByRole("region", { name: "Valda butiker" }).getByRole("button")).toHaveCount(5);
+  await stores.getByRole("region", { name: "Valda butiker" }).getByRole("button", { name: /^Hemköp/ }).click();
+  await near.getByRole("button", { name: /Nummer 4/ }).click();
+  await expect(near.getByRole("button", { name: /Nummer 4/ })).toHaveAttribute("aria-pressed", "true");
+  await stores.getByRole("button", { name: "Klar" }).click();
+
+  // Two ICA stores now, both with coffee on offer: each offer says which store it is in.
+  await page.getByRole("button", { name: "Willys, ändra butiker" }).click();
+  await page.getByRole("dialog", { name: "Mina butiker" }).getByRole("button", { name: "Willys", pressed: true }).click();
+  await page.getByRole("dialog", { name: "Mina butiker" }).getByRole("button", { name: "Klar" }).click();
+  await backToList(page);
+  await expect(row(page, "Kaffe")).toContainText("ICA Kungsholmen 39 kr/st");
+  await expect(row(page, "Kaffe")).toContainText("+1");
+  await openDeals(page);
+  await expect(page.getByRole("button", { name: /^Visa Bryggkaffe mellanrost, ICA Nära Nummer 2 35 kr/ })).toBeVisible();
+
+  // The choice belongs to the list: it is there after a reload.
+  await page.reload();
+  await openDeals(page);
+  await expect(page.getByRole("button", { name: /, ändra butiker$/ })).toHaveCount(4);
+  await expect(page.getByRole("button", { name: "+ Lägg till butik" })).toBeVisible();
 });
 
 test("choosing Kampanj and a dish shows both groups", async ({ page }) => {

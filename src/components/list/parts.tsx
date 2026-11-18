@@ -6,7 +6,7 @@ import type { Priority } from "@/core/text";
 import { PRIORITIES } from "@/core/types";
 import { placementNote, type ItemView } from "@/core/view";
 import { CheckIcon, LaterIcon, NowBadge, PinIcon } from "../icons";
-import { DealImage, DealLines, dealSource, shortDate } from "./deals";
+import { DealImage, DealLines, dealSource, shortDate, whereIs } from "./deals";
 import { ItemTags } from "./tags";
 import type { ListController, LiveHint, Pending } from "./use-list";
 
@@ -211,10 +211,10 @@ export function ItemEditor({
             <span className={`block truncate text-muted ${compact ? "text-[11px]" : "text-xs"}`}>
               {view.pickedDeal ? (
                 <>
-                  {view.pickedDeal.chain} · <span className="font-bold text-deal-ink">{view.pickedDeal.offer}</span>
+                  {whereIs(view.pickedDeal, list.stores)} · <span className="font-bold text-deal-ink">{view.pickedDeal.offer}</span>
                   {view.pickedDeal.memberOnly && " · medlem"} · t.o.m. {shortDate(view.pickedDeal.validTo)}
                 </>
-              ) : list.chains.includes(item.product.chain) ? (
+              ) : list.stores.some((s) => s.chain === item.product!.chain) ? (
                 `Kampanjen hos ${item.product.chain} är slut`
               ) : (
                 `Vald hos ${item.product.chain}, som inte är bland era butiker`

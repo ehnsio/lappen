@@ -184,12 +184,12 @@ test("the home page goes to the list opened last, and the chooser is still reach
 });
 
 test("offers can be browsed before there is any list", async ({ page }) => {
-  await page.route("**/api/deals", (route) =>
+  await page.route("**/api/deals?*", (route) =>
     route.fulfill({
       json: {
         deals: [
-          { chain: "Willys", productKey: "kaffe", title: "Bryggkaffe", offer: "2 för 89 kr", memberOnly: false, brand: null, volume: null, validTo: "2099-12-31" },
-          { chain: "Hemköp", productKey: "banan", title: "Bananer", offer: "19,90 kr/kg", memberOnly: false, brand: null, volume: null, validTo: "2099-12-31" },
+          { storeId: "willys", chain: "Willys", productKey: "kaffe", title: "Bryggkaffe", offer: "2 för 89 kr", memberOnly: false, brand: null, volume: null, validTo: "2099-12-31" },
+          { storeId: "hemkop", chain: "Hemköp", productKey: "banan", title: "Bananer", offer: "19,90 kr/kg", memberOnly: false, brand: null, volume: null, validTo: "2099-12-31" },
         ],
       },
     }),
@@ -204,7 +204,13 @@ test("offers can be browsed before there is any list", async ({ page }) => {
   await expect(chips.getByRole("button", { name: /^För er/ })).toHaveCount(0);
   await expect(page.getByRole("button", { name: /^Lägg till/ })).toHaveCount(0);
 
-  await page.getByRole("button", { name: "Hemköp", pressed: true }).click();
+  // Without a list the stores are this device's own choice.
+  await page.getByRole("button", { name: "Hemköp, ändra butiker" }).click();
+  const stores = page.getByRole("dialog", { name: "Mina butiker" });
+  await stores.getByRole("button", { name: "Hemköp", pressed: true }).click();
+  await stores.getByRole("button", { name: "Klar" }).click();
+  await expect(chips.getByRole("button", { name: /^Alla 1/ })).toBeVisible();
+  await page.reload();
   await expect(chips.getByRole("button", { name: /^Alla 1/ })).toBeVisible();
 
   await page.getByRole("link", { name: "Lista" }).click();

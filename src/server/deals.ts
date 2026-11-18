@@ -1,13 +1,13 @@
-import { and, eq, gte, lte, max, sql } from "drizzle-orm";
+import { and, eq, gte, inArray, lte, sql } from "drizzle-orm";
 import { matcher } from "@/core/register";
 import { norm } from "@/core/text";
-import type { Chain, Deal } from "@/core/types";
+import type { Deal, StoreInfo } from "@/core/types";
 import type { Db } from "@/db";
-import { deals, unmatched } from "@/db/schema";
+import { deals, stores, unmatched } from "@/db/schema";
 import type { Offer } from "@/scraper/axfood";
 
 export interface ImportSummary {
-  chain: Chain;
+  storeId: string;
   offers: number;
   matched: number;
   unmatchedTitles: string[];
@@ -16,76 +16,65 @@ export interface ImportSummary {
 /** Which register product an offer is for, if any. */
 export const productKeyFor = (offer: Pick<Offer, "title">) => matcher.match(offer.title)?.key ?? null;
 
-/** What makes two imported offers the same offer. */
-const fingerprint = (o: Offer) =>
-  o.key
-    ? `${o.chain}|#${o.key}`
-    : [o.chain, o.title, o.brand, o.volume, o.offer, o.validFrom, o.validTo].map((v) => v ?? "").join("|");
+/** What makes two offers in one import the same offer. */
+const identity = (o: Offer) =>
+  o.key ?? [o.title, o.brand, o.volume, o.offer, o.validFrom, o.validTo].map((v) => v ?? "").join("|");
 
 /**
- * Stores a chain's offers from one import. Nothing is deleted: offers seen
- * before are marked as still running, new ones are added, and the ones this
- * import no longer lists simply stop being current. Offers the register does
- * not recognise are still stored and are tallied for review.
+ * Stores one store's offers from one import, in place of what the store had: there is no
+ * history. Offers the register does not recognise are stored all the same.
+ * `allowEmpty`: for a single small store an empty list is believable; for a whole chain
+ * it is far more likely a broken source, and what is stored is kept.
  * With `write: false` nothing is saved.
  */
-export async function importDeals(db: Db, chain: Chain, offers: Offer[], write = true): Promise<ImportSummary> {
-  // An empty result is far more likely a broken source than a week without offers.
-  if (offers.length === 0) throw new Error(`${chain}: no offers found, keeping what is stored`);
+export async function importDeals(
+  db: Db,
+  storeId: string,
+  offers: Offer[],
+  { write = true, allowEmpty = false }: { write?: boolean; allowEmpty?: boolean } = {},
+): Promise<ImportSummary> {
+  if (offers.length === 0 && !allowEmpty) throw new Error(`${storeId}: no offers found, keeping what is stored`);
 
-  const seenAt = new Date();
-  // The same offer can appear twice in one response; the database takes each once.
-  const unique = [...new Map(offers.map((o) => [fingerprint(o), o])).values()];
+  // The same offer can appear twice in one response.
+  const unique = [...new Map(offers.map((o) => [identity(o), o])).values()];
   const rows = unique.map((o) => {
     const { limit, key, ...rest } = o;
     void key;
-    return { ...rest, purchaseLimit: limit, productKey: productKeyFor(o), fingerprint: fingerprint(o), lastSeenAt: seenAt };
+    return { ...rest, storeId, purchaseLimit: limit, productKey: productKeyFor(o) };
   });
   const missing = rows.filter((r) => !r.productKey);
 
   if (write) {
-    await db
-      .insert(deals)
-      .values(rows)
-      .onConflictDoUpdate({
-        target: deals.fingerprint,
-        set: {
-          lastSeenAt: seenAt,
-          // Details the store may have corrected since last time.
-          title: sql`excluded.title`,
-          brand: sql`excluded.brand`,
-          volume: sql`excluded.volume`,
-          offer: sql`excluded.offer`,
-          validTo: sql`excluded.valid_to`,
-          productKey: sql`excluded.product_key`,
-          image: sql`excluded.image`,
-          description: sql`excluded.description`,
-          comparePrice: sql`excluded.compare_price`,
-          regularPrice: sql`excluded.regular_price`,
-          save: sql`excluded.save`,
-          purchaseLimit: sql`excluded.purchase_limit`,
-          memberOnly: sql`excluded.member_only`,
-        },
-      });
-    for (const title of new Set(missing.map((r) => r.title))) {
-      const key = norm(title);
-      if (!key) continue;
-      await db
-        .insert(unmatched)
-        .values({ normText: key, source: "offer", sampleText: title.slice(0, 80) })
-        .onConflictDoUpdate({
-          target: [unmatched.normText, unmatched.source],
-          set: { count: sql`${unmatched.count} + 1`, lastSeen: new Date() },
-        });
-    }
+    await db.transaction(async (tx) => {
+      await tx.delete(deals).where(eq(deals.storeId, storeId));
+      if (rows.length > 0) await tx.insert(deals).values(rows);
+    });
   }
 
   return {
-    chain,
+    storeId,
     offers: offers.length,
     matched: rows.length - missing.length,
     unmatchedTitles: [...new Set(missing.map((r) => r.title))].sort((a, b) => a.localeCompare(b, "sv")),
   };
+}
+
+/** Notes offer titles the register could not place, for review. Each title counts once per call. */
+export async function tallyUnmatched(db: Db, titles: Iterable<string>): Promise<void> {
+  const byKey = new Map<string, string>();
+  for (const title of titles) {
+    const key = norm(title);
+    if (key && !byKey.has(key)) byKey.set(key, title);
+  }
+  for (const [key, title] of byKey) {
+    await db
+      .insert(unmatched)
+      .values({ normText: key, source: "offer", sampleText: title.slice(0, 80) })
+      .onConflictDoUpdate({
+        target: [unmatched.normText, unmatched.source],
+        set: { count: sql`${unmatched.count} + 1`, lastSeen: new Date() },
+      });
+  }
 }
 
 /** Today's date in Sweden, as the stores count it. */
@@ -93,18 +82,12 @@ export function stockholmDate(now = new Date()): string {
   return new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Stockholm" }).format(now);
 }
 
-/**
- * The deals to show on the given day: valid that day, and still listed in
- * their chain's latest import. Older offers stay in the table as history.
- */
-export async function currentDeals(db: Db, today = stockholmDate()): Promise<Deal[]> {
-  const latest = db
-    .select({ chain: deals.chain, seenAt: max(deals.lastSeenAt).as("seen_at") })
-    .from(deals)
-    .groupBy(deals.chain)
-    .as("latest");
+/** The offers in the given stores that are valid on the given day. */
+export async function currentDeals(db: Db, storeIds: readonly string[], today = stockholmDate()): Promise<Deal[]> {
+  if (storeIds.length === 0) return [];
   return db
     .select({
+      storeId: deals.storeId,
       chain: deals.chain,
       productKey: deals.productKey,
       title: deals.title,
@@ -122,7 +105,83 @@ export async function currentDeals(db: Db, today = stockholmDate()): Promise<Dea
       limit: deals.purchaseLimit,
     })
     .from(deals)
-    .innerJoin(latest, and(eq(deals.chain, latest.chain), eq(deals.lastSeenAt, latest.seenAt)))
-    .where(and(lte(deals.validFrom, today), gte(deals.validTo, today)))
-    .orderBy(deals.chain, deals.title);
+    .where(and(inArray(deals.storeId, [...storeIds]), lte(deals.validFrom, today), gte(deals.validTo, today)))
+    .orderBy(deals.storeId, deals.title);
+}
+
+export interface StoreRow {
+  id: string;
+  chain: string;
+  name: string;
+  address: string | null;
+  zip: string | null;
+  city: string | null;
+  lat: number | null;
+  lng: number | null;
+  path: string;
+}
+
+/** Adds a store, or brings what is known about it up to date, and notes that its offers were just fetched. */
+export async function saveStore(db: Db, store: StoreRow): Promise<void> {
+  const { id, ...rest } = store;
+  const fresh = { ...rest, offersAt: new Date() };
+  await db.insert(stores).values({ id, ...fresh }).onConflictDoUpdate({ target: stores.id, set: fresh });
+}
+
+/** "Södermalm" and "sodermalm" are the same search. */
+const fold = (s: string) =>
+  s
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+
+const EARTH_KM = 6371;
+const rad = (deg: number) => (deg * Math.PI) / 180;
+
+/** Kilometres between two points, as the crow flies. */
+export function distanceKm(a: { lat: number; lng: number }, b: { lat: number; lng: number }): number {
+  const dLat = rad(b.lat - a.lat);
+  const dLng = rad(b.lng - a.lng);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLng / 2) ** 2;
+  return 2 * EARTH_KM * Math.asin(Math.sqrt(h));
+}
+
+/**
+ * Stores for the picker: the nearest to a place, or those whose name, street or town has
+ * every word of a search. There are few enough stores to look through them all.
+ */
+export async function findStores(
+  db: Db,
+  by: { near: { lat: number; lng: number } } | { query: string },
+  limit = 20,
+): Promise<StoreInfo[]> {
+  const all = await db.select().from(stores);
+  const info = (s: (typeof all)[number], distance?: number): StoreInfo => ({
+    id: s.id,
+    chain: s.chain,
+    name: s.name,
+    address: s.address,
+    city: s.city,
+    ...(distance === undefined ? {} : { distanceKm: Math.round(distance * 10) / 10 }),
+  });
+
+  if ("near" in by) {
+    return all
+      .flatMap((s) => (s.lat === null || s.lng === null ? [] : [{ s, d: distanceKm(by.near, { lat: s.lat, lng: s.lng }) }]))
+      .sort((a, b) => a.d - b.d)
+      .slice(0, limit)
+      .map(({ s, d }) => info(s, d));
+  }
+  const words = fold(by.query).split(" ").filter(Boolean);
+  if (words.length === 0) return [];
+  return all
+    .filter((s) => {
+      const text = fold(`${s.name} ${s.address ?? ""} ${s.city ?? ""} ${s.zip ?? ""}`);
+      return words.every((w) => text.includes(w));
+    })
+    .sort((a, b) => a.name.localeCompare(b.name, "sv"))
+    .slice(0, limit)
+    .map((s) => info(s));
 }

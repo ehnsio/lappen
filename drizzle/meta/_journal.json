@@ -8,6 +8,13 @@
       "when": 1794926095853,
       "tag": "0000_bright_luke_cage",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1795012986286,
+      "tag": "0001_safe_network",
+      "breakpoints": true
     }
   ]
 }

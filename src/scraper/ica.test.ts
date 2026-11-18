@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { createLocal, type Db } from "@/db";
 import { deals } from "@/db/schema";
 import { currentDeals, importDeals, productKeyFor } from "@/server/deals";
-import { formatIcaComparePrice, icaOffersUrl, parseIcaOffers } from "./ica";
+import { formatIcaComparePrice, icaOffersUrl, icaStorePaths, parseIcaOffers, parseIcaStore } from "./ica";
 
 // A cut-down copy of what one store's offers page carried on 2026-11-18.
 const fixture = (): unknown => JSON.parse(readFileSync("src/scraper/fixtures/ica-offers.json", "utf8"));
@@ -85,13 +85,55 @@ describe("parseIcaOffers", () => {
     expect(() => parseIcaOffers(null, TODAY)).toThrow(/no weeklyOffers/);
   });
 
-  it("builds the address of the reference store's offers page", () => {
-    expect(icaOffersUrl()).toBe("https://www.ica.se/erbjudanden/ica-kvantum-kungsholmen-1004599/");
+  it("builds the address of a store's offers page", () => {
+    expect(icaOffersUrl("ica-kvantum-kungsholmen-1004599")).toBe("https://www.ica.se/erbjudanden/ica-kvantum-kungsholmen-1004599/");
   });
 
   it("matches everyday titles to the register", () => {
     expect(productKeyFor(named("Smör"))).not.toBeNull();
     expect(productKeyFor(named("Hallon i ask"))).not.toBeNull();
+  });
+});
+
+describe("parseIcaStore", () => {
+  const PATH = "ica-kvantum-kungsholmen-1004599";
+
+  it("reads which store the page is for and where it is", () => {
+    expect(parseIcaStore(fixture(), PATH)).toEqual({
+      id: "ica-1004599",
+      chain: "ICA",
+      name: "ICA Kvantum Kungsholmen",
+      address: "Fleminggatan 16",
+      zip: "11226",
+      city: "Stockholm",
+      lat: 59.33316,
+      lng: 18.04494,
+      path: PATH,
+    });
+  });
+
+  it("does not take a page for another store than the one asked for", () => {
+    expect(parseIcaStore(fixture(), "ica-nara-annan-1009999")).toBeNull();
+    expect(parseIcaStore({}, PATH)).toBeNull();
+  });
+
+  it("would rather not know where a store is than place it outside Sweden", () => {
+    const moved = { headerStore: { activeStore: { accountNumber: "1004599", name: "ICA", latitude: "0", longitude: "18.04" } } };
+    expect(parseIcaStore(moved, PATH)).toMatchObject({ lat: null, lng: null });
+  });
+});
+
+describe("icaStorePaths", () => {
+  it("takes the offers pages from ICA's list of pages, each once", () => {
+    const loc = (url: string) => `<url><loc>${url}</loc></url>`;
+    const sitemap = [
+      loc("https://www.ica.se/erbjudanden/ica-supermarket-tannefors-1003503/"),
+      loc("https://www.ica.se/butiker/kvantum/stockholm/ica-kvantum-kungsholmen-1004599/om-oss/"),
+      loc("https://www.ica.se/erbjudanden/ica-kvantum-kungsholmen-1004599/"),
+      loc("https://www.ica.se/erbjudanden/ica-kvantum-kungsholmen-1004599/"),
+      loc("https://evil.example/erbjudanden/x-1/"),
+    ].join("");
+    expect(icaStorePaths(sitemap)).toEqual(["ica-kvantum-kungsholmen-1004599", "ica-supermarket-tannefors-1003503"]);
   });
 });
 
@@ -101,14 +143,11 @@ describe("importing ICA offers", () => {
     db = await createLocal();
   });
 
-  it("keeps an offer that runs into the next week as one row, though its start date is not known", async () => {
-    await importDeals(db, "ICA", ica());
+  it("replaces a store's offers each week, though their start date is not known", async () => {
+    await importDeals(db, "ica-1004599", ica());
     const nextWeek = parseIcaOffers(fixture(), "2026-11-20");
-    await importDeals(db, "ICA", nextWeek);
-    expect(await db.$count(deals)).toBe(10);
-    const shown = await currentDeals(db, "2026-11-20");
-    expect(shown).toHaveLength(nextWeek.length);
-    // The day it was first seen stays.
-    expect(shown.every((d) => d.validFrom === TODAY)).toBe(true);
+    await importDeals(db, "ica-1004599", nextWeek);
+    expect(await db.$count(deals)).toBe(nextWeek.length);
+    expect(await currentDeals(db, ["ica-1004599"], "2026-11-20")).toHaveLength(nextWeek.length);
   });
 });

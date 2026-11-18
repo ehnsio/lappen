@@ -15,6 +15,7 @@ const OP_TYPES = new Set<Op["type"]>([
   "join",
   "setName",
   "setChain",
+  "setStore",
   "putItems",
   "removeItems",
   "setText",

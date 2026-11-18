@@ -19,7 +19,7 @@ Shared grocery list for a household. Design source: the "Lappen – delad handli
 | Nightly clear | Lazy: first open after 04:00 Europe/Stockholm clears items bought before that. Pinned items stay, unchecked. No cron. |
 | Matching | Curated product register (a few hundred Swedish groceries, synonyms) + fuzzy match, running in the browser. Unknown text asks "Var i butiken finns …?" and the answer is remembered per list. |
 | Unmatched log | Every text or offer title that could not be placed is stored centrally with counts and the department users picked, for batch review into the register. |
-| Deals | Weekly scrape, chain-wide. Willys and Hemköp first, then Lidl, then ICA / Coop. ICA has no chain-wide offers: each store sets its own, so one store (ICA Kvantum Kungsholmen) stands in until a list can pick its own stores. |
+| Deals | Weekly scrape, replacing last week's: no history is kept. A list follows up to five stores ("Mina butiker"). Willys and Hemköp are followed as whole chains, one large store standing in for each. Every ICA store sets its own offers, so all of them (about 1,300) are read, and a list picks its own by name or "nära mig". Lidl and Coop are not collected yet. |
 | Scraper host | GitHub Actions cron, Playwright where a site needs it, writes to Neon. |
 | v1 extras | Several lists per device, "Brukar köpa" from real purchase history, reorder departments. Swedish only. |
 | Tests | Vitest on matching, text parsing, sync merge, scraper parsers. A few Playwright flows. CI on GitHub Actions. |

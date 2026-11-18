@@ -3,10 +3,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { place } from "@/core/classify";
 import { DEPARTMENT_BY_ID, type DepartmentId } from "@/core/departments";
-import { chainsOf, type ListState, type Op } from "@/core/ops";
+import { storesOf, type ListState, type Op } from "@/core/ops";
 import { matcher } from "@/core/register";
 import { parseText, shoppingDay, type Priority } from "@/core/text";
-import type { Deal, Item, Tag } from "@/core/types";
+import type { Deal, Item, StoreRef, Tag } from "@/core/types";
 import {
   buildView,
   NO_FILTERS,
@@ -110,9 +110,9 @@ export interface ListController {
   togglePrio(prio: Priority): void;
   toggleOnlyNow(): void;
   toggleOnlyDeals(): void;
-  /** The chains whose deals this list shows. Shared with everyone on the list. */
-  chains: string[];
-  setChain(chain: string, on: boolean): void;
+  /** The stores whose deals this list shows. Shared with everyone on the list. */
+  stores: StoreRef[];
+  setStore(store: StoreRef, on: boolean): void;
   /** Put the product of an offer on the list. */
   addDeal(deal: Deal): void;
   /** Back to the whole list. Hidden dishes and priorities stay hidden. */
@@ -156,7 +156,8 @@ export function useListController(slug: string): ListController | null {
   const [addedLog, setAddedLog] = useState<{ id: string; seq: number; already: boolean }[]>([]);
   const addedSeq = useRef(0);
 
-  const deals = useDeals();
+  const stores = useMemo(() => (state ? storesOf(state) : []), [state]);
+  const deals = useDeals(useMemo(() => stores.map((s) => s.id), [stores]));
   const view = useMemo(
     () => (state ? buildView(state, filters, matcher, deals) : null),
     [state, filters, deals],
@@ -398,8 +399,8 @@ export function useListController(slug: string): ListController | null {
     togglePrio: (prio) => setFilters((f) => ({ ...f, hiddenPrios: toggle(f.hiddenPrios, prio) })),
     toggleOnlyNow: () => setFilters((f) => ({ ...f, onlyNow: !f.onlyNow })),
     toggleOnlyDeals: () => setFilters((f) => ({ ...f, onlyDeals: !f.onlyDeals })),
-    chains: chainsOf(state),
-    setChain: (chain, on) => store.dispatch({ type: "setChain", chain, on }),
+    stores,
+    setStore: (which, on) => store.dispatch({ type: "setStore", store: which, on }),
     addDeal(deal) {
       // An offer the register does not know has no department: it lands in Osorterat.
       const item: Item = {

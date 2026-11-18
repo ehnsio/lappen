@@ -169,7 +169,7 @@ function SwipeRow({
                 {boughtLabel(item.bought, list.myName)}
               </span>
             )}
-            {!done && <DealBadge deals={view.deals} />}
+            {!done && <DealBadge deals={view.deals} stores={list.stores} />}
             {view.tags.length > 0 && !done && <TagDots tags={view.tags} />}
             {placement.unsure && !done && (
               <span className="font-semibold whitespace-nowrap text-accent">Välj avdelning</span>

@@ -1,10 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { DEAL_CHAINS, type Deal } from "@/core/types";
+import type { Deal, StoreRef } from "@/core/types";
 import { exploreDeals, type DealRow, type DealScope, type ForYouGroup } from "@/core/view";
 import { CheckIcon, PlusIcon, SearchIcon } from "../icons";
 import { Sheet } from "./Sheet";
+import { StoreChips } from "./stores";
 import type { ListController } from "./use-list";
 
 /**
@@ -15,8 +16,9 @@ export interface DealSource {
   all: DealRow[];
   /** Offers grouped by what they concern on the list. Null when there is no list. */
   forYou: ForYouGroup[] | null;
-  chains: string[];
-  setChain(chain: string, on: boolean): void;
+  /** "Mina butiker": the stores whose offers are shown. */
+  stores: StoreRef[];
+  setStore(store: StoreRef, on: boolean): void;
   /** Puts an offer's product on the list. Null when there is no list to put it on. */
   add: ((deal: Deal) => void) | null;
 }
@@ -24,8 +26,8 @@ export interface DealSource {
 export const dealSource = (list: ListController): DealSource => ({
   all: list.view.deals.all,
   forYou: list.view.deals.forYou,
-  chains: list.chains,
-  setChain: list.setChain,
+  stores: list.stores,
+  setStore: list.setStore,
   add: list.addDeal,
 });
 
@@ -50,47 +52,34 @@ export function TagIcon({ size = 15, className = "" }: { size?: number; classNam
   );
 }
 
-const describe = (deals: Deal[]) => deals.map((d) => `${d.chain} ${d.offer}`).join(" · ");
+/** "ICA Kvantum Kungsholmen" → "ICA Kungsholmen": what tells one ICA from another, short enough for a row. */
+export const shortStoreName = (name: string) =>
+  name.replace(/\s+(Maxi|Kvantum|Supermarket|Nära|Stormarknad|To ?Go)(?=\s|$)/gi, "").replace(/\s+/g, " ").trim() || name;
 
-/** The small "Willys 2 för 89 kr +1" marker on a row. */
-export function DealBadge({ deals }: { deals: Deal[] }) {
+/**
+ * Where an offer is. The chain is enough, and short, until the list follows two stores of
+ * the same chain: then only the store's name tells them apart.
+ */
+export function whereIs(deal: Deal, stores: readonly StoreRef[], short = false): string {
+  if (stores.filter((s) => s.chain === deal.chain).length < 2) return deal.chain;
+  const name = stores.find((s) => s.id === deal.storeId)?.name;
+  return name ? (short ? shortStoreName(name) : name) : deal.chain;
+}
+
+/** The small "Willys 2 för 89 kr +1" marker on a row. `stores` are the ones the list follows. */
+export function DealBadge({ deals, stores }: { deals: Deal[]; stores: readonly StoreRef[] }) {
   const [first, ...more] = deals;
   if (!first) return null;
+  const describe = deals.map((d) => `${whereIs(d, stores)} ${d.offer}`).join(" · ");
   return (
     <span
-      title={`Kampanj: ${describe(deals)}`}
+      title={`Kampanj: ${describe}`}
       className="inline-flex h-[19px] items-center gap-[3px] rounded-md bg-[#FFF1D9] px-1.5 font-semibold whitespace-nowrap text-deal-ink"
     >
       <span className="sr-only">Kampanj: </span>
-      <strong>{first.chain}</strong> {first.offer}
+      <strong>{whereIs(first, stores, true)}</strong> {first.offer}
       {more.length > 0 && <span className="font-bold opacity-75"> +{more.length}</span>}
     </span>
-  );
-}
-
-/** "Mina butiker": which chains this list shows deals from. */
-export function ChainPicker({ list, compact }: { list: Pick<DealSource, "chains" | "setChain">; compact: boolean }) {
-  return (
-    <div className={`flex flex-wrap ${compact ? "gap-1" : "gap-1.5"}`}>
-      {DEAL_CHAINS.map((chain) => {
-        const on = list.chains.includes(chain);
-        return (
-          <button
-            key={chain}
-            onClick={() => list.setChain(chain, !on)}
-            aria-pressed={on}
-            className={`rounded-full border font-semibold ${compact ? "h-[26px] px-[9px] text-xs" : "h-[34px] px-3 text-[13px]"} ${
-              on ? "border-accent bg-accent-soft text-accent-ink" : "border-[#E2E2DC] bg-paper text-[#4A4A45]"
-            }`}
-          >
-            <span aria-hidden="true" className={compact ? "mr-[3px]" : "mr-1"}>
-              {on ? "✓" : "+"}
-            </span>
-            {chain}
-          </button>
-        );
-      })}
-    </div>
   );
 }
 
@@ -157,7 +146,7 @@ function DealDetail({
           </span>
           <div className="min-w-0 flex-1">
             <div className="text-xs font-semibold text-muted">
-              {deal.chain}
+              {source.stores.find((s) => s.id === deal.storeId)?.name ?? deal.chain}
               {deal.memberOnly && " · medlemspris"}
             </div>
             <h2 className="font-display text-[22px] leading-tight font-bold tracking-[-0.02em]">{deal.title}</h2>
@@ -236,7 +225,7 @@ function DealItem({
     >
       <button
         onClick={() => onOpen(row)}
-        aria-label={`Visa ${deal.title}, ${deal.chain} ${deal.offer}`}
+        aria-label={`Visa ${deal.title}, ${whereIs(deal, source.stores)} ${deal.offer}`}
         className={`flex min-w-0 flex-1 items-center text-left ${compact ? "gap-2.5" : "gap-3"}`}
       >
         <DealImage deal={deal} size={compact ? 36 : 44} />
@@ -246,7 +235,7 @@ function DealItem({
             {detail && <span className="font-normal text-muted"> · {detail}</span>}
           </span>
           <span className={`block truncate text-muted ${compact ? "text-[11px]" : "text-xs"}`}>
-            {deal.chain} · <span className="font-bold text-deal-ink">{deal.offer}</span>
+            {whereIs(deal, source.stores)} · <span className="font-bold text-deal-ink">{deal.offer}</span>
             {deal.memberOnly && " · medlem"} · t.o.m. {shortDate(deal.validTo)}
           </span>
         </span>
@@ -281,7 +270,7 @@ function DealItem({
   );
 }
 
-const rowKey = (r: DealRow) => `${r.deal.chain}|${r.deal.title}|${r.deal.brand}|${r.deal.offer}`;
+const rowKey = (r: DealRow) => `${r.deal.storeId}|${r.deal.title}|${r.deal.brand}|${r.deal.offer}`;
 
 /**
  * Every offer on one item, for the item editor: the same rows as when browsing
@@ -362,11 +351,11 @@ export function DealExplorer({ source, wide }: { source: DealSource; wide: boole
         </div>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
           <span className={`font-semibold text-muted ${wide ? "text-[11px]" : "text-xs"}`}>Mina butiker</span>
-          <ChainPicker list={source} compact={wide} />
+          <StoreChips choice={source} compact={wide} />
         </div>
       </div>
 
-      {source.chains.length === 0 ? (
+      {source.stores.length === 0 ? (
         <p className="px-1.5 text-muted">Välj minst en butik.</p>
       ) : all.length === 0 ? (
         <p className="px-1.5 text-muted">Inga kampanjer att visa just nu.</p>

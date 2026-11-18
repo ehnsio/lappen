@@ -587,5 +587,18 @@
     "parentId": "0"
    }
   ]
+ },
+ "headerStore": {
+  "activeStore": {
+   "id": 16628,
+   "name": "ICA Kvantum Kungsholmen",
+   "marketingName": "ICA Kvantum Kungsholmen",
+   "visitingAddress": "Fleminggatan 16",
+   "visitingZipCode": "11226",
+   "visitingCity": "Stockholm",
+   "latitude": "59.33316",
+   "longitude": "18.04494",
+   "accountNumber": "1004599"
+  }
  }
 }

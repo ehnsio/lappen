@@ -2,15 +2,61 @@ import type { Offer } from "./axfood";
 
 /**
  * Every ICA store is run by its own owner and sets its own offers, so there is no offer
- * list for the chain. Until a list can pick its own stores, one store stands in for ICA.
+ * list for the chain: each store's offers page is read.
  *
- * The offers are in the store's offers page itself, as data the page's own script reads:
- * `window.__INITIAL_DATA__`. ICA's robots.txt leaves these pages open, but its site only
- * answers browsers, so the page is opened in one (see scripts/import-deals.ts).
+ * The offers are in the page itself, as data the page's own script reads:
+ * `window.__INITIAL_DATA__`, which also says where the store is. ICA's robots.txt leaves
+ * these pages open, but its site only answers browsers, so the pages are opened in one
+ * (see scripts/import-deals.ts).
  */
-export const ICA_STORE = { name: "ICA Kvantum Kungsholmen", path: "ica-kvantum-kungsholmen-1004599" };
+export const ICA_SITEMAP = "https://www.ica.se/butiker/sitemap.xml";
 
-export const icaOffersUrl = (store = ICA_STORE) => `https://www.ica.se/erbjudanden/${store.path}/`;
+/** `path` is the last part of the page's address: "ica-kvantum-kungsholmen-1004599". */
+export const icaOffersUrl = (path: string) => `https://www.ica.se/erbjudanden/${path}/`;
+
+/** The offers pages of every store, from ICA's list of its store pages. */
+export function icaStorePaths(sitemap: string): string[] {
+  const paths = [...sitemap.matchAll(/<loc>\s*https:\/\/www\.ica\.se\/erbjudanden\/([a-z0-9-]+-\d+)\/?\s*<\/loc>/g)].map((m) => m[1]);
+  return [...new Set(paths)].sort();
+}
+
+export interface IcaStore {
+  id: string;
+  chain: "ICA";
+  name: string;
+  address: string | null;
+  zip: string | null;
+  city: string | null;
+  lat: number | null;
+  lng: number | null;
+  path: string;
+}
+
+/** Which store a page is for and where it is. Null when the page does not say. */
+export function parseIcaStore(data: unknown, path: string): IcaStore | null {
+  const s = (data as { headerStore?: { activeStore?: Record<string, unknown> | null } } | null)?.headerStore?.activeStore;
+  const account = text(s?.accountNumber);
+  const name = text(s?.marketingName) ?? text(s?.name);
+  if (!s || !account || !/^\d+$/.test(account) || !name || !path.endsWith(`-${account}`)) return null;
+  const coordinate = (value: unknown, min: number, max: number) => {
+    const n = typeof value === "string" || typeof value === "number" ? Number(value) : NaN;
+    return Number.isFinite(n) && n >= min && n <= max ? n : null;
+  };
+  const lat = coordinate(s.latitude, 54, 70);
+  const lng = coordinate(s.longitude, 10, 25);
+  return {
+    id: `ica-${account}`,
+    chain: "ICA",
+    name,
+    address: text(s.visitingAddress),
+    zip: text(s.visitingZipCode),
+    city: text(s.visitingCity),
+    // A store somewhere outside Sweden is a store with a mistyped position: better unknown.
+    lat: lat !== null && lng !== null ? lat : null,
+    lng: lat !== null && lng !== null ? lng : null,
+    path,
+  };
+}
 
 const IMAGE_HOST = "assets.icanet.se";
 

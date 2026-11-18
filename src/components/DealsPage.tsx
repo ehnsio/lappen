@@ -1,27 +1,59 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { matcher } from "@/core/register";
-import { DEAL_CHAINS } from "@/core/types";
+import { CHAIN_STORES, MAX_STORES, STORE_ID_PATTERN, type StoreRef } from "@/core/types";
 import { genericDealRows } from "@/core/view";
 import { useDeals } from "@/store/deals";
 import { DealExplorer, type DealSource } from "./list/deals";
 import { SiteNav } from "./SiteNav";
+
+const KEY = "lappen:stores";
+
+/** The stores this device looks at when no list is involved. */
+function readStores(): StoreRef[] | null {
+  try {
+    const saved: unknown = JSON.parse(localStorage.getItem(KEY) ?? "null");
+    if (!Array.isArray(saved)) return null;
+    return (saved as StoreRef[])
+      .filter((s) => s && STORE_ID_PATTERN.test(s.id) && typeof s.name === "string" && typeof s.chain === "string")
+      .slice(0, MAX_STORES);
+  } catch {
+    return null;
+  }
+}
 
 /**
  * This week's offers for anyone, with no list involved: nothing is "for you"
  * and nothing can be added. Inside a list the same explorer knows the list.
  */
 export function DealsPage() {
-  const deals = useDeals();
-  const [chains, setChains] = useState<string[]>([...DEAL_CHAINS]);
-  const all = useMemo(() => genericDealRows(deals, chains, matcher), [deals, chains]);
+  const [stores, setStores] = useState<StoreRef[]>([...CHAIN_STORES]);
+  // What the device chose before is only known once the page is in the browser.
+  useEffect(() => {
+    const saved = readStores();
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- read once from the device's storage
+    if (saved) setStores(saved);
+  }, []);
+  const ids = useMemo(() => stores.map((s) => s.id), [stores]);
+  const deals = useDeals(ids);
+  const all = useMemo(() => genericDealRows(deals, ids, matcher), [deals, ids]);
 
   const source: DealSource = {
     all,
     forYou: null,
-    chains,
-    setChain: (chain, on) => setChains((c) => (on ? [...c.filter((x) => x !== chain), chain] : c.filter((x) => x !== chain))),
+    stores,
+    setStore: (store, on) => {
+      const rest = stores.filter((s) => s.id !== store.id);
+      if (on && rest.length >= MAX_STORES) return;
+      const next = on ? [...rest, store] : rest;
+      setStores(next);
+      try {
+        localStorage.setItem(KEY, JSON.stringify(next));
+      } catch {
+        // Storage blocked: the choice holds for this visit.
+      }
+    },
     add: null,
   };
 

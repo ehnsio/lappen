@@ -1,8 +1,8 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import type { ListState, Op } from "@/core/ops";
-import { DEAL_CHAINS } from "@/core/types";
+import { storesOf, type ListState, type Op } from "@/core/ops";
+import { CHAIN_STORES } from "@/core/types";
 import { withPending, type Batch, type SyncRequest, type SyncResponse } from "@/core/sync";
 import { forgetFilters } from "./filters";
 
@@ -65,8 +65,12 @@ const SOON_MS = 150;
 function restoreOps(state: Partial<ListState>): Op[] {
   return [
     ...(state.name ? [{ type: "setName", name: state.name } as Op] : []),
-    ...(state.chains
-      ? DEAL_CHAINS.map((chain): Op => ({ type: "setChain", chain, on: state.chains!.includes(chain) }))
+    // A fresh list follows the whole chains: drop the ones this list had left, then add its own.
+    ...(state.chains || state.stores
+      ? [
+          ...CHAIN_STORES.map((store): Op => ({ type: "setStore", store, on: false })),
+          ...storesOf(state as ListState).map((store): Op => ({ type: "setStore", store, on: true })),
+        ]
       : []),
     ...(state.tags ?? []).map((tag): Op => ({ type: "putTag", tag })),
     { type: "putItems", items: state.items ?? [] },

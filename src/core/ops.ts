@@ -1,6 +1,6 @@
 import type { DepartmentId } from "./departments";
 import { norm, shoppingDay, type Priority } from "./text";
-import { DEAL_CHAINS, type Bought, type Item, type Member, type Tag } from "./types";
+import { CHAIN_STORES, MAX_STORES, STORE_ID_PATTERN, type Bought, type Item, type Member, type StoreRef, type Tag } from "./types";
 
 export interface Purchase {
   /** The text as last written. */
@@ -26,12 +26,18 @@ export interface ListState {
   purchases: Record<string, Purchase>;
   /** Who has opened the list, keyed by a random id each device makes for itself. */
   members?: Record<string, Member>;
-  /** Chains whose deals this list shows ("Mina butiker"). Missing on lists from before deals existed. */
+  /** Chains chosen before stores could be picked one by one. Read only until the list picks stores. */
   chains?: string[];
+  /** The stores whose deals this list shows ("Mina butiker"). Missing until the list changes them. */
+  stores?: StoreRef[];
 }
 
-/** The chains a list follows: its own choice, or all of them if it has never chosen. */
-export const chainsOf = (state: ListState): string[] => state.chains ?? [...DEAL_CHAINS];
+/**
+ * The stores a list follows: its own choice; before it has made one, the chains it chose
+ * earlier; and if it never chose, every chain that is followed as a whole.
+ */
+export const storesOf = (state: ListState): StoreRef[] =>
+  state.stores ?? CHAIN_STORES.filter((s) => !state.chains || state.chains.includes(s.chain));
 
 export function emptyList(name = "Hemma"): ListState {
   return { name, items: [], tags: [], learned: {}, purchases: {} };
@@ -45,7 +51,10 @@ export function emptyList(name = "Hemma"): ListState {
 export type Op =
   /** A device says it is on the list, under this name. Sent again when the name changes or a new day starts. */
   | { type: "join"; deviceId: string; name: string; at: string }
+  /** From devices that have not updated yet: they pick whole chains. */
   | { type: "setChain"; chain: string; on: boolean }
+  /** Follow a store's offers, or stop. */
+  | { type: "setStore"; store: StoreRef; on: boolean }
   | { type: "setName"; name: string }
   /**
    * Insert or replace whole items. Used for adding and for undo.
@@ -105,8 +114,19 @@ export function applyOp(state: ListState, op: Op): ListState {
       };
     }
     case "setChain": {
-      const rest = chainsOf(state).filter((c) => c !== op.chain);
-      return { ...state, chains: op.on ? [...rest, op.chain] : rest };
+      const store = CHAIN_STORES.find((s) => s.chain === op.chain);
+      return store ? applyOp(state, { type: "setStore", store, on: op.on }) : state;
+    }
+    case "setStore": {
+      const id = typeof op.store?.id === "string" && STORE_ID_PATTERN.test(op.store.id) ? op.store.id : null;
+      if (!id) return state;
+      const before = storesOf(state);
+      const rest = before.filter((s) => s.id !== id);
+      if (!op.on) return { ...state, stores: rest };
+      // Already followed, or no room for one more.
+      if (rest.length < before.length || rest.length >= MAX_STORES) return state;
+      const store = { id, chain: String(op.store.chain).slice(0, 30), name: String(op.store.name).slice(0, 80) };
+      return { ...state, stores: [...rest, store] };
     }
     case "setName":
       return op.name.trim() ? { ...state, name: op.name.trim() } : state;

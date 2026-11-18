@@ -1,20 +1,25 @@
 name: Weekly deals
 
-# The stores' robots.txt asks for visits between 04:00 and 08:45 UTC.
-# Offers change on Mondays, so this runs early Monday inside that window.
+# Offers change on Mondays, so this runs early Monday.
+# Willys' and Hemköp's robots.txt asks for visits between 04:00 and 08:45 UTC.
 on:
   schedule:
     - cron: "15 5 * * 1"
   workflow_dispatch:
     inputs:
       chains:
-        description: Chains to import, separated by spaces
-        default: Willys Hemköp ICA
+        description: Chains to import, separated by spaces (leave empty to skip)
+        default: Willys Hemköp
+      ica:
+        description: Also read every ICA store (about two hours)
+        type: boolean
+        default: true
 
 jobs:
-  import:
+  chains:
+    if: github.event_name == 'schedule' || inputs.chains != ''
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -23,11 +28,30 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      # ICA's site answers browsers only, so its offers page is opened in one.
-      - run: pnpm exec playwright install --with-deps chromium
       # One request per chain per week. Hemköp's terms of use limit its content to
       # personal use and its robots.txt disallows this URL pattern; the owner has chosen
       # to include it. Remove a chain here if the store asks.
-      - run: pnpm deals:import ${{ inputs.chains || 'Willys Hemköp ICA' }}
+      - run: pnpm deals:import ${{ inputs.chains || 'Willys Hemköp' }}
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+
+  # Every ICA store sets its own offers, so each store's offers page is read: about
+  # 1,300 pages, one every five seconds. ICA's robots.txt leaves these pages open; its
+  # site answers browsers only, so they are opened in one. The owner has chosen to
+  # include ICA. Remove this job if ICA asks.
+  ica:
+    if: github.event_name == 'schedule' || inputs.ica
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm deals:import ICA
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
