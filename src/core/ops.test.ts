@@ -184,6 +184,17 @@ describe("buildView", () => {
     expect(v.shownOpenIds).toEqual(["3"]);
     expect(v.allOpenCount).toBe(5);
   });
+
+  it("puts on each chip the number of items choosing it gives, not counting what is hidden", () => {
+    // A chip that says 7 and then shows 4 reads as a bug: hidden priorities are left out of the numbers too.
+    const all = buildView(s, NO_FILTERS, matcher);
+    const hidden = buildView(s, { ...NO_FILTERS, hiddenPrios: [1] }, matcher);
+    expect(hidden.allOpenCount).toBe(all.allOpenCount - all.nowCount);
+    expect(hidden.nowCount).toBe(0);
+    expect(hidden.allOpenCount).toBe(hidden.openCount);
+    // The filter sheet still says how many there are of each priority, so they can be found again.
+    expect(hidden.prioCounts[1]).toBe(all.nowCount);
+  });
 });
 
 describe("planAdd", () => {
@@ -344,6 +355,8 @@ describe("deals", () => {
     const kaffe = v.departments.flatMap((d) => d.items).find((x) => x.item.id === "1")!;
     expect(kaffe.deals.map((d) => `${d.chain} ${d.offer}`)).toEqual(["Willys 2 för 89 kr", "Hemköp 2 för 129 kr"]);
     expect(v.dealCount).toBe(1);
+    // Hidden by its priority, it is not one of the items the Kampanj chip would show.
+    expect(buildView(s, { ...NO_FILTERS, hiddenPrios: [kaffe.item.prio] }, matcher, deals).dealCount).toBe(0);
   });
 
   it("filters the list to items on offer", () => {

@@ -88,10 +88,13 @@ export interface ListView {
   departments: DepartmentView[];
   openCount: number;
   boughtCount: number;
-  /** Open items regardless of filters. */
+  /**
+   * The numbers on the chips: how many open items each chip gives when chosen. They do not
+   * count what the filter sheet has hidden, since choosing the chip would not show those.
+   */
   allOpenCount: number;
   nowCount: number;
-  /** Open items with an offer, regardless of filters. */
+  /** Open items with an offer. */
   dealCount: number;
   deals: DealsView;
   /** Open items per priority, regardless of filters. */
@@ -144,11 +147,15 @@ export function buildView(
   const hiddenTags = new Set(filters.hiddenTags.filter((id) => tagById.has(id)));
   const liveTags = (i: Item) => i.tagIds.flatMap((id) => tagById.get(id) ?? []);
 
-  const shown = (i: Item) => {
+  /** Taken away by the filter sheet: a hidden priority, or belonging only to hidden dishes. */
+  const hiddenAway = (i: Item) => {
     // Bought items stay visible whatever their priority, so there is a record of the trip.
-    if (!i.bought && filters.hiddenPrios.includes(i.prio)) return false;
+    if (!i.bought && filters.hiddenPrios.includes(i.prio)) return true;
     const tags = liveTags(i);
-    if (tags.length > 0 && tags.every((t) => hiddenTags.has(t.id))) return false;
+    return tags.length > 0 && tags.every((t) => hiddenTags.has(t.id));
+  };
+  const shown = (i: Item) => {
+    if (hiddenAway(i)) return false;
     // The chips add up: choosing "Kampanj" and a dish shows what is on offer and what the dish needs.
     if (!filters.onlyNow && !filters.onlyDeals && focus.length === 0) return true;
     return (
@@ -178,6 +185,8 @@ export function buildView(
   }).filter((d) => d.items.length > 0);
 
   const allOpen = state.items.filter((i) => !i.bought);
+  // What the chips can show: a chip's number is how many items choosing it gives.
+  const withinReach = allOpen.filter((i) => !hiddenAway(i));
   const shownOpen = views.filter((v) => !v.item.bought);
   const countPrio = (p: Priority) => allOpen.filter((i) => i.prio === p).length;
 
@@ -217,9 +226,9 @@ export function buildView(
     departments,
     openCount: shownOpen.length,
     boughtCount: views.length - shownOpen.length,
-    allOpenCount: allOpen.length,
-    nowCount: countPrio(1),
-    dealCount: allOpen.filter((i) => dealsFor(i).length > 0).length,
+    allOpenCount: withinReach.length,
+    nowCount: withinReach.filter((i) => i.prio === 1).length,
+    dealCount: withinReach.filter((i) => dealsFor(i).length > 0).length,
     deals: {
       all: rows,
       forYou,
