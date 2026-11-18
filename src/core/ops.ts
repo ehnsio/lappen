@@ -1,6 +1,6 @@
 import type { DepartmentId } from "./departments";
 import { norm, shoppingDay, type Priority } from "./text";
-import { CHAIN_STORES, MAX_STORES, STORE_ID_PATTERN, type Bought, type Item, type Member, type StoreRef, type Tag } from "./types";
+import { CHAIN_STORES, DEFAULT_STORES, MAX_STORES, STORE_ID_PATTERN, type Bought, type Item, type Member, type StoreRef, type Tag } from "./types";
 
 export interface Purchase {
   /** The text as last written. */
@@ -34,10 +34,10 @@ export interface ListState {
 
 /**
  * The stores a list follows: its own choice; before it has made one, the chains it chose
- * earlier; and if it never chose, every chain that is followed as a whole.
+ * earlier; and if it never chose, the usual chains.
  */
 export const storesOf = (state: ListState): StoreRef[] =>
-  state.stores ?? CHAIN_STORES.filter((s) => !state.chains || state.chains.includes(s.chain));
+  state.stores ?? (state.chains ? CHAIN_STORES.filter((s) => state.chains!.includes(s.chain)) : [...DEFAULT_STORES]);
 
 export function emptyList(name = "Hemma"): ListState {
   return { name, items: [], tags: [], learned: {}, purchases: {} };

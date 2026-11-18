@@ -78,7 +78,7 @@ export const PRIORITIES: Readonly<
 };
 
 /** Supermarket chains Lappen knows about. */
-export const CHAINS = ["Willys", "Hemköp", "Lidl", "ICA", "Coop"] as const;
+export const CHAINS = ["Willys", "Willys Hemma", "Hemköp", "Lidl", "ICA", "Coop"] as const;
 export type Chain = (typeof CHAINS)[number];
 
 /**
@@ -92,13 +92,19 @@ export interface StoreRef {
 }
 
 /**
- * Chains followed as a whole: one large store's offers stand in for all of them.
+ * Chains followed as a whole: one store's offers stand in for all of them. Within each of
+ * these, stores differ by about one offer a week. Willys Hemma, the small Willys stores,
+ * is its own entry: it runs other campaigns than the large ones, at other prices.
  * ICA is not here: every ICA store sets its own offers, so those are picked store by store.
  */
 export const CHAIN_STORES: readonly StoreRef[] = [
   { id: "willys", chain: "Willys", name: "Willys" },
   { id: "hemkop", chain: "Hemköp", name: "Hemköp" },
+  { id: "willys-hemma", chain: "Willys Hemma", name: "Willys Hemma" },
 ];
+
+/** What a list follows before it has chosen. Not Willys Hemma: a household shops at one kind of Willys. */
+export const DEFAULT_STORES: readonly StoreRef[] = CHAIN_STORES.filter((s) => s.id !== "willys-hemma");
 
 /** How many stores a list can follow: more than this and the offers stop being readable. */
 export const MAX_STORES = 5;

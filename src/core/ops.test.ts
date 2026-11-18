@@ -410,6 +410,9 @@ describe("deals", () => {
       expect(storesOf(s)).toEqual([WILLYS, HEMKOP]);
       expect(storesOf({ ...s, chains: ["Hemköp"] })).toEqual([HEMKOP]);
       expect(storesOf({ ...s, chains: [] })).toEqual([]);
+      // The small Willys stores have other offers: followed only when chosen.
+      const hemma = CHAIN_STORES.find((c) => c.id === "willys-hemma")!;
+      expect(storesOf(applyOp(s, { type: "setStore", store: hemma, on: true }))).toEqual([WILLYS, HEMKOP, hemma]);
     });
 
     it("adds single stores next to the chains, and only shows offers from those", () => {

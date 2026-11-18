@@ -86,6 +86,7 @@ describe("parseOffers", () => {
     expect(offersUrl("Hemköp")).toBe(
       "https://www.hemkop.se/search/campaigns/offline?q=4127&type=PERSONAL_GENERAL&page=0&size=500",
     );
+    expect(offersUrl("Willys Hemma")).toContain("https://www.willys.se/search/campaigns/offline?q=2853&");
     expect(() => offersUrl("ICA")).toThrow();
   });
 });

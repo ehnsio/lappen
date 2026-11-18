@@ -2,6 +2,7 @@
  * Fetches this week's offers and stores them as deals, in place of last week's.
  *
  *   pnpm deals:import Willys                 fetch and store (needs DATABASE_URL)
+ *   pnpm deals:import Willys WillysHemma Hemköp   several; a name is written without spaces
  *   pnpm deals:import Willys --dry-run       fetch and report, store nothing
  *   pnpm deals:import Willys=offers.json     read a saved response instead of fetching
  *   pnpm deals:import Willys --local         store in the local development database
@@ -43,9 +44,10 @@ const flags = new Map(
 const targets = args
   .filter((a) => !a.startsWith("--"))
   .map((a) => {
-    const [chain, file] = a.split("=");
-    if (!(CHAINS as readonly string[]).includes(chain)) throw new Error(`Unknown chain "${chain}". Known: ${CHAINS.join(", ")}`);
-    return { chain: chain as Chain, file };
+    const [name, file] = a.split("=");
+    const chain = CHAINS.find((c) => c.replace(/\s/g, "") === name);
+    if (!chain) throw new Error(`Unknown chain "${name}". Known: ${CHAINS.map((c) => c.replace(/\s/g, "")).join(", ")}`);
+    return { chain, file };
   });
 const dryRun = flags.has("--dry-run");
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));

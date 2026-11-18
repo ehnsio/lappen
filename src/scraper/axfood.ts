@@ -3,10 +3,12 @@ import type { Chain } from "@/core/types";
 /**
  * Willys and Hemköp are both Axfood chains on the same web platform. Their
  * offer pages load one JSON document per store; offers are almost identical
- * between stores, so one large store per chain stands in for the chain.
+ * between stores of the same kind (about one differs), so one store per kind
+ * stands in for all of them. Willys Hemma, the small Willys stores, has its own offers.
  */
 export const AXFOOD: Partial<Record<Chain, { host: string; store: string }>> = {
   Willys: { host: "www.willys.se", store: "2110" },
+  "Willys Hemma": { host: "www.willys.se", store: "2853" },
   Hemköp: { host: "www.hemkop.se", store: "4127" },
 };
 

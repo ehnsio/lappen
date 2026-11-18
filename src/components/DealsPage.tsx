@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { matcher } from "@/core/register";
-import { CHAIN_STORES, MAX_STORES, STORE_ID_PATTERN, type StoreRef } from "@/core/types";
+import { DEFAULT_STORES, MAX_STORES, STORE_ID_PATTERN, type StoreRef } from "@/core/types";
 import { genericDealRows } from "@/core/view";
 import { useDeals } from "@/store/deals";
 import { DealExplorer, type DealSource } from "./list/deals";
@@ -28,7 +28,7 @@ function readStores(): StoreRef[] | null {
  * and nothing can be added. Inside a list the same explorer knows the list.
  */
 export function DealsPage() {
-  const [stores, setStores] = useState<StoreRef[]>([...CHAIN_STORES]);
+  const [stores, setStores] = useState<StoreRef[]>([...DEFAULT_STORES]);
   // What the device chose before is only known once the page is in the browser.
   useEffect(() => {
     const saved = readStores();
