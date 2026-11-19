@@ -1,6 +1,6 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useCallback, useSyncExternalStore } from "react";
 import { storesOf, type ListState, type Op } from "@/core/ops";
 import { CHAIN_STORES } from "@/core/types";
 import { withPending, type Batch, type SyncRequest, type SyncResponse } from "@/core/sync";
@@ -296,8 +296,12 @@ const noop = () => () => {};
 
 /** The list as this device sees it, or null while rendering on the server and during hydration. */
 export function useListSnapshot(slug: string): ListSnapshot | null {
+  // The same function for as long as the list is the same: React subscribes again whenever it
+  // is handed a new one, and a store that gets its first listener syncs at once. A new function
+  // on every render made each answer from the server ask the next question straight away.
+  const subscribe = useCallback((l: () => void) => listStore(slug).subscribe(l), [slug]);
   return useSyncExternalStore(
-    typeof window === "undefined" ? noop : (l) => listStore(slug).subscribe(l),
+    typeof window === "undefined" ? noop : subscribe,
     () => listStore(slug).get(),
     () => null,
   );

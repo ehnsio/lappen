@@ -231,10 +231,13 @@ test("a new list is named before it is created", async ({ page }) => {
   expect(synced).toEqual([]);
 
   await page.getByLabel("Listans namn").fill("Stugan");
+  const saved = page.waitForResponse((r) => r.url().includes("/api/l/") && r.ok());
   await page.getByRole("button", { name: "Skapa listan" }).click();
   await expect(page).toHaveURL(/\/l\/[A-Za-z0-9]{22}$/);
   await expect(page.getByRole("heading", { name: "Stugan" })).toBeVisible();
   await expect(page.getByText("offline, sparas här")).toHaveCount(0);
+  // The list is on the screen at once and on the server a moment later: wait for that before wiping the device.
+  await saved;
 
   // The name is what the server has, not only this device.
   await page.evaluate(() => localStorage.clear());
