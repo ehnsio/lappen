@@ -58,6 +58,24 @@ export function parseIcaStore(data: unknown, path: string): IcaStore | null {
   };
 }
 
+/**
+ * ICA lists some stores it publishes nothing for: ones not opened yet, closed for the
+ * season or shut for good. Their page knows the store's name and number and nothing else:
+ * no address, no place on the map and no offers. There is nothing to read, and nothing wrong.
+ */
+export function isIcaStoreUnpublished(data: unknown, path: string): boolean {
+  const d = data as {
+    headerStore?: { activeStore?: Record<string, unknown> | null };
+    epi?: { jsonData?: { storeInfoModel?: { accountNumber?: unknown } | null } };
+    offers?: { weeklyOffers?: unknown };
+  } | null;
+  const account = d?.epi?.jsonData?.storeInfoModel?.accountNumber;
+  const known = typeof account === "string" && /^\d+$/.test(account) && path.endsWith(`-${account}`);
+  const noStore = Object.keys(d?.headerStore?.activeStore ?? {}).length === 0;
+  const noOffers = Array.isArray(d?.offers?.weeklyOffers) && d.offers.weeklyOffers.length === 0;
+  return known && noStore && noOffers;
+}
+
 const IMAGE_HOST = "assets.icanet.se";
 
 const text = (value: unknown): string | null =>

@@ -87,8 +87,14 @@ describe("parseCoopOffers", () => {
     expect(parseCoopOffers(doc("//res.cloudinary.com/coopsverige/x.png"))[0].image).toBe("https://res.cloudinary.com/coopsverige/x.png");
   });
 
+  it("takes an empty answer as a store without offers this week", () => {
+    expect(parseCoopOffers({})).toEqual([]);
+  });
+
   it("fails loudly when the answer has another shape", () => {
-    expect(() => parseCoopOffers({})).toThrow(/no sortingGroups/);
+    expect(() => parseCoopOffers({ error: "Internal error" })).toThrow(/no sortingGroups/);
+    expect(() => parseCoopOffers({ sortingGroups: "none" })).toThrow(/no sortingGroups/);
+    expect(() => parseCoopOffers([])).toThrow(/no sortingGroups/);
     expect(() => parseCoopOffers(null)).toThrow(/no sortingGroups/);
   });
 

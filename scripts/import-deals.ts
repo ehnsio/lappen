@@ -26,7 +26,7 @@ import { config } from "dotenv";
 import { CHAIN_STORES, CHAINS, type Chain } from "@/core/types";
 import type { Db } from "@/db";
 import { offersUrl, parseOffers } from "@/scraper/axfood";
-import { ICA_SITEMAP, icaOffersUrl, icaStorePaths, parseIcaOffers, parseIcaStore } from "@/scraper/ica";
+import { ICA_SITEMAP, icaOffersUrl, icaStorePaths, isIcaStoreUnpublished, parseIcaOffers, parseIcaStore } from "@/scraper/ica";
 import { COOP_STORES_PAGE, coopStoreUrl, isCoopOffers, isCoopStoreList, parseCoopOffers, parseCoopStores } from "@/scraper/coop";
 import { LIDL_HOME, lidlOfferPages, parseLidlOffers } from "@/scraper/lidl";
 import { importDeals, saveStore, stockholmDate, tallyUnmatched } from "@/server/deals";
@@ -115,6 +115,7 @@ async function importIca(db: Db | null, file?: string) {
   let stores = 0;
   let offersTotal = 0;
   let matched = 0;
+  let unpublished = 0;
   let failed = 0;
 
   const store = async (data: unknown, path: string) => {
@@ -161,8 +162,14 @@ async function importIca(db: Db | null, file?: string) {
         try {
           await open(icaOffersUrl(path));
           const data = await page.evaluate(() => (window as unknown as { __INITIAL_DATA__?: unknown }).__INITIAL_DATA__ ?? null);
-          const line = await store(data, path);
           inARow = 0;
+          // Listed by ICA, but not open: nothing to read, and not a fault.
+          if (isIcaStoreUnpublished(data, path)) {
+            unpublished++;
+            if (paths.length <= 20) console.log(`  ${i + 1}/${paths.length} ${path}: ICA publishes nothing for this store`);
+            continue;
+          }
+          const line = await store(data, path);
           if (paths.length <= 20 || (i + 1) % 50 === 0) console.log(`  ${i + 1}/${paths.length} ${line}`);
         } catch (e) {
           failed++;
@@ -177,7 +184,7 @@ async function importIca(db: Db | null, file?: string) {
 
   if (!dryRun) await tallyUnmatched(db!, unmatchedTitles);
   console.log(
-    `ICA: ${stores} stores, ${offersTotal} offers, ${matched} matched to the register, ${failed} stores failed${dryRun ? " (dry run, nothing stored)" : ""}`,
+    `ICA: ${stores} stores, ${offersTotal} offers, ${matched} matched to the register, ${unpublished} stores ICA publishes nothing for, ${failed} failed${dryRun ? " (dry run, nothing stored)" : ""}`,
   );
   // A few stores without a working page is normal; many is a broken import.
   if (failed > Math.max(3, stores / 10)) throw new Error("ICA: too many stores failed");
@@ -224,16 +231,22 @@ async function importCoop(db: Db | null) {
           .waitForResponse((r) => isCoopOffers(r.url()) && r.url().includes(`/${ledger}?`), { timeout: COOP_OFFERS_WAIT_MS })
           .catch(() => null);
         const res = await page.goto(coopStoreUrl(store.path), { waitUntil: "domcontentloaded", timeout: 45_000 });
-        if (!res?.ok()) throw new Error(`HTTP ${res?.status()}`);
-        const answer = await asked;
+        // Coop's list has a few entries whose page is gone: a store that is no more.
+        const gone = res?.status() === 404;
+        if (!res?.ok() && !gone) throw new Error(`HTTP ${res?.status()}`);
+        const answer = gone ? null : await asked;
         inARow = 0;
-        if (!answer) {
+        if (answer && !answer.ok()) throw new Error(`offers: HTTP ${answer.status()}`);
+        const offers = answer ? parseCoopOffers(await answer.json()) : [];
+        // No offers this week, on a page that asks for none or gets an empty answer: nothing
+        // to store, and not a fault. What the store had before runs out by its own dates.
+        if (offers.length === 0) {
           without++;
-          if (stores.length <= 20) console.log(`  ${i + 1}/${stores.length} ${store.name}, ${store.city ?? "?"}: no offers on its page`);
+          if (stores.length <= 20) {
+            console.log(`  ${i + 1}/${stores.length} ${store.name}, ${store.city ?? "?"}: ${gone ? "its page is gone" : "no offers this week"}`);
+          }
           continue;
         }
-        if (!answer.ok()) throw new Error(`offers: HTTP ${answer.status()}`);
-        const offers = parseCoopOffers(await answer.json());
         const summary = await importDeals(db!, store.id, offers, { write: !dryRun, allowEmpty: true });
         if (!dryRun) await saveStore(db!, store);
         read++;
@@ -255,7 +268,7 @@ async function importCoop(db: Db | null) {
 
   if (!dryRun) await tallyUnmatched(db!, unmatchedTitles);
   console.log(
-    `Coop: ${read} stores, ${offersTotal} offers, ${matched} matched to the register, ${without} stores without offers on their page, ${failed} failed${dryRun ? " (dry run, nothing stored)" : ""}`,
+    `Coop: ${read} stores, ${offersTotal} offers, ${matched} matched to the register, ${without} stores without offers this week, ${failed} failed${dryRun ? " (dry run, nothing stored)" : ""}`,
   );
   if (read === 0) throw new Error("Coop: no store had any offers, which is not believable");
   if (failed > Math.max(3, read / 10)) throw new Error("Coop: too many stores failed");

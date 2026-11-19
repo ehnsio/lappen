@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { createLocal, type Db } from "@/db";
 import { deals } from "@/db/schema";
 import { currentDeals, importDeals, productKeyFor } from "@/server/deals";
-import { formatIcaComparePrice, icaOffersUrl, icaStorePaths, parseIcaOffers, parseIcaStore } from "./ica";
+import { formatIcaComparePrice, icaOffersUrl, icaStorePaths, isIcaStoreUnpublished, parseIcaOffers, parseIcaStore } from "./ica";
 
 // A cut-down copy of what one store's offers page carried on 2026-11-18.
 const fixture = (): unknown => JSON.parse(readFileSync("src/scraper/fixtures/ica-offers.json", "utf8"));
@@ -120,6 +120,30 @@ describe("parseIcaStore", () => {
   it("would rather not know where a store is than place it outside Sweden", () => {
     const moved = { headerStore: { activeStore: { accountNumber: "1004599", name: "ICA", latitude: "0", longitude: "18.04" } } };
     expect(parseIcaStore(moved, PATH)).toMatchObject({ lat: null, lng: null });
+  });
+});
+
+describe("isIcaStoreUnpublished", () => {
+  // What the page of a store that has not opened yet carried on 2026-11-18.
+  const PATH = "maxi-ica-stormarknad-mariestad-1184015";
+  const unpublished = {
+    headerStore: { activeStore: {}, isStoreSelected: false },
+    epi: { jsonData: { storeInfoModel: { accountNumber: "1184015", storeName: "Maxi ICA Stormarknad Mariestad" } } },
+    offers: { weeklyOffers: [] },
+  };
+
+  it("knows a store ICA lists but publishes nothing for", () => {
+    expect(isIcaStoreUnpublished(unpublished, PATH)).toBe(true);
+    expect(parseIcaStore(unpublished, PATH)).toBeNull();
+  });
+
+  it("does not take an ordinary store, or a page that went wrong, for one", () => {
+    expect(isIcaStoreUnpublished(fixture(), "ica-kvantum-kungsholmen-1004599")).toBe(false);
+    // Another store's page, a page with offers but no store, and no data at all are all faults.
+    expect(isIcaStoreUnpublished(unpublished, "ica-nara-annan-1009999")).toBe(false);
+    expect(isIcaStoreUnpublished({ ...unpublished, offers: { weeklyOffers: [{}] } }, PATH)).toBe(false);
+    expect(isIcaStoreUnpublished({ ...unpublished, offers: {} }, PATH)).toBe(false);
+    expect(isIcaStoreUnpublished(null, PATH)).toBe(false);
   });
 });
 

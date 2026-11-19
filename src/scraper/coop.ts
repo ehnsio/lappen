@@ -147,8 +147,11 @@ function picture(value: unknown): string | null {
  * Turns what a store's page gets as its offers into offers. They come grouped by
  * department, with one group that has them all; each offer is taken once.
  * Rows missing a title, dates or a price that can be put in words are skipped.
+ * A store without offers this week gives none.
  */
 export function parseCoopOffers(json: unknown): Offer[] {
+  // A store with no offers this week gets an empty answer: {}.
+  if (json && typeof json === "object" && !Array.isArray(json) && Object.keys(json).length === 0) return [];
   const groups = (json as { sortingGroups?: unknown } | null)?.sortingGroups;
   if (!Array.isArray(groups)) throw new Error("Coop: unexpected offers, no sortingGroups list");
 
