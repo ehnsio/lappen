@@ -5,6 +5,7 @@ import { matcher } from "@/core/register";
 import { DEFAULT_STORES, MAX_STORES, STORE_ID_PATTERN, type StoreRef } from "@/core/types";
 import { genericDealRows } from "@/core/view";
 import { useDeals } from "@/store/deals";
+import { track } from "@/store/track";
 import { DealExplorer, type DealSource } from "./list/deals";
 import { SiteNav } from "./SiteNav";
 
@@ -31,6 +32,7 @@ export function DealsPage() {
   const [stores, setStores] = useState<StoreRef[]>([...DEFAULT_STORES]);
   // What the device chose before is only known once the page is in the browser.
   useEffect(() => {
+    track("view_opened", { view: "offers_page" });
     const saved = readStores();
     // eslint-disable-next-line react-hooks/set-state-in-effect -- read once from the device's storage
     if (saved) setStores(saved);

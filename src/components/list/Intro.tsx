@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
+import { track, TRACKING } from "@/store/track";
 import { CheckIcon, EyeOffIcon, NowBadge, PinIcon } from "../icons";
 import { TagIcon } from "./deals";
 
@@ -155,7 +156,18 @@ function DishDealArt() {
 const SLIDES: { title: string; text: ReactNode; art: ReactNode }[] = [
   {
     title: "En lapp ni delar",
-    text: "Alla som har länken ser samma lista, och ändringar syns hos alla direkt. Inget konto och ingen inloggning.",
+    text: (
+      <>
+        Alla som har länken ser samma lista, och ändringar syns hos alla direkt. Inget konto och ingen inloggning.
+        {/* Said where the person first meets the app, and only when it is true. */}
+        {TRACKING && (
+          <span className="mt-2 block text-xs text-muted">
+            Lappen mäter vilka funktioner som används, för att kunna bli bättre. Vad ni skriver, era namn och listans länk
+            skickas aldrig med.
+          </span>
+        )}
+      </>
+    ),
     art: <ShareArt />,
   },
   {
@@ -190,13 +202,17 @@ export function IntroBody({ onClose }: { onClose(): void }) {
   const [step, setStep] = useState(0);
   const last = step === SLIDES.length - 1;
   const slide = SLIDES[step];
+  const leave = (skipped: boolean) => {
+    track("intro_closed", { slide: step + 1, of: SLIDES.length, skipped });
+    onClose();
+  };
   return (
     <>
       <div className="flex items-center justify-between">
         <span className="text-xs font-semibold tracking-[0.07em] text-faint uppercase">
           Så funkar Lappen · {step + 1} av {SLIDES.length}
         </span>
-        <button onClick={onClose} className="-mr-2 h-9 px-2 text-sm font-semibold text-muted">
+        <button onClick={() => leave(true)} className="-mr-2 h-9 px-2 text-sm font-semibold text-muted">
           Hoppa över
         </button>
       </div>
@@ -219,7 +235,7 @@ export function IntroBody({ onClose }: { onClose(): void }) {
           </button>
         )}
         <button
-          onClick={() => (last ? onClose() : setStep(step + 1))}
+          onClick={() => (last ? leave(false) : setStep(step + 1))}
           className="h-12 rounded-[14px] bg-ink px-6 font-semibold text-white"
         >
           {last ? "Sätt igång" : "Nästa"}

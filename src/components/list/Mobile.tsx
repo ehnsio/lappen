@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, type MouseEvent, type PointerEvent } from 
 import type { ItemView } from "@/core/view";
 import { askForChooser, dismissHint, useOpenHints } from "@/store/device";
 import { PRIORITIES, tagStyle } from "@/core/types";
+import { track } from "@/store/track";
 import { CheckIcon, ChecklistIcon, ChevronDownIcon, FilterIcon, NowBadge, PencilIcon, PlusIcon, TrashIcon } from "../icons";
 import { DealBadge, DealExplorer, DealImage, dealSource, TagIcon } from "./deals";
 import { Hint } from "./Hint";
@@ -87,7 +88,7 @@ function SwipeRow({
     setDrag(null);
     if (v > BUY_AT) {
       onReveal(null);
-      list.toggleBought(item.id);
+      list.toggleBought(item.id, "swipe");
     } else onReveal(v < REVEAL_AT ? item.id : null);
   };
 
@@ -174,8 +175,8 @@ const keepFocus = (e: MouseEvent) => e.preventDefault();
 function AddSheet({ list, onClose, onNewTag }: { list: ListController; onClose(): void; onNewTag(): void }) {
   const input = useRef<HTMLInputElement>(null);
   const results = useRef<HTMLDivElement>(null);
-  const add = (raw: string) => {
-    list.add(raw);
+  const add = (raw: string, via: "typed" | "suggestion" = "typed") => {
+    list.add(raw, via);
     input.current?.focus();
   };
   // The keyboard leaves room for a few lines only, and the newest confirmation is the first of them.
@@ -339,7 +340,7 @@ function AddSheet({ list, onClose, onNewTag }: { list: ListController; onClose()
                 <button
                   key={s.text}
                   onMouseDown={keepFocus}
-                  onClick={() => add(s.text)}
+                  onClick={() => add(s.text, "suggestion")}
                   aria-pressed={s.inList}
                   className={`flex min-h-[66px] flex-col items-start gap-[5px] rounded-[14px] border px-3 py-2.5 text-left ${
                     s.inList ? "border-accent bg-accent-soft" : "border-[#E7E7E2] bg-paper"
@@ -371,14 +372,15 @@ const chip = "flex h-8 flex-none items-center gap-[5px] rounded-full border px-3
 const iconButton =
   "flex size-10 flex-none items-center justify-center rounded-xl bg-paper shadow-[0_1px_2px_rgba(23,22,28,0.08)]";
 
+type SheetState = { kind: "add" } | { kind: "item"; id: string } | { kind: "filter" } | { kind: "newtag"; forItem?: string };
+
 export function MobileList({ list, onDialog }: { list: ListController; onDialog(kind: DialogKind): void }) {
-  const [sheet, setSheet] = useState<
-    | { kind: "add" }
-    | { kind: "item"; id: string }
-    | { kind: "filter" }
-    | { kind: "newtag"; forItem?: string }
-    | null
-  >(null);
+  const [sheet, setSheet] = useState<SheetState | null>(null);
+  /** For a sheet the person asked for; moving on from one sheet to the next sets it directly. */
+  const openSheet = (next: SheetState) => {
+    track("view_opened", { view: next.kind === "newtag" ? "new_dish" : next.kind });
+    setSheet(next);
+  };
   const tagName = useRef<HTMLInputElement>(null);
   const [tab, setTab] = useState<"list" | "deals">("list");
   const [revealed, setRevealed] = useState<string | null>(null);
@@ -386,6 +388,7 @@ export function MobileList({ list, onDialog }: { list: ListController; onDialog(
   // Sharing by any route means the tip about sharing has done its job.
   const openDialog = (kind: DialogKind) => {
     if (kind === "share") dismissHint("share");
+    track("view_opened", { view: kind });
     onDialog(kind);
   };
   // One tip at a time: first how a row works, then, while nobody else has joined, how to share.
@@ -407,7 +410,7 @@ export function MobileList({ list, onDialog }: { list: ListController; onDialog(
     list.resolvePending(null);
     list.clearAdded();
   };
-  const openNewTag = () => setSheet({ kind: "newtag" });
+  const openNewTag = () => openSheet({ kind: "newtag" });
   const focused = view.tags.filter((t) => t.focused);
   // The card describes one choice; with several chips chosen the chips themselves say what is shown.
   const chosen = focused.length + (filters.onlyNow ? 1 : 0) + (filters.onlyDeals ? 1 : 0);
@@ -443,7 +446,10 @@ export function MobileList({ list, onDialog }: { list: ListController; onDialog(
         <div className="flex items-center gap-3">
           <Link
             href="/"
-            onClick={askForChooser}
+            onClick={() => {
+              askForChooser();
+              track("view_opened", { view: "lists" });
+            }}
             aria-label={`${list.state.name}, byt lista`}
             className="flex min-w-0 flex-1 flex-col items-start"
           >
@@ -457,7 +463,7 @@ export function MobileList({ list, onDialog }: { list: ListController; onDialog(
             </span>
           </Link>
           <button
-            onClick={() => setSheet({ kind: "filter" })}
+            onClick={() => openSheet({ kind: "filter" })}
             aria-label="Filter"
             className={`relative ${iconButton} ${isList ? "" : "invisible"}`}
           >
@@ -580,7 +586,7 @@ export function MobileList({ list, onDialog }: { list: ListController; onDialog(
                     onReveal={setRevealed}
                     onOpen={() => {
                       setRevealed(null);
-                      setSheet({ kind: "item", id: v.item.id });
+                      openSheet({ kind: "item", id: v.item.id });
                     }}
                   />
                 ))}
@@ -636,7 +642,7 @@ export function MobileList({ list, onDialog }: { list: ListController; onDialog(
       />
 
       <button
-        onClick={() => setSheet({ kind: "add" })}
+        onClick={() => openSheet({ kind: "add" })}
         aria-label="Lägg till vara"
         className={`absolute right-4 bottom-20 z-[3] size-14 ${isList ? "flex" : "hidden"} items-center justify-center rounded-[18px] bg-accent text-white shadow-[0_10px_24px_-8px_rgba(69,55,200,0.6),0_2px_6px_rgba(23,22,28,0.12)]`}
       >
@@ -667,6 +673,7 @@ export function MobileList({ list, onDialog }: { list: ListController; onDialog(
           onClick={() => {
             setTab("deals");
             setRevealed(null);
+            if (isList) track("view_opened", { view: "offers" });
           }}
           aria-current={isList ? undefined : "page"}
           className={`relative flex flex-col items-center justify-center gap-[3px] text-[11px] font-semibold ${isList ? "text-faint" : "text-ink"}`}
@@ -806,7 +813,7 @@ export function MobileList({ list, onDialog }: { list: ListController; onDialog(
               view={editing}
               list={list}
               onClose={closeSheet}
-              onNewTag={() => setSheet({ kind: "newtag", forItem: editing.item.id })}
+              onNewTag={() => openSheet({ kind: "newtag", forItem: editing.item.id })}
             />
           </div>
         </Sheet>

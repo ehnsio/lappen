@@ -6,6 +6,7 @@ import { useState } from "react";
 import { slugFromLink } from "@/core/sync";
 import { newSlug, useKnownLists } from "@/store/device";
 import { listStore } from "@/store/list-store";
+import { track, trackList } from "@/store/track";
 import { ChecklistIcon, PlusIcon } from "./icons";
 import { NewListDialog } from "./list/dialogs";
 import { SiteNav } from "./SiteNav";
@@ -22,6 +23,8 @@ export function Start() {
   const create = (name: string) => {
     const slug = newSlug();
     listStore(slug).create(name);
+    trackList(slug);
+    track("list_created");
     setNaming(false);
     router.push(`/l/${slug}`);
   };
