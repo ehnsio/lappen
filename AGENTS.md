@@ -53,4 +53,4 @@ When you build or change a feature, keep the tracking in step with it:
 
 Nothing is sent without `NEXT_PUBLIC_AMPLITUDE_API_KEY`, nor from automated browsers, so tests and
 your own visits to the live app are not counted. To see what would be sent, run `pnpm dev` with a
-made-up key and watch the requests to `api.eu.amplitude.com` (their bodies are gzipped).
+made-up key and watch the requests to `api2.amplitude.com` (their bodies are gzipped).
