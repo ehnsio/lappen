@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { applyOp, emptyList, storesOf, type ListState, type Op } from "./ops";
 import { matcher } from "./register";
 import { CHAIN_STORES, type Item } from "./types";
-import { buildView, exploreDeals, genericDealRows, NO_FILTERS, planAdd, suggestions } from "./view";
+import { buildView, comparePriceOf, exploreDeals, genericDealRows, NO_FILTERS, planAdd, rankDeals, suggestions } from "./view";
 
 const item = (id: string, text: string, extra: Partial<Item> = {}): Item => ({
   id,
@@ -414,6 +414,92 @@ describe("deals", () => {
     expect([...v.deals.relevant, ...v.deals.others].every((r) => r.deal.chain === "Willys")).toBe(true);
     const none = applyOp(willysOnly, { type: "setStore", store: WILLYS, on: false });
     expect(buildView(none, NO_FILTERS, matcher, deals).dealCount).toBe(0);
+  });
+
+  describe("ranking offers", () => {
+    const at = (storeId: string, title: string, comparePrice: string | null, offer = "10 kr/st") => ({
+      ...deal(storeId === "hemkop" ? "Hemköp" : "Willys", "kaffe", title, offer),
+      storeId,
+      comparePrice,
+    });
+
+    it("reads what a kilo or a litre costs, from the lower end of a range", () => {
+      expect(comparePriceOf({ comparePrice: "72,50 kr/kg" })).toEqual({ value: 72.5, unit: "kg" });
+      expect(comparePriceOf({ comparePrice: "163,40–166,67 kr/kg" })).toEqual({ value: 163.4, unit: "kg" });
+      expect(comparePriceOf({ comparePrice: "11 000 kr/kg" })).toEqual({ value: 11000, unit: "kg" });
+      expect(comparePriceOf({ comparePrice: "16,67 kr/liter + pant" })).toEqual({ value: 16.67, unit: "l" });
+      expect(comparePriceOf({ comparePrice: "35,18 kr/l" })).toEqual({ value: 35.18, unit: "l" });
+      expect(comparePriceOf({ comparePrice: null })).toBeNull();
+      expect(comparePriceOf({ comparePrice: "billigt" })).toBeNull();
+    });
+
+    it("puts the lowest price per kilo first, and offers that say none after, in the order of the stores", () => {
+      const offers = [
+        at("willys", "Dyr", "120 kr/kg"),
+        at("hemkop", "Utan A", null),
+        at("willys", "Utan B", null),
+        at("hemkop", "Billig", "79,90 kr/kg"),
+        at("willys", "Mellan", "99–110 kr/kg"),
+      ];
+      expect(rankDeals(offers, ["willys", "hemkop"]).map((d) => d.title)).toEqual(["Billig", "Mellan", "Dyr", "Utan B", "Utan A"]);
+      // The household's first store breaks a tie.
+      const tie = [at("hemkop", "H", "50 kr/kg"), at("willys", "W", "50 kr/kg")];
+      expect(rankDeals(tie, ["willys", "hemkop"]).map((d) => d.title)).toEqual(["W", "H"]);
+      expect(rankDeals(tie, ["hemkop", "willys"]).map((d) => d.title)).toEqual(["H", "W"]);
+    });
+
+    it("only compares prices in the unit most of the offers use", () => {
+      const offers = [at("willys", "Per styck", "5 kr/st"), at("willys", "Kilo B", "90 kr/kg"), at("willys", "Kilo A", "80 kr/kg")];
+      // 5 kr a piece is not cheaper than 80 kr a kilo: it is another measure.
+      expect(rankDeals(offers, ["willys"]).map((d) => d.title)).toEqual(["Kilo A", "Kilo B", "Per styck"]);
+    });
+
+    it("keeps the offer an item was picked from first, whatever it costs", () => {
+      const offers = [at("willys", "Billig", "50 kr/kg"), at("hemkop", "Vald", "90 kr/kg")];
+      expect(rankDeals(offers, ["willys", "hemkop"], offers[1]).map((d) => d.title)).toEqual(["Vald", "Billig"]);
+    });
+
+    it("shows an item's best offer on its row, and the best three under För er", () => {
+      const offers = [
+        at("willys", "Kaffe E", "150 kr/kg"),
+        at("willys", "Kaffe C", "110 kr/kg"),
+        at("hemkop", "Kaffe A", "79 kr/kg"),
+        at("willys", "Kaffe D", "130 kr/kg"),
+        at("hemkop", "Kaffe B", "95 kr/kg"),
+      ];
+      const v = buildView(s, NO_FILTERS, matcher, offers);
+      const kaffe = v.departments.flatMap((d) => d.items).find((x) => x.item.id === "1")!;
+      expect(kaffe.deals.map((d) => d.title)).toEqual(["Kaffe A", "Kaffe B", "Kaffe C", "Kaffe D", "Kaffe E"]);
+      const group = exploreDeals(v.deals.all, "for-you", "", v.deals.forYou).groups.find((g) => g.title === kaffe.item.text)!;
+      expect(group.limit).toBe(3);
+      expect(group.rows.map((r) => r.deal.title)).toEqual(["Kaffe A", "Kaffe B", "Kaffe C", "Kaffe D", "Kaffe E"]);
+      // Browsing a department shows everything, by name.
+      expect(exploreDeals(v.deals.all, "all", "", v.deals.forYou).groups.every((g) => g.limit === undefined)).toBe(true);
+    });
+
+    it("orders what the list usually buys by how often it has been added", () => {
+      const often: ListState = {
+        ...s,
+        items: [],
+        purchases: {
+          kaffe: { text: "Kaffe", count: 2, last: "2026-11-01" },
+          bananer: { text: "Bananer", count: 9, last: "2026-11-01" },
+        },
+      };
+      const offers = [at("willys", "Bryggkaffe", "90 kr/kg"), { ...deal("Willys", "banan", "Bananer"), comparePrice: "19 kr/kg" }];
+      const groups = buildView(often, NO_FILTERS, matcher, offers).deals.forYou;
+      expect(groups).toEqual([expect.objectContaining({ title: "Ni brukar köpa", limit: 8 })]);
+      expect(groups[0].rows.map((r) => r.deal.title)).toEqual(["Bananer", "Bryggkaffe"]);
+    });
+
+    it("lists the items as the list does: by department, with what is needed now first", () => {
+      const two = applyOp(s, { type: "putItems", items: [item("9", "Bananer")] });
+      const offers = [at("willys", "Bryggkaffe", "90 kr/kg"), { ...deal("Willys", "banan", "Bananer"), comparePrice: "19 kr/kg" }];
+      const titles = (state: ListState) => buildView(state, NO_FILTERS, matcher, offers).deals.forYou.map((g) => g.title);
+      // Fruit comes before the pantry in the store, and so in the list.
+      expect(titles(two)).toEqual(["Bananer", "Kaffe mellanrost"]);
+      expect(titles(applyOp(two, { type: "setPrio", id: "1", prio: 1 }))).toEqual(["Kaffe mellanrost", "Bananer"]);
+    });
   });
 
   describe("the stores a list follows", () => {

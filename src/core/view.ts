@@ -53,7 +53,53 @@ export interface DealRow {
 /** Offers that concern one thing: an item on the list, or what the list usually has. */
 export interface ForYouGroup {
   title: string;
+  /** Best first. */
   rows: DealRow[];
+  /** How many of them to show before "show all": with several stores one item can have a dozen offers. */
+  limit: number;
+}
+
+/** How many offers an item shows at first, and how many "Ni brukar köpa" does. */
+export const ITEM_OFFERS_SHOWN = 3;
+export const USUAL_OFFERS_SHOWN = 8;
+
+/** What something costs per kilo, litre or piece, read from "163,40–166,67 kr/kg". The lower end of a range. */
+export function comparePriceOf(deal: Pick<Deal, "comparePrice">): { value: number; unit: string } | null {
+  const m = /(\d[\d\s\u00a0]*(?:,\d+)?)(?:\s*–\s*[\d\s\u00a0,]+)?\s*kr\s*\/\s*(\p{L}+)/u.exec(deal.comparePrice ?? "");
+  if (!m) return null;
+  const value = Number(m[1].replace(/[\s\u00a0]/g, "").replace(",", "."));
+  const unit = m[2].toLowerCase();
+  if (!Number.isFinite(value) || value <= 0) return null;
+  // The stores write a litre three ways.
+  return { value, unit: unit === "liter" || unit === "lit" ? "l" : unit };
+}
+
+/**
+ * Offers on one thing, best first: the one the item was picked from, then the lowest price
+ * per kilo or litre among those that say one in the unit most of them use, then the rest.
+ * Ties, and offers that say no such price, go by the order the stores were chosen in: the
+ * household's first store first. A price for members is ranked like any other.
+ */
+export function rankDeals(deals: readonly Deal[], storeOrder: readonly string[], picked: Deal | null = null): Deal[] {
+  const prices = new Map(deals.map((d) => [d, comparePriceOf(d)]));
+  const units = new Map<string, number>();
+  for (const p of prices.values()) if (p) units.set(p.unit, (units.get(p.unit) ?? 0) + 1);
+  const unit = [...units].sort((a, b) => b[1] - a[1])[0]?.[0];
+  const price = (d: Deal) => {
+    const p = prices.get(d);
+    return p && p.unit === unit ? p.value : Infinity;
+  };
+  const store = (d: Deal) => {
+    const i = storeOrder.indexOf(d.storeId);
+    return i < 0 ? storeOrder.length : i;
+  };
+  return [...deals].sort(
+    (a, b) =>
+      Number(b === picked) - Number(a === picked) ||
+      price(a) - price(b) ||
+      store(a) - store(b) ||
+      a.title.localeCompare(b.title, "sv"),
+  );
 }
 
 export interface DealsView {
@@ -114,7 +160,8 @@ export function buildView(
   matcher: Matcher,
   allDeals: readonly Deal[] = [],
 ): ListView {
-  const stores = new Set(storesOf(state).map((s) => s.id));
+  const storeOrder = storesOf(state).map((s) => s.id);
+  const stores = new Set(storeOrder);
   const deals = allDeals.filter((d) => stores.has(d.storeId));
   // Offers are matched here, with this device's register, rather than trusting the key stored at import.
   const dealsByKey = new Map<string, { deal: Deal; match: Match }[]>();
@@ -138,7 +185,7 @@ export function buildView(
   const dealsFor = (i: Item) => {
     const found = dealsForText(i.text);
     const picked = pickedDeal(i);
-    return picked ? [picked, ...found.filter((d) => d !== picked)] : found;
+    return rankDeals(picked && !found.includes(picked) ? [picked, ...found] : found, storeOrder, picked);
   };
 
   const tagById = new Map(state.tags.map((t) => [t.id, t]));
@@ -200,7 +247,12 @@ export function buildView(
     for (const deal of dealsFor(item)) relatedTo.set(deal, [...(relatedTo.get(deal) ?? []), item.text]);
   }
   const openTexts = new Set(allOpen.map((i) => i.text.toLowerCase()));
-  const usuallyBought = new Set(Object.values(state.purchases).flatMap((p) => dealsForText(p.text)));
+  // How often the list has added the thing each offer is on: what "Ni brukar köpa" is ordered by.
+  const addedTimes = new Map<Deal, number>();
+  for (const p of Object.values(state.purchases)) {
+    for (const deal of dealsForText(p.text)) addedTimes.set(deal, Math.max(addedTimes.get(deal) ?? 0, p.count));
+  }
+  const usuallyBought = new Set(addedTimes.keys());
   const rowOf = new Map<Deal, DealRow>();
   const rows: DealRow[] = deals.map((deal) => {
     const product = matcher.product(matcher.match(deal.title)?.key ?? "");
@@ -216,10 +268,23 @@ export function buildView(
     return row;
   });
   const relevant = rows.filter((r) => r.relevant);
-  const usual = relevant.filter((r) => r.related.length === 0);
+  const usual = relevant
+    .filter((r) => r.related.length === 0)
+    .sort(
+      (a, b) =>
+        (addedTimes.get(b.deal) ?? 0) - (addedTimes.get(a.deal) ?? 0) ||
+        a.deal.title.localeCompare(b.deal.title, "sv") ||
+        storeOrder.indexOf(a.deal.storeId) - storeOrder.indexOf(b.deal.storeId),
+    );
+  // The items in the order the list shows them: what is needed now first, then by department.
+  const departmentOrder = new Map(DEPARTMENTS.map((d, i) => [d.id, i]));
+  const asListed = allOpen
+    .map((item, i) => ({ item, i, at: departmentOrder.get(place(item, state.learned, matcher).cat) ?? 0 }))
+    .sort((a, b) => Number(b.item.prio === 1) - Number(a.item.prio === 1) || a.at - b.at || a.i - b.i)
+    .map((x) => x.item);
   const forYou: ForYouGroup[] = [
-    ...allOpen.map((item) => ({ title: item.text, rows: dealsFor(item).map((d) => rowOf.get(d)!) })),
-    { title: "Ni brukar köpa", rows: usual },
+    ...asListed.map((item) => ({ title: item.text, rows: dealsFor(item).map((d) => rowOf.get(d)!), limit: ITEM_OFFERS_SHOWN })),
+    { title: "Ni brukar köpa", rows: usual, limit: USUAL_OFFERS_SHOWN },
   ].filter((g) => g.rows.length > 0);
 
   return {
@@ -320,6 +385,8 @@ export interface DealGroup {
   /** The department's colour; absent for groups that are not a department. */
   dot?: string;
   rows: DealRow[];
+  /** Show this many before "show all". Absent where every row is shown. */
+  limit?: number;
 }
 
 export interface DealExplorer {
@@ -359,7 +426,8 @@ export function exploreDeals(
   const effective: DealScope = scope === "for-you" && (q || !forYou) ? "all" : scope;
   const groups: DealGroup[] =
     effective === "for-you"
-      ? (forYou ?? []).map((g) => ({ title: g.title, rows: [...g.rows].sort(byTitle) }))
+      ? // These come ranked, best first, and say how many to show at once.
+        (forYou ?? []).map((g) => ({ title: g.title, rows: [...g.rows], limit: g.limit }))
       : effective === "all"
         ? DEPARTMENTS.map((d) => group(d.id))
         : [group(effective)];

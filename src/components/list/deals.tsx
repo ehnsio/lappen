@@ -323,6 +323,8 @@ export function DealExplorer({ source, wide }: { source: DealSource; wide: boole
   const explorer = exploreDeals(all, scope, query, forYou);
   const [openKey, setOpenKey] = useState<string | null>(null);
   const open = openKey ? all.find((r) => rowKey(r) === openKey) : undefined;
+  /** Groups whose every offer is shown, not only the best few. */
+  const [unfolded, setUnfolded] = useState<ReadonlySet<string>>(new Set());
   // A search looks through everything, so "for you" gives way to "all" while typing.
   const shownScope: DealScope = scope === "for-you" && (query.trim() || !forYou) ? "all" : scope;
   const panel = wide
@@ -405,6 +407,8 @@ export function DealExplorer({ source, wide }: { source: DealSource; wide: boole
               <div className={wide ? "columns-[330px] gap-1.5 [column-rule:1px_solid_#F0F0EC]" : ""}>
                 {explorer.groups.map((g) => {
                   const name = g.title;
+                  const folded = g.limit !== undefined && g.rows.length > g.limit && !unfolded.has(name);
+                  const rows = folded ? g.rows.slice(0, g.limit) : g.rows;
                   return (
                     <section key={name} aria-label={name} className={wide ? "px-1 pt-1 pb-2" : ""}>
                       {(
@@ -421,7 +425,7 @@ export function DealExplorer({ source, wide }: { source: DealSource; wide: boole
                         </div>
                       )}
                       <ul aria-label={name}>
-                        {g.rows.map((row) => (
+                        {rows.map((row) => (
                           <DealItem
                             key={rowKey(row)}
                             row={row}
@@ -431,6 +435,15 @@ export function DealExplorer({ source, wide }: { source: DealSource; wide: boole
                           />
                         ))}
                       </ul>
+                      {folded && (
+                        <button
+                          onClick={() => setUnfolded(new Set([...unfolded, name]))}
+                          aria-label={`Visa alla ${g.rows.length} kampanjer på ${name}`}
+                          className={`w-full text-left font-semibold text-accent-ink ${wide ? "px-2 py-1.5 text-xs" : "h-11 px-3.5 text-[13px]"}`}
+                        >
+                          Visa alla {g.rows.length}
+                        </button>
+                      )}
                     </section>
                   );
                 })}

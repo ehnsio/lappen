@@ -259,6 +259,39 @@ test("a tip says that stores can be chosen, until the picker has been opened", a
   await expect(tip).toBeHidden();
 });
 
+test("an item's offers come best first, three at a time", async ({ page }) => {
+  const coffee = (storeId: string, title: string, perKilo: number) => ({
+    ...deal(storeId === "willys" ? "Willys" : "Hemköp", "kaffe", title, `${perKilo / 2} kr/st`),
+    storeId,
+    comparePrice: `${perKilo} kr/kg`,
+  });
+  const offers = [
+    coffee("willys", "Kaffe dyrast", 150),
+    coffee("willys", "Kaffe tredje", 110),
+    coffee("hemkop", "Kaffe billigast", 80),
+    coffee("willys", "Kaffe fjärde", 130),
+    coffee("hemkop", "Kaffe näst", 95),
+  ];
+  await page.addInitScript(() => (localStorage.setItem("lappen:intro", "1"), localStorage.setItem("lappen:name", "Testare")));
+  await page.route("**/api/deals?*", (route) => route.fulfill({ json: { deals: offers } }));
+  await page.goto(`/l/${await newList(page.request)}`);
+  await add(page, "Kaffe");
+
+  // The row shows the best offer, wherever it is, and says how many more there are.
+  await expect(row(page, "Kaffe")).toContainText("Hemköp 40 kr/st");
+  await expect(row(page, "Kaffe")).toContainText("+4");
+
+  await openDeals(page);
+  const group = page.getByRole("region", { name: "Kaffe", exact: true });
+  const shown = group.getByRole("button", { name: /^Visa Kaffe / });
+  await expect(shown).toHaveText([/Kaffe billigast/, /Kaffe näst/, /Kaffe tredje/]);
+  // The numbers still count every offer.
+  await expect(page.getByRole("group", { name: "Visa" }).getByRole("button", { name: /^För er 5/ })).toBeVisible();
+
+  await group.getByRole("button", { name: "Visa alla 5 kampanjer på Kaffe" }).click();
+  await expect(shown).toHaveText([/Kaffe billigast/, /Kaffe näst/, /Kaffe tredje/, /Kaffe fjärde/, /Kaffe dyrast/]);
+});
+
 test("with no chain chosen there are no deals", async ({ page }) => {
   await openList(page);
   await add(page, "Kaffe");
