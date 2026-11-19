@@ -84,9 +84,9 @@ function load(): Promise<Sdk | null> {
   return (sdk ??= import("@amplitude/analytics-browser")
     .then(async (amplitude) => {
       await amplitude.init(KEY!, undefined, {
-        // The project is in Amplitude's US region. A key is only known in its own region:
+        // The project is in Amplitude's EU region. A key is only known in its own region:
         // sent to the other one, every event is refused as "Invalid API key".
-        serverZone: process.env.NEXT_PUBLIC_AMPLITUDE_ZONE === "EU" ? "EU" : "US",
+        serverZone: process.env.NEXT_PUBLIC_AMPLITUDE_ZONE === "US" ? "US" : "EU",
         // Only the events below. Autocapture would send page addresses, and with them list links.
         autocapture: false,
         // Autocapture cannot be switched on from Amplitude's settings either.
