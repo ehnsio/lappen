@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { CHAIN_STORES, type Deal, type StoreRef } from "@/core/types";
 import { exploreDeals, type DealRow, type DealScope, type ForYouGroup } from "@/core/view";
+import { track } from "@/store/track";
 import { CheckIcon, PlusIcon, SearchIcon } from "../icons";
 import { Sheet } from "./Sheet";
 import { StoreChips } from "./stores";
@@ -224,7 +225,10 @@ function DealItem({
       }
     >
       <button
-        onClick={() => onOpen(row)}
+        onClick={() => {
+          track("view_opened", { view: "offer" });
+          onOpen(row);
+        }}
         aria-label={`Visa ${deal.title}, ${whereIs(deal, source.stores)} ${deal.offer}`}
         className={`flex min-w-0 flex-1 items-center text-left ${compact ? "gap-2.5" : "gap-3"}`}
       >
@@ -338,7 +342,11 @@ export function DealExplorer({ source, wide }: { source: DealSource; wide: boole
             id="deal-search"
             type="search"
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(e) => {
+              // That a search was begun; never what was searched for.
+              if (!query && e.target.value) track("offers_searched");
+              setQuery(e.target.value);
+            }}
             placeholder="Sök, t.ex. kaffe eller Zoégas"
             autoComplete="off"
             // A search for part of a word must not be "corrected" into another word.
@@ -371,7 +379,10 @@ export function DealExplorer({ source, wide }: { source: DealSource; wide: boole
               return (
                 <button
                   key={c.scope}
-                  onClick={() => setScope(c.scope)}
+                  onClick={() => {
+                    setScope(c.scope);
+                    track("offers_scope", { scope: c.scope });
+                  }}
                   aria-pressed={on}
                   className={`flex flex-none items-center gap-[5px] rounded-full border font-semibold ${
                     wide ? "h-7 px-2.5 text-[13px]" : "h-8 px-3 text-[13px]"

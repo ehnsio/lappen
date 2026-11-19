@@ -1,6 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import { track } from "./track";
 
 /** Things only this device knows: which lists it has opened. */
 export interface KnownList {
@@ -193,10 +194,14 @@ export function dismissHint(id: HintId) {
   const raw = readHints();
   if (raw === NO_HINTS || raw.split(",").includes(id)) return;
   writeHints(raw ? `${raw},${id}` : id);
+  track("hint_dismissed", { hint: id });
 }
 
 /** Skip every tip, also the ones not shown yet. */
-export const skipHints = () => writeHints(NO_HINTS);
+export const skipHints = () => {
+  writeHints(NO_HINTS);
+  track("hints_skipped");
+};
 
 const INTRO_KEY = "lappen:intro";
 

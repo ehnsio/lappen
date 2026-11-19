@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { CHAIN_STORES, MAX_STORES, type StoreInfo, type StoreRef } from "@/core/types";
 import { dismissHint, useOpenHints } from "@/store/device";
+import { track } from "@/store/track";
 import { CheckIcon, PlusIcon, SearchIcon } from "../icons";
 import { Hint } from "./Hint";
 import { Sheet } from "./Sheet";
@@ -64,12 +65,17 @@ const group = "overflow-hidden rounded-[14px] border border-[#E9E9E4]";
  * and single stores found by name or by being near.
  */
 export function StorePicker({ choice, center, onClose }: { choice: StoreChoice; center: boolean; onClose(): void }) {
-  const { stores, setStore } = choice;
+  const { stores } = choice;
+  const setStore = (store: StoreRef, on: boolean) => {
+    track("store_changed", { chain: store.chain, on });
+    choice.setStore(store, on);
+  };
   const [query, setQuery] = useState("");
   const [found, setFound] = useState<StoreInfo[] | null>(null);
   /** What the list below the field is showing, or why it is not. */
   const [state, setState] = useState<"idle" | "searching" | "locating" | "near" | "no-position" | "failed">("idle");
   const asked = useRef(0);
+  const counted = useRef(false);
   const chosen = new Set(stores.map((s) => s.id));
   const full = stores.length >= MAX_STORES;
   const wholeChains = CHAIN_STORES.filter((s) => !chosen.has(s.id));
@@ -84,6 +90,9 @@ export function StorePicker({ choice, center, onClose }: { choice: StoreChoice; 
       if (mine !== asked.current) return;
       setFound(data.stores);
       setState(done);
+      // A search by name asks again for every pause in the typing: the first answer is the one counted.
+      if (done === "near" || !counted.current) track("stores_searched", { by: done === "near" ? "near" : "text", found: data.stores.length });
+      if (done === "idle") counted.current = true;
     } catch {
       if (mine === asked.current) setState("failed");
     }
@@ -249,6 +258,7 @@ export function StoreChips({ choice, compact }: { choice: StoreChoice; compact: 
   const tip = useOpenHints().has("stores");
   const pick = () => {
     dismissHint("stores");
+    track("view_opened", { view: "stores" });
     setOpen(true);
   };
   const size = compact ? "h-[26px] px-[9px] text-xs" : "h-[34px] px-3 text-[13px]";

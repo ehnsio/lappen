@@ -5,6 +5,7 @@ import { useRef, useState, type ReactNode } from "react";
 import { shoppingDay } from "@/core/text";
 import { askForChooser, forgetList, setDeviceName } from "@/store/device";
 import { listStore } from "@/store/list-store";
+import { track } from "@/store/track";
 import { DotsIcon } from "../icons";
 import { IntroBody } from "./Intro";
 import { markAllLabel } from "./parts";
@@ -97,6 +98,7 @@ function ShareBody({ onClose }: { onClose(): void }) {
     try {
       await navigator.clipboard.writeText(url);
       setCopied(true);
+      track("list_shared", { via: "copy" });
     } catch {
       // Clipboard blocked: the link is selectable in the field.
     }
@@ -117,7 +119,15 @@ function ShareBody({ onClose }: { onClose(): void }) {
       />
       <div className="flex flex-col gap-2.5">
         {canShare && (
-          <button onClick={() => navigator.share({ title: "Lappen", url }).catch(() => {})} className={primary}>
+          <button
+            onClick={() =>
+              navigator
+                .share({ title: "Lappen", url })
+                .then(() => track("list_shared", { via: "send" }))
+                .catch(() => {})
+            }
+            className={primary}
+          >
             Skicka länken…
           </button>
         )}
@@ -137,7 +147,8 @@ function DeleteBody({ list, onClose }: { list: ListController; onClose(): void }
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
 
-  const leave = () => {
+  const leave = (forEveryone: boolean) => {
+    track("list_left", { for_everyone: forEveryone });
     listStore(list.slug).forget();
     forgetList(list.slug);
     askForChooser();
@@ -146,7 +157,7 @@ function DeleteBody({ list, onClose }: { list: ListController; onClose(): void }
   const deleteForAll = async () => {
     setBusy(true);
     setError(false);
-    if (await listStore(list.slug).deleteForEveryone()) leave();
+    if (await listStore(list.slug).deleteForEveryone()) leave(true);
     else {
       setError(true);
       setBusy(false);
@@ -169,7 +180,7 @@ function DeleteBody({ list, onClose }: { list: ListController; onClose(): void }
         </p>
       )}
       <div className="flex flex-col gap-2.5">
-        <button onClick={leave} disabled={busy} className={secondary}>
+        <button onClick={() => leave(false)} disabled={busy} className={secondary}>
           Ta bort härifrån
         </button>
         <button
@@ -280,6 +291,7 @@ export function ListDialog({
           inputRef={input}
           save={(name) => {
             setDeviceName(name);
+            track("name_set");
             onClose();
           }}
         />
