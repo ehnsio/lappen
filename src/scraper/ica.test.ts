@@ -74,10 +74,22 @@ describe("parseIcaOffers", () => {
       offers: { weeklyOffers: [{ id: "1", details: { name: "Smör", mechanicInfo: "39 kr/st" }, validTo: "2026-11-22T00:00:00", picture }] },
     });
     expect(parseIcaOffers(doc({ baseUrl: "https://evil.example", fileName: "abc" }), TODAY)[0].image).toBeNull();
+    expect(parseIcaOffers(doc({ baseUrl: "https://assets.icanet.se.evil.example", fileName: "abc" }), TODAY)[0].image).toBeNull();
     expect(parseIcaOffers(doc({ baseUrl: "https://assets.icanet.se", fileName: "../x" }), TODAY)[0].image).toBeNull();
+    expect(parseIcaOffers(doc({ fileName: "abc" }), TODAY)[0].image).toBeNull();
     expect(parseIcaOffers(doc({ baseUrl: "https://assets.icanet.se", fileName: "abc" }), TODAY)[0].image).toBe(
       "https://assets.icanet.se/c_lpad,q_auto,f_auto,w_200,h_200/abc",
     );
+  });
+
+  it("has a picture for every offer, however the store's page addresses it", () => {
+    // The page gives the server's name alone for a few offers; for the rest a slash follows, or
+    // instructions for laying several products' pictures over each other.
+    const plain = "https://assets.icanet.se/c_lpad,q_auto,f_auto,w_200,h_200/";
+    expect(ica().filter((o) => !o.image)).toEqual([]);
+    expect(named("Smör").image).toBe(`${plain}t07goo7z62vxt6jl4z7h`);
+    expect(named("Läsk").image).toBe(`${plain}rlr2cmf5yk3vbbfkcfra`);
+    expect(named("Familjefavoriter").image).toBe(`${plain}kc2fmupcsgkq4hiiuunv`);
   });
 
   it("fails loudly when the page has another shape", () => {

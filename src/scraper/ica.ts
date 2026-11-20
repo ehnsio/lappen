@@ -112,10 +112,17 @@ interface RawOffer {
   traits?: unknown;
 }
 
+/**
+ * Only from ICA's own image server, and only a plain file name. For most offers the address
+ * goes on after the server's name: a stray slash, or instructions for laying the pictures of
+ * several products in the offer over each other. None of that is used: the offer's own
+ * picture is shown alone, at the size the list wants.
+ */
 function picture(p: RawOffer["picture"]): string | null {
   const file = text(p?.fileName);
-  // Only from ICA's own image server, and only a plain file name.
-  if (!file || !/^[\w-]+$/.test(file) || p?.baseUrl !== `https://${IMAGE_HOST}`) return null;
+  const base = typeof p?.baseUrl === "string" ? p.baseUrl : "";
+  const ours = base === `https://${IMAGE_HOST}` || base.startsWith(`https://${IMAGE_HOST}/`);
+  if (!file || !/^[\w-]+$/.test(file) || !ours) return null;
   return `https://${IMAGE_HOST}/c_lpad,q_auto,f_auto,w_200,h_200/${file}`;
 }
 
