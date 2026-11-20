@@ -540,6 +540,20 @@ describe("deals", () => {
       expect(v.dearer.map((d) => d.title)).toEqual(["Kvarg vanilj", "Kesella kvarg"]);
     });
 
+    it("is what the row says while no offer beats it", () => {
+      // An offer is cheaper this week: the row is about the offer.
+      expect(row(priced).holds).toBe(false);
+      // Nothing is cheaper: the household's own price, and its store, is the best there is.
+      const low = applyOp(priced, { type: "setPrice", text: "Kvarg", price: { value: 20, unit: "kg", at: "", where: "Willys", storeId: "willys" } });
+      expect(row(low)).toMatchObject({ holds: true, price: { value: 20, where: "Willys", storeId: "willys" } });
+      // The offer that cannot be judged is still there, next to it.
+      expect(row(low).deals.map((d) => d.title)).toEqual(["Kvarg i lösvikt"]);
+      // Without a price there is nothing to hold.
+      expect(row(list).holds).toBe(false);
+      // The folded offers say what they were measured against.
+      expect(buildView(low, NO_FILTERS, matcher, offers).deals.forYou[0]).toMatchObject({ title: "Kvarg", price: { value: 20, where: "Willys" } });
+    });
+
     it("counts an item as on offer only while something beats the price", () => {
       expect(buildView(priced, NO_FILTERS, matcher, offers).dealCount).toBe(1);
       const cheap = applyOp(priced, { type: "setPrice", text: "Kvarg", price: { value: 20, unit: "kg", at: "" } });

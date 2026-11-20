@@ -73,6 +73,8 @@ export interface Events {
   /** "Vårt pris" was noted for an item: typed, or picked from what a store's search found. */
   price_set: { via: "typed" | "store"; unit: "kg" | "l" | "st" | "other"; changed: boolean };
   price_removed: object;
+  /** A store's own search was opened in the browser, to read a price that cannot be fetched. */
+  store_search_opened: { chain: "ICA" | "Coop" };
   /** Shelf prices were asked for: in how many stores, and how many products came back. Never what was searched for. */
   prices_searched: { stores: number; found: number; failed: boolean };
   stores_searched: { by: "text" | "near"; found: number };

@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { cleanKnownPrice, cleanQuery, comparePriceOf, formatUnitPrice, isDearer, packSize, parsePrice, versusKnown } from "./price";
+import {
+  cleanKnownPrice,
+  cleanQuery,
+  comparePriceOf,
+  formatUnitPrice,
+  isDearer,
+  packSize,
+  parsePrice,
+  storeSearchUrl,
+  versusKnown,
+} from "./price";
 
 describe("comparePriceOf", () => {
   it("reads what a kilo or a litre costs, from the lower end of a range", () => {
@@ -86,6 +96,16 @@ describe("a known price", () => {
       what: "x".repeat(120),
     });
     expect(cleanKnownPrice({ value: 5, unit: "tvätt", at: "" })).toEqual({ value: 5, unit: "tvätt", at: "" });
+    // The store it is in: its name, and its id when it is a store a list can follow.
+    expect(cleanKnownPrice({ value: 5, unit: "kg", at: "", where: "ICA Kvantum Kungsholmen", storeId: "ica-1004599" })).toEqual({
+      value: 5,
+      unit: "kg",
+      at: "",
+      where: "ICA Kvantum Kungsholmen",
+      storeId: "ica-1004599",
+    });
+    expect(cleanKnownPrice({ value: 5, unit: "kg", at: "", where: "Willys", storeId: "../etc" })).toEqual({ value: 5, unit: "kg", at: "", where: "Willys" });
+    expect(cleanKnownPrice({ value: 5, unit: "kg", at: "", storeId: "willys" })).toEqual({ value: 5, unit: "kg", at: "" });
     for (const bad of [null, {}, { value: "28", unit: "kg" }, { value: 0, unit: "kg" }, { value: 28, unit: "kr/kg" }, { value: 1e9, unit: "kg" }, { value: NaN, unit: "kg" }]) {
       expect(cleanKnownPrice(bad)).toBeNull();
     }
@@ -109,6 +129,21 @@ describe("a known price", () => {
     expect(isDearer({ comparePrice: "27,79 kr/kg" }, known)).toBe(false);
     expect(isDearer({ comparePrice: "33,80 kr/l" }, known)).toBe(false);
     expect(isDearer({ comparePrice: "48 kr/kg" }, undefined)).toBe(false);
+  });
+});
+
+describe("a store's own search on the web", () => {
+  it("is where the price is read for stores that do not answer here", () => {
+    expect(storeSearchUrl({ id: "ica-1004229", chain: "ICA" }, "Kvarg naturell")).toBe(
+      "https://handlaprivatkund.ica.se/stores/1004229/search?q=Kvarg%20naturell",
+    );
+    expect(storeSearchUrl({ id: "coop-236410", chain: "Coop" }, "crème fraiche")).toBe("https://www.coop.se/handla/sok/?q=cr%C3%A8me%20fraiche");
+  });
+
+  it("is nothing for a store with no shop to search, or nothing to search for", () => {
+    expect(storeSearchUrl({ id: "lidl", chain: "Lidl" }, "kvarg")).toBeNull();
+    expect(storeSearchUrl({ id: "willys-hemma", chain: "Willys Hemma" }, "kvarg")).toBeNull();
+    expect(storeSearchUrl({ id: "ica-1004229", chain: "ICA" }, "  ")).toBeNull();
   });
 });
 

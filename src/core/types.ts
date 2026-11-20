@@ -138,8 +138,10 @@ export interface KnownPrice {
   unit: string;
   /** ISO timestamp of when it was noted, since shelf prices drift. */
   at: string;
-  /** Where that price is: "Willys". */
+  /** Where that price is: "Willys", "ICA Kvantum Kungsholmen". */
   where?: string;
+  /** That store's id, when it is one of the stores a list can follow: tells an offer in the same store from one elsewhere. */
+  storeId?: string;
   /** Which product, when it was picked from a store's own search: "Naturell Kvarg 0,3%, Eldorado, 500g". */
   what?: string;
 }

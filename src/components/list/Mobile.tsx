@@ -7,7 +7,7 @@ import { askForChooser, dismissHint, useOpenHints, useShowUnitPrice } from "@/st
 import { PRIORITIES, tagStyle } from "@/core/types";
 import { track } from "@/store/track";
 import { CheckIcon, ChecklistIcon, ChevronDownIcon, FilterIcon, NowBadge, PencilIcon, PlusIcon, TrashIcon } from "../icons";
-import { DealBadge, DealExplorer, DealImage, dealSource, TagIcon } from "./deals";
+import { DealBadge, DealCount, DealExplorer, DealImage, dealSource, TagIcon } from "./deals";
 import { Hint } from "./Hint";
 import { ListMenu, type DialogKind } from "./dialogs";
 import {
@@ -21,6 +21,7 @@ import {
   summary,
   UndoBar,
 } from "./parts";
+import { KnownPriceBadge } from "./prices";
 import { Sheet } from "./Sheet";
 import { Switch } from "./Switch";
 import { TagDots, TagForm, tagMeta } from "./tags";
@@ -153,7 +154,15 @@ function SwipeRow({
                 {boughtLabel(item.bought, list.myName)}
               </span>
             )}
-            {!done && <DealBadge deals={view.deals} stores={list.stores} unitPrice={unitPrice || !!view.price} />}
+            {/* Where the thing is cheapest this week: an offer, or the household's own price when none beats it. */}
+            {!done && view.price && view.holds ? (
+              <>
+                <KnownPriceBadge price={view.price} />
+                <DealCount deals={view.deals} stores={list.stores} />
+              </>
+            ) : (
+              !done && <DealBadge deals={view.deals} stores={list.stores} unitPrice={unitPrice || !!view.price} />
+            )}
             {view.tags.length > 0 && !done && <TagDots tags={view.tags} />}
             {placement.unsure && !done && (
               <span className="font-semibold whitespace-nowrap text-accent">Välj avdelning</span>

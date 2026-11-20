@@ -1,12 +1,12 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { cleanQuery, comparePriceOf, formatUnitPrice, kronor, parsePrice } from "@/core/price";
-import { PRICE_SEARCH, type ShelfProduct } from "@/core/types";
+import { cleanQuery, comparePriceOf, formatUnitPrice, kronor, parsePrice, storeSearchUrl } from "@/core/price";
+import { PRICE_SEARCH, type KnownPrice, type ShelfProduct } from "@/core/types";
 import type { ItemView } from "@/core/view";
 import { track } from "@/store/track";
 import { SearchIcon } from "../icons";
-import { DealImage, shortDate } from "./deals";
+import { DealImage, shortDate, shortStoreName } from "./deals";
 import { Sheet } from "./Sheet";
 import type { ListController } from "./use-list";
 
@@ -19,6 +19,22 @@ interface Lookup {
   status: "loading" | "done" | "failed";
   /** What the stores answered, cheapest first. */
   products: ShelfProduct[];
+}
+
+/**
+ * What the household usually pays, on the item's row. It is said when no offer beats it,
+ * so the row always tells where the thing is cheapest this week: an offer, or the usual place.
+ */
+export function KnownPriceBadge({ price }: { price: KnownPrice }) {
+  return (
+    <span
+      title={`Vårt pris: ${[price.where, price.what].filter(Boolean).join(", ") || formatUnitPrice(price)}`}
+      className="inline-flex h-[19px] items-center gap-[3px] rounded-md bg-[#ECECE7] px-1.5 font-semibold whitespace-nowrap text-ink-2"
+    >
+      <span className="sr-only">Vårt pris: </span>
+      <strong>{price.where ? shortStoreName(price.where) : "Vårt pris"}</strong> {formatUnitPrice(price)}
+    </span>
+  );
 }
 
 /** "Willys och Hemköp". */
@@ -160,6 +176,8 @@ export function KnownPriceEditor({
   // The unit the item's offers are priced in is the likeliest one for the household's own price.
   const offerUnit = comparePriceOf(view.deals[0] ?? view.dearer[0] ?? {})?.unit;
   const [unit, setUnit] = useState<string>(UNITS.find((u) => u === offerUnit) ?? "kg");
+  /** The store a typed price is in: one of the list's, or none said. */
+  const [storeId, setStoreId] = useState<string | null>(null);
   const [lookup, setLookup] = useState<Lookup | null>(null);
   /** The search whose answer is wanted: an earlier one that answers late is dropped. */
   const latest = useRef("");
@@ -167,6 +185,11 @@ export function KnownPriceEditor({
 
   const searchable = list.stores.filter((s) => s.id in PRICE_SEARCH);
   const others = list.stores.filter((s) => !(s.id in PRICE_SEARCH));
+  // Stores that answer a person but not Lappen: their own search is one tap away, and the price is typed.
+  const outside = others.flatMap((s) => {
+    const url = storeSearchUrl(s, item.text);
+    return url ? [{ store: s, url }] : [];
+  });
 
   const search = async (raw: string) => {
     const query = cleanQuery(raw);
@@ -210,6 +233,9 @@ export function KnownPriceEditor({
   const startTyping = () => {
     setTyped(price ? kronor(price.value) : "");
     if (price && UNITS.some((u) => u === price.unit)) setUnit(price.unit);
+    // The store the price is in now; with one store on the list, that one.
+    const known = list.stores.find((s) => s.id === price?.storeId) ?? (list.stores.length === 1 ? list.stores[0] : null);
+    setStoreId(known?.id ?? null);
     setTyping(true);
     // The field is on screen after this render.
     setTimeout(() => field.current?.focus(), 0);
@@ -229,7 +255,8 @@ export function KnownPriceEditor({
           onSubmit={(e) => {
             e.preventDefault();
             if (!value) return;
-            list.setPrice(item.text, { value, unit }, "typed");
+            const store = list.stores.find((s) => s.id === storeId);
+            list.setPrice(item.text, { value, unit, ...(store ? { where: store.name, storeId: store.id } : {}) }, "typed");
             setTyping(false);
           }}
         >
@@ -266,6 +293,29 @@ export function KnownPriceEditor({
               ))}
             </div>
           </div>
+          {list.stores.length > 0 && (
+            <div role="radiogroup" aria-label="Butik" className="flex flex-wrap items-center gap-1.5">
+              <span className={`mr-0.5 text-muted ${small}`}>I vilken butik?</span>
+              {list.stores.map((s) => {
+                const on = storeId === s.id;
+                return (
+                  <button
+                    key={s.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={on}
+                    // A second tap takes the store away again: the price can be without one.
+                    onClick={() => setStoreId(on ? null : s.id)}
+                    className={`rounded-full border font-semibold ${compact ? "h-7 px-2.5 text-xs" : "h-[34px] px-3 text-[13px]"} ${
+                      on ? "border-ink bg-ink text-white" : "border-[#E2E2DC] bg-paper"
+                    }`}
+                  >
+                    {shortStoreName(s.name)}
+                  </button>
+                );
+              })}
+            </div>
+          )}
           <div className="flex gap-2">
             <button type="button" onClick={() => setTyping(false)} className={`${button} flex-none`}>
               Avbryt
@@ -314,6 +364,26 @@ export function KnownPriceEditor({
           ? "Kampanjer som inte är billigare än så visas inte för varan."
           : "Vad ni brukar betala, till exempel för storpack. Kampanjer som inte är billigare visas då inte för varan."}
       </span>
+      {outside.length > 0 && (
+        <p className={`text-muted ${small}`}>
+          {searchable.length > 0 ? "Andra butiker svarar inte här. " : "Era butiker svarar inte här. "}
+          Se priset i butikens egen sökning och skriv in det:{" "}
+          {outside.map(({ store, url }, i) => (
+            <span key={store.id}>
+              {i > 0 && ", "}
+              <a
+                href={url}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => track("store_search_opened", { chain: store.chain === "Coop" ? "Coop" : "ICA" })}
+                className="font-semibold text-accent-ink underline underline-offset-2"
+              >
+                {shortStoreName(store.name)}
+              </a>
+            </span>
+          ))}
+        </p>
+      )}
       {lookup && (
         <PriceLookup
           lookup={lookup}
@@ -329,6 +399,7 @@ export function KnownPriceEditor({
                 value: p.comparePrice.value,
                 unit: p.comparePrice.unit,
                 where: PRICE_SEARCH[p.storeId] ?? p.storeId,
+                storeId: p.storeId,
                 what: [p.title, p.brand, p.volume].filter(Boolean).join(", "),
               },
               "store",

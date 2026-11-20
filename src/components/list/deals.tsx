@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { comparePriceOf, formatUnitPrice, kronor } from "@/core/price";
-import { CHAIN_STORES, type Deal, type StoreRef } from "@/core/types";
+import { CHAIN_STORES, type Deal, type KnownPrice, type StoreRef } from "@/core/types";
 import { exploreDeals, type DealRow, type DealScope, type ForYouGroup } from "@/core/view";
 import { setShowUnitPrice, useShowUnitPrice } from "@/store/device";
 import { track } from "@/store/track";
@@ -103,6 +103,24 @@ export function DealBadge({ deals, stores, unitPrice = false }: { deals: Deal[];
       <span className="sr-only">Kampanj: </span>
       <strong>{whereIs(first, stores, true)}</strong> {(unitPrice && unitPriceText(first)) || first.offer}
       {more.length > 0 && <span className="font-bold opacity-75"> +{more.length}</span>}
+    </span>
+  );
+}
+
+/**
+ * On a row that says the household's own price: that there are offers on the item too,
+ * which could not be set against that price, and how many.
+ */
+export function DealCount({ deals, stores }: { deals: Deal[]; stores: readonly StoreRef[] }) {
+  if (deals.length === 0) return null;
+  return (
+    <span
+      title={`Kampanj: ${deals.map((d) => `${whereIs(d, stores)} ${d.offer}`).join(" · ")}`}
+      className="inline-flex h-[19px] items-center gap-[3px] rounded-md bg-[#FFF1D9] px-1.5 font-bold whitespace-nowrap text-deal-ink"
+    >
+      <TagIcon size={10} />
+      <span className="sr-only">Kampanjer: </span>
+      {deals.length}
     </span>
   );
 }
@@ -320,16 +338,28 @@ function DealItem({
 const rowKey = (r: DealRow) => `${r.deal.storeId}|${r.deal.title}|${r.deal.brand}|${r.deal.offer}`;
 
 /** The line that stands in for offers costing no less than the household usually pays, until asked for. */
-function DearerFold({ count, compact, onShow }: { count: number; compact: boolean; onShow(): void }) {
+function DearerFold({
+  count,
+  price,
+  compact,
+  onShow,
+}: {
+  count: number;
+  /** What they were measured against: named, with its store, so the line says where the thing is cheaper. */
+  price: KnownPrice | null | undefined;
+  compact: boolean;
+  onShow(): void;
+}) {
+  const than = price ? `${price.where ? shortStoreName(price.where) : "ert pris"} ${formatUnitPrice(price)}` : "ert pris";
   return (
     <button
       onClick={() => {
         track("dearer_offers_shown");
         onShow();
       }}
-      className={`w-full text-left text-muted ${compact ? "px-2 py-1.5 text-xs" : "min-h-11 px-3.5 text-[13px]"}`}
+      className={`w-full text-left text-muted ${compact ? "px-2 py-1.5 text-xs" : "min-h-11 px-3.5 py-2 text-[13px]"}`}
     >
-      {count === 1 ? "1 kampanj är inte billigare än ert pris" : `${count} kampanjer är inte billigare än ert pris`}
+      {count === 1 ? "1 kampanj är" : `${count} kampanjer är`} inte billigare än {than}
       <span className="font-semibold text-accent-ink"> · Visa</span>
     </button>
   );
@@ -343,12 +373,15 @@ function DearerFold({ count, compact, onShow }: { count: number; compact: boolea
 export function DealLines({
   rows,
   dearer,
+  price,
   source,
   compact,
   label,
 }: {
   rows: DealRow[];
   dearer: DealRow[];
+  /** What the household usually pays for the item. */
+  price: KnownPrice | null;
   source: DealSource;
   compact: boolean;
   /** Classes for the section heading, so it matches the editor's other headings. */
@@ -378,7 +411,9 @@ export function DealLines({
             ))}
           </ul>
         )}
-        {!unfolded && dearer.length > 0 && <DearerFold count={dearer.length} compact={compact} onShow={() => setUnfolded(true)} />}
+        {!unfolded && dearer.length > 0 && (
+          <DearerFold count={dearer.length} price={price} compact={compact} onShow={() => setUnfolded(true)} />
+        )}
       </div>
       {open && <DealDetail row={open} source={source} center={compact} onClose={() => setOpenKey(null)} />}
     </div>
@@ -538,7 +573,12 @@ export function DealExplorer({ source, wide }: { source: DealSource; wide: boole
                         </button>
                       )}
                       {dearer.length > 0 && !withDearer.has(name) && (
-                        <DearerFold count={dearer.length} compact={wide} onShow={() => setWithDearer(new Set([...withDearer, name]))} />
+                        <DearerFold
+                          count={dearer.length}
+                          price={g.price}
+                          compact={wide}
+                          onShow={() => setWithDearer(new Set([...withDearer, name]))}
+                        />
                       )}
                     </section>
                   );

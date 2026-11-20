@@ -292,6 +292,7 @@ export function ItemEditor({
       <DealLines
         rows={view.deals.flatMap((d) => list.view.deals.all.find((r) => r.deal === d) ?? [])}
         dearer={view.dearer.flatMap((d) => list.view.deals.all.find((r) => r.deal === d) ?? [])}
+        price={view.price}
         source={dealSource(list)}
         compact={compact}
         label={label}

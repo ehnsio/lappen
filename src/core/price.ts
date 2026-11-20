@@ -1,4 +1,4 @@
-import type { Deal, KnownPrice } from "./types";
+import { STORE_ID_PATTERN, type Deal, type KnownPrice, type StoreRef } from "./types";
 
 /** What something costs per kilo, litre or piece: the price that can be set against another pack size. */
 export interface UnitPrice {
@@ -90,6 +90,7 @@ export function cleanKnownPrice(price: unknown): KnownPrice | null {
   const where = text(p.where, 60);
   const what = text(p.what, 120);
   if (where) clean.where = where;
+  if (where && typeof p.storeId === "string" && STORE_ID_PATTERN.test(p.storeId)) clean.storeId = p.storeId;
   if (what) clean.what = what;
   return clean;
 }
@@ -119,4 +120,18 @@ export function isDearer(deal: Pick<Partial<Deal>, "comparePrice" | "offer" | "v
 export function cleanQuery(raw: string): string | null {
   const q = raw.toLowerCase().replace(/\s+/g, " ").trim();
   return q.length >= 2 && q.length <= 40 && /^[\p{L}\d %&,.'-]+$/u.test(q) ? q : null;
+}
+
+/**
+ * A store's own product search on the web, for the stores whose prices cannot be fetched
+ * here: the address is opened in the person's own browser, where they read the price and
+ * type it in. ICA's and Coop's shops answer a person; they do not answer Lappen. Null for
+ * a store with no shop to search.
+ */
+export function storeSearchUrl(store: Pick<StoreRef, "id" | "chain">, query: string): string | null {
+  const q = encodeURIComponent(query.trim());
+  if (!q) return null;
+  if (store.chain === "Coop") return `https://www.coop.se/handla/sok/?q=${q}`;
+  const ica = /^ica-(\d+)$/.exec(store.id);
+  return ica ? `https://handlaprivatkund.ica.se/stores/${ica[1]}/search?q=${q}` : null;
 }

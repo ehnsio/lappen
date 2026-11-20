@@ -40,6 +40,11 @@ export interface ItemView {
   /** What the household usually pays for the item, if it has said. */
   price: KnownPrice | null;
   /**
+   * The household's own price is the best there is for the item this week: no offer on it
+   * is cheaper. Then the row says that price, and where it is, instead of an offer.
+   */
+  holds: boolean;
+  /**
    * The offer the item's product was picked from, while it is still running in
    * one of the list's stores. Null once it is over, and for items typed by hand.
    */
@@ -71,6 +76,8 @@ export interface ForYouGroup {
   rows: DealRow[];
   /** Offers that are no cheaper than what the household usually pays for the item: shown only when asked for. */
   dearer: DealRow[];
+  /** What the household usually pays for the item: what the dearer ones were measured against. */
+  price: KnownPrice | null;
   /** How many of them to show before "show all": with several stores one item can have a dozen offers. */
   limit: number;
 }
@@ -237,6 +244,7 @@ export function buildView(
       deals: dealsFor(item),
       dearer: offersFor(item).dearer,
       price: offersFor(item).price,
+      holds: !!offersFor(item).price && !offersFor(item).shown.some((d) => (versusKnown(d, offersFor(item).price) ?? 0) < 0),
       pickedDeal: pickedDeal(item),
     }));
 
@@ -317,9 +325,10 @@ export function buildView(
       title: item.text,
       rows: offersFor(item).shown.map((d) => rowOf.get(d)!),
       dearer: offersFor(item).dearer.map((d) => rowOf.get(d)!),
+      price: offersFor(item).price,
       limit: ITEM_OFFERS_SHOWN,
     })),
-    { title: "Ni brukar köpa", rows: usual, dearer: [], limit: USUAL_OFFERS_SHOWN },
+    { title: "Ni brukar köpa", rows: usual, dearer: [], price: null, limit: USUAL_OFFERS_SHOWN },
   ].filter((g) => g.rows.length > 0 || g.dearer.length > 0);
 
   return {
@@ -424,6 +433,8 @@ export interface DealGroup {
   limit?: number;
   /** Offers that are no cheaper than what the household usually pays: shown only when asked for. */
   dearer?: DealRow[];
+  /** What the household usually pays for the thing the group is about. */
+  price?: KnownPrice | null;
 }
 
 export interface DealExplorer {
@@ -473,7 +484,7 @@ export function exploreDeals(
   const groups: DealGroup[] =
     effective === "for-you"
       ? // These come ranked, best first, and say how many to show at once.
-        (forYou ?? []).map((g) => ({ title: g.title, rows: [...g.rows], limit: g.limit, dearer: [...g.dearer] }))
+        (forYou ?? []).map((g) => ({ title: g.title, rows: [...g.rows], limit: g.limit, dearer: [...g.dearer], price: g.price }))
       : effective === "all"
         ? DEPARTMENTS.map((d) => group(d.id))
         : [group(effective)];

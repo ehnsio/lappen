@@ -87,16 +87,20 @@ test("a price of our own hides the offers that are no cheaper", async ({ page })
   await form.getByLabel("Pris").press("Enter");
   await expect(form).toBeVisible();
   await form.getByLabel("Pris").fill("27,80");
+  // The price is somewhere: one of the list's stores can be named.
+  await expect(form.getByRole("radiogroup", { name: "Butik" }).getByRole("radio")).toHaveText(["Willys", "Hemköp"]);
+  await form.getByRole("radio", { name: "Willys" }).click();
   await form.getByRole("button", { name: "Spara" }).click();
 
   const price = editor.getByRole("group", { name: "Vårt pris" });
   await expect(price).toContainText("27,80 kr/kg");
+  await expect(price).toContainText("Willys");
   // The dearer offer is one line; the cheaper one says by how much, and the one that cannot be judged stays.
   await expect(offers).toHaveCount(2);
   await expect(offers.first()).toContainText("Kvarg naturell");
   await expect(offers.first()).toContainText("25 kr/kg · 2,80 kr under ert pris");
   await expect(offers.last()).toContainText("Proteinkvarg");
-  await editor.getByRole("button", { name: "1 kampanj är inte billigare än ert pris · Visa" }).click();
+  await editor.getByRole("button", { name: "1 kampanj är inte billigare än Willys 27,80 kr/kg · Visa" }).click();
   await expect(offers).toHaveCount(3);
   await expect(offers.last()).toContainText("Kesella kvarg");
   await expect(offers.last()).toContainText("51,80 kr/kg · 24 kr över ert pris");
@@ -111,7 +115,7 @@ test("a price of our own hides the offers that are no cheaper", async ({ page })
   const group = page.getByRole("region", { name: "Kvarg", exact: true });
   await expect(group.getByRole("button", { name: /^Visa .+, (Willys|Hemköp) / })).toHaveText([/Kvarg naturell/, /Proteinkvarg/]);
   await expect(page.getByRole("group", { name: "Visa" }).getByRole("button", { name: /^För er 2/ })).toBeVisible();
-  await group.getByRole("button", { name: /inte billigare än ert pris/ }).click();
+  await group.getByRole("button", { name: /^1 kampanj är inte billigare än Willys 27,80 kr\/kg/ }).click();
   await expect(group.getByRole("button", { name: /^Visa .+, (Willys|Hemköp) / })).toHaveText([/Kvarg naturell/, /Proteinkvarg/, /Kesella kvarg/]);
   // Among all offers nothing is ever hidden.
   await page.getByRole("group", { name: "Visa" }).getByRole("button", { name: /^Alla 3/ }).click();
@@ -121,10 +125,27 @@ test("a price of our own hides the offers that are no cheaper", async ({ page })
   await expect(page.getByRole("dialog", { name: "Kampanj: Kesella kvarg" })).toContainText("Mot ert pris24 kr/kg över");
   await page.keyboard.press("Escape");
 
-  // The price belongs to the list: it is there after a reload, and can be taken away again.
+  // The price belongs to the list: it is there after a reload.
   await page.reload();
   editor = await openEditor(page, "Kvarg");
   await expect(editor.getByRole("group", { name: "Vårt pris" })).toContainText("27,80 kr/kg");
+
+  // A price that no offer beats is what the row says, with its store: that is where to buy it.
+  await editor.getByRole("button", { name: "Ändra själv" }).click();
+  const again = editor.getByRole("form", { name: "Vårt pris" });
+  await expect(again.getByLabel("Pris")).toHaveValue("27,80");
+  await expect(again.getByRole("radio", { name: "Willys" })).toHaveAttribute("aria-checked", "true");
+  await again.getByLabel("Pris").fill("20");
+  await again.getByRole("button", { name: "Spara" }).click();
+  await expect(editor.getByRole("button", { name: "2 kampanjer är inte billigare än Willys 20 kr/kg · Visa" })).toBeVisible();
+  await editor.getByRole("button", { name: "Klar" }).click();
+  await expect(row(page, "Kvarg")).toContainText("Vårt pris: Willys 20 kr/kg");
+  // The offer that cannot be compared is still counted, beside it.
+  await expect(row(page, "Kvarg")).toContainText("Kampanjer: 1");
+  await expect(row(page, "Kvarg")).not.toContainText("25 kr/kg");
+
+  // And it can be taken away again.
+  editor = await openEditor(page, "Kvarg");
   await editor.getByRole("group", { name: "Vårt pris" }).getByRole("button", { name: "Ta bort" }).click();
   await expect(editor.getByRole("group", { name: "Vårt pris" })).toBeHidden();
   await expect(editor.getByRole("list", { name: "Kampanjer på varan" }).getByRole("listitem")).toHaveCount(3);
@@ -205,14 +226,22 @@ test("where no store can be searched the price is typed", async ({ page }) => {
   const editor = await openEditor(page, "Kvarg");
   await expect(editor.getByRole("button", { name: "Ange själv" })).toBeVisible();
   await expect(editor.getByRole("button", { name: "Hämta från butik" })).toBeHidden();
+  // ICA's shop answers a person, not Lappen: its own search for the item is one tap away.
+  await expect(editor.getByRole("link", { name: "ICA Kungsholmen" })).toHaveAttribute(
+    "href",
+    "https://handlaprivatkund.ica.se/stores/1/search?q=Kvarg",
+  );
 
   // A price per litre, typed with a full stop.
   await editor.getByRole("button", { name: "Ange själv" }).click();
   const form = editor.getByRole("form", { name: "Vårt pris" });
   await form.getByLabel("Pris").fill("12.5");
   await form.getByRole("radio", { name: "/l" }).click();
+  // The list's only store is where the price is, unless said otherwise.
+  await expect(form.getByRole("radio", { name: "ICA Kungsholmen" })).toHaveAttribute("aria-checked", "true");
   await form.getByLabel("Pris").press("Enter");
   await expect(editor.getByRole("group", { name: "Vårt pris" })).toContainText("12,50 kr/l");
+  await expect(editor.getByRole("group", { name: "Vårt pris" })).toContainText("ICA Kvantum Kungsholmen");
   expect(searched).toBe(false);
 });
 
