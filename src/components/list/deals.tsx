@@ -1,12 +1,15 @@
 "use client";
 
 import { useState } from "react";
+import { comparePriceOf, formatUnitPrice, kronor } from "@/core/price";
 import { CHAIN_STORES, type Deal, type StoreRef } from "@/core/types";
 import { exploreDeals, type DealRow, type DealScope, type ForYouGroup } from "@/core/view";
+import { setShowUnitPrice, useShowUnitPrice } from "@/store/device";
 import { track } from "@/store/track";
 import { CheckIcon, PlusIcon, SearchIcon } from "../icons";
 import { Sheet } from "./Sheet";
 import { StoreChips } from "./stores";
+import { Switch } from "./Switch";
 import type { ListController } from "./use-list";
 
 /**
@@ -67,8 +70,28 @@ export function whereIs(deal: Deal, stores: readonly StoreRef[], short = false):
   return name ? (short ? shortStoreName(name) : name) : deal.chain;
 }
 
-/** The small "Willys 2 för 89 kr +1" marker on a row. `stores` are the ones the list follows. */
-export function DealBadge({ deals, stores }: { deals: Deal[]; stores: readonly StoreRef[] }) {
+/** What an offer costs per kilo or litre, as text: "48 kr/kg". Null when that cannot be said. */
+export const unitPriceText = (deal: Deal): string | null => {
+  const price = comparePriceOf(deal);
+  return price ? formatUnitPrice(price) : null;
+};
+
+/**
+ * How an offer stands against what the household usually pays: "3,90 kr under ert pris".
+ * Said next to the offer's own price per kilo or litre, which is what gives the kronor their unit.
+ */
+export function versusText(row: Pick<DealRow, "versus">): string | null {
+  if (row.versus === null) return null;
+  if (row.versus === 0) return "samma som ert pris";
+  return `${kronor(Math.abs(row.versus))} kr ${row.versus < 0 ? "under" : "över"} ert pris`;
+}
+
+/**
+ * The small "Willys 2 för 89 kr +1" marker on a row. `stores` are the ones the list follows.
+ * With `unitPrice` it says what the offer costs per kilo or litre instead, where that is known:
+ * for those who asked to see it, and for items the household has a price of its own for.
+ */
+export function DealBadge({ deals, stores, unitPrice = false }: { deals: Deal[]; stores: readonly StoreRef[]; unitPrice?: boolean }) {
   const [first, ...more] = deals;
   if (!first) return null;
   const describe = deals.map((d) => `${whereIs(d, stores)} ${d.offer}`).join(" · ");
@@ -78,7 +101,7 @@ export function DealBadge({ deals, stores }: { deals: Deal[]; stores: readonly S
       className="inline-flex h-[19px] items-center gap-[3px] rounded-md bg-[#FFF1D9] px-1.5 font-semibold whitespace-nowrap text-deal-ink"
     >
       <span className="sr-only">Kampanj: </span>
-      <strong>{whereIs(first, stores, true)}</strong> {first.offer}
+      <strong>{whereIs(first, stores, true)}</strong> {(unitPrice && unitPriceText(first)) || first.offer}
       {more.length > 0 && <span className="font-bold opacity-75"> +{more.length}</span>}
     </span>
   );
@@ -133,7 +156,11 @@ function DealDetail({
   const add = source.add;
   const { deal } = row;
   const facts: [string, string][] = [];
-  if (deal.comparePrice) facts.push(["Jämförpris", deal.comparePrice]);
+  // The store's own words when it gives a price per kilo or litre; otherwise the one worked out.
+  const unitPrice = deal.comparePrice ?? unitPriceText(deal);
+  const versus = versusText(row);
+  if (unitPrice) facts.push(["Jämförpris", unitPrice]);
+  if (versus) facts.push(["Mot ert pris", row.versus === 0 ? "Samma" : versus.replace(" kr ", ` kr/${comparePriceOf(deal)?.unit} `).replace(" ert pris", "")]);
   if (deal.regularPrice) facts.push(["Ordinarie pris", deal.regularPrice]);
   if (deal.limit) facts.push(["Begränsning", deal.limit]);
   facts.push(["Gäller", deal.validFrom ? `${fullDate(deal.validFrom)} – ${fullDate(deal.validTo)}` : `t.o.m. ${fullDate(deal.validTo)}`]);
@@ -206,16 +233,23 @@ function DealItem({
   row,
   source,
   compact,
+  unitPrice,
   onOpen,
 }: {
   row: DealRow;
   source: DealSource;
   compact: boolean;
+  /** Say what the offer costs per kilo or litre. Always said where the household has a price to set it against. */
+  unitPrice: boolean;
   onOpen(row: DealRow): void;
 }) {
   const add = source.add;
   const { deal } = row;
   const detail = [deal.brand, deal.volume].filter(Boolean).join(", ");
+  const versus = versusText(row);
+  const said = unitPrice || versus ? unitPriceText(deal) : null;
+  // An offer that is itself per kilo has said it already; it is repeated only to carry the comparison.
+  const perUnit = said === deal.offer && !versus ? null : said;
   return (
     <li
       className={
@@ -242,6 +276,15 @@ function DealItem({
             {whereIs(deal, source.stores)} · <span className="font-bold text-deal-ink">{deal.offer}</span>
             {deal.memberOnly && " · medlem"} · t.o.m. {shortDate(deal.validTo)}
           </span>
+          {/* A line of its own, so the pack size above is never cut short to make room for it. */}
+          {perUnit && (
+            <span className={`block truncate ${compact ? "text-[11px]" : "text-xs"}`}>
+              <span className="font-semibold tabular-nums">{perUnit}</span>
+              {versus && (
+                <span className={row.versus! < 0 ? "font-semibold text-later-ink" : "text-muted"}> · {versus}</span>
+              )}
+            </span>
+          )}
         </span>
       </button>
       {row.inList ? (
@@ -276,36 +319,67 @@ function DealItem({
 
 const rowKey = (r: DealRow) => `${r.deal.storeId}|${r.deal.title}|${r.deal.brand}|${r.deal.offer}`;
 
+/** The line that stands in for offers costing no less than the household usually pays, until asked for. */
+function DearerFold({ count, compact, onShow }: { count: number; compact: boolean; onShow(): void }) {
+  return (
+    <button
+      onClick={() => {
+        track("dearer_offers_shown");
+        onShow();
+      }}
+      className={`w-full text-left text-muted ${compact ? "px-2 py-1.5 text-xs" : "min-h-11 px-3.5 text-[13px]"}`}
+    >
+      {count === 1 ? "1 kampanj är inte billigare än ert pris" : `${count} kampanjer är inte billigare än ert pris`}
+      <span className="font-semibold text-accent-ink"> · Visa</span>
+    </button>
+  );
+}
+
 /**
  * Every offer on one item, for the item editor: the same rows as when browsing
- * offers, and a tap opens the same sheet with everything the store says.
+ * offers, and a tap opens the same sheet with everything the store says. `dearer`
+ * are the ones that cost no less than the household usually pays: one line until asked for.
  */
 export function DealLines({
   rows,
+  dearer,
   source,
   compact,
   label,
 }: {
   rows: DealRow[];
+  dearer: DealRow[];
   source: DealSource;
   compact: boolean;
   /** Classes for the section heading, so it matches the editor's other headings. */
   label: string;
 }) {
+  const unitPrice = useShowUnitPrice();
   const [openKey, setOpenKey] = useState<string | null>(null);
-  const open = openKey ? rows.find((r) => rowKey(r) === openKey) : undefined;
-  if (rows.length === 0) return null;
+  const [unfolded, setUnfolded] = useState(false);
+  const shown = unfolded ? [...rows, ...dearer] : rows;
+  const open = openKey ? shown.find((r) => rowKey(r) === openKey) : undefined;
+  if (rows.length === 0 && dearer.length === 0) return null;
   return (
     <div className="flex flex-col gap-1.5">
       <span className={label}>På kampanj</span>
-      <ul
-        aria-label="Kampanjer på varan"
-        className={compact ? "flex flex-col" : "overflow-hidden rounded-[14px] border border-[#E9E9E4]"}
-      >
-        {rows.map((row) => (
-          <DealItem key={rowKey(row)} row={row} source={source} compact={compact} onOpen={(r) => setOpenKey(rowKey(r))} />
-        ))}
-      </ul>
+      <div className={compact ? "flex flex-col" : "overflow-hidden rounded-[14px] border border-[#E9E9E4]"}>
+        {shown.length > 0 && (
+          <ul aria-label="Kampanjer på varan">
+            {shown.map((row) => (
+              <DealItem
+                key={rowKey(row)}
+                row={row}
+                source={source}
+                compact={compact}
+                unitPrice={unitPrice}
+                onOpen={(r) => setOpenKey(rowKey(r))}
+              />
+            ))}
+          </ul>
+        )}
+        {!unfolded && dearer.length > 0 && <DearerFold count={dearer.length} compact={compact} onShow={() => setUnfolded(true)} />}
+      </div>
       {open && <DealDetail row={open} source={source} center={compact} onClose={() => setOpenKey(null)} />}
     </div>
   );
@@ -320,11 +394,14 @@ export function DealExplorer({ source, wide }: { source: DealSource; wide: boole
   const [query, setQuery] = useState("");
   // Start with what concerns this list, if anything does.
   const [scope, setScope] = useState<DealScope>(() => (forYou && forYou.length > 0 ? "for-you" : "all"));
-  const explorer = exploreDeals(all, scope, query, forYou);
+  const unitPrice = useShowUnitPrice();
+  const explorer = exploreDeals(all, scope, query, forYou, unitPrice);
   const [openKey, setOpenKey] = useState<string | null>(null);
   const open = openKey ? all.find((r) => rowKey(r) === openKey) : undefined;
   /** Groups whose every offer is shown, not only the best few. */
   const [unfolded, setUnfolded] = useState<ReadonlySet<string>>(new Set());
+  /** Groups that also show what costs no less than the household usually pays. */
+  const [withDearer, setWithDearer] = useState<ReadonlySet<string>>(new Set());
   // A search looks through everything, so "for you" gives way to "all" while typing.
   const shownScope: DealScope = scope === "for-you" && (query.trim() || !forYou) ? "all" : scope;
   const panel = wide
@@ -363,6 +440,20 @@ export function DealExplorer({ source, wide }: { source: DealSource; wide: boole
           <span className={`font-semibold text-muted ${wide ? "text-[11px]" : "text-xs"}`}>Mina butiker</span>
           <StoreChips choice={source} compact={wide} />
         </div>
+        <button
+          role="switch"
+          aria-checked={unitPrice}
+          onClick={() => setShowUnitPrice(!unitPrice)}
+          className="flex items-center gap-3 text-left"
+        >
+          <span className="min-w-0 flex-1">
+            <span className={`block font-semibold ${wide ? "text-xs" : "text-[13px]"}`}>Visa jämförpris</span>
+            <span className={`block text-muted ${wide ? "text-[11px]" : "text-xs"}`}>
+              Kronor per kilo eller liter. Sökträffar visas billigast först.
+            </span>
+          </span>
+          <Switch on={unitPrice} compact />
+        </button>
       </div>
 
       {source.stores.length === 0 ? (
@@ -408,7 +499,8 @@ export function DealExplorer({ source, wide }: { source: DealSource; wide: boole
                 {explorer.groups.map((g) => {
                   const name = g.title;
                   const folded = g.limit !== undefined && g.rows.length > g.limit && !unfolded.has(name);
-                  const rows = folded ? g.rows.slice(0, g.limit) : g.rows;
+                  const dearer = g.dearer ?? [];
+                  const rows = [...(folded ? g.rows.slice(0, g.limit) : g.rows), ...(withDearer.has(name) ? dearer : [])];
                   return (
                     <section key={name} aria-label={name} className={wide ? "px-1 pt-1 pb-2" : ""}>
                       {(
@@ -431,6 +523,7 @@ export function DealExplorer({ source, wide }: { source: DealSource; wide: boole
                             row={row}
                             source={source}
                             compact={wide}
+                            unitPrice={unitPrice}
                             onOpen={(r) => setOpenKey(rowKey(r))}
                           />
                         ))}
@@ -443,6 +536,9 @@ export function DealExplorer({ source, wide }: { source: DealSource; wide: boole
                         >
                           Visa alla {g.rows.length}
                         </button>
+                      )}
+                      {dearer.length > 0 && !withDearer.has(name) && (
+                        <DearerFold count={dearer.length} compact={wide} onShow={() => setWithDearer(new Set([...withDearer, name]))} />
                       )}
                     </section>
                   );

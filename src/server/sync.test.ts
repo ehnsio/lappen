@@ -95,6 +95,24 @@ describe("syncList", () => {
     ).rejects.toMatchObject({ status: 400 });
   });
 
+  it("keeps what the household usually pays, and drops what is not a price", async () => {
+    const s = await created();
+    const price = { value: 27.8, unit: "kg", at: "2026-11-20T10:00:00Z", where: "Willys" };
+    const r = await syncList(db, s, {
+      since: 1,
+      batches: [
+        {
+          id: "b1",
+          ops: [
+            { type: "setPrice", text: "Kvarg", price },
+            { type: "setPrice", text: "Mjölk", price: { value: "gratis", unit: "l", at: "" } } as unknown as Op,
+          ],
+        },
+      ],
+    });
+    expect(r.state?.prices).toEqual({ kvarg: price });
+  });
+
   it("refuses a list that grows too large", async () => {
     const big = Array.from({ length: 400 }, (_, i) => item(`i${i}`, "x".repeat(700)));
     await expect(syncList(db, slug(), { since: 0, create: true, batches: [{ id: "b", ops: [put(...big)] }] })).rejects.toMatchObject({

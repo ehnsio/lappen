@@ -24,6 +24,7 @@ const OP_TYPES = new Set<Op["type"]>([
   "setPinned",
   "setCat",
   "learn",
+  "setPrice",
   "putTag",
   "removeTag",
   "setItemTag",

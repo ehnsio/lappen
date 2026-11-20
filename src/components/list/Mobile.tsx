@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, type MouseEvent, type PointerEvent } from "react";
 import type { ItemView } from "@/core/view";
-import { askForChooser, dismissHint, useOpenHints } from "@/store/device";
+import { askForChooser, dismissHint, useOpenHints, useShowUnitPrice } from "@/store/device";
 import { PRIORITIES, tagStyle } from "@/core/types";
 import { track } from "@/store/track";
 import { CheckIcon, ChecklistIcon, ChevronDownIcon, FilterIcon, NowBadge, PencilIcon, PlusIcon, TrashIcon } from "../icons";
@@ -19,10 +19,10 @@ import {
   PrioMark,
   Ring,
   summary,
-  Switch,
   UndoBar,
 } from "./parts";
 import { Sheet } from "./Sheet";
+import { Switch } from "./Switch";
 import { TagDots, TagForm, tagMeta } from "./tags";
 import { boughtLabel, type ListController } from "./use-list";
 
@@ -42,12 +42,15 @@ interface Gesture {
 function SwipeRow({
   view,
   list,
+  unitPrice,
   revealed,
   onReveal,
   onOpen,
 }: {
   view: ItemView;
   list: ListController;
+  /** This device wants offers said per kilo or litre. */
+  unitPrice: boolean;
   revealed: boolean;
   onReveal(id: string | null): void;
   onOpen(): void;
@@ -150,7 +153,7 @@ function SwipeRow({
                 {boughtLabel(item.bought, list.myName)}
               </span>
             )}
-            {!done && <DealBadge deals={view.deals} stores={list.stores} />}
+            {!done && <DealBadge deals={view.deals} stores={list.stores} unitPrice={unitPrice || !!view.price} />}
             {view.tags.length > 0 && !done && <TagDots tags={view.tags} />}
             {placement.unsure && !done && (
               <span className="font-semibold whitespace-nowrap text-accent">Välj avdelning</span>
@@ -384,6 +387,7 @@ export function MobileList({ list, onDialog }: { list: ListController; onDialog(
   const tagName = useRef<HTMLInputElement>(null);
   const [tab, setTab] = useState<"list" | "deals">("list");
   const [revealed, setRevealed] = useState<string | null>(null);
+  const unitPrice = useShowUnitPrice();
   const { view, filters } = list;
   // Sharing by any route means the tip about sharing has done its job.
   const openDialog = (kind: DialogKind) => {
@@ -582,6 +586,7 @@ export function MobileList({ list, onDialog }: { list: ListController; onDialog(
                     key={v.item.id}
                     view={v}
                     list={list}
+                    unitPrice={unitPrice}
                     revealed={revealed === v.item.id}
                     onReveal={setRevealed}
                     onOpen={() => {

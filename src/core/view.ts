@@ -2,8 +2,9 @@ import { place, type Placement } from "./classify";
 import { DEPARTMENT_BY_ID, DEPARTMENTS, type Department, type DepartmentId } from "./departments";
 import { fuzzyIncludes, sameThing, type Match, type Matcher } from "./match";
 import { storesOf, type ListState } from "./ops";
-import { parseText, type Priority } from "./text";
-import type { Deal, Item, Tag } from "./types";
+import { comparePriceOf, isDearer, versusKnown } from "./price";
+import { norm, parseText, type Priority } from "./text";
+import type { Deal, Item, KnownPrice, Tag } from "./types";
 
 /** What this device has chosen to look at. Never shared with others on the list. */
 /**
@@ -29,8 +30,15 @@ export interface ItemView {
   placement: Placement;
   /** The item's dishes that still exist. */
   tags: Tag[];
-  /** This week's offers on the item in the list's stores. */
+  /**
+   * This week's offers on the item in the list's stores, best first. Where the household has
+   * said what it usually pays, only those that are cheaper, and those that cannot be compared.
+   */
   deals: Deal[];
+  /** Offers on the item that are no cheaper than what the household usually pays: folded away. */
+  dearer: Deal[];
+  /** What the household usually pays for the item, if it has said. */
+  price: KnownPrice | null;
   /**
    * The offer the item's product was picked from, while it is still running in
    * one of the list's stores. Null once it is over, and for items typed by hand.
@@ -48,13 +56,21 @@ export interface DealRow {
   relevant: boolean;
   /** Where in the store it is; "okand" when the register does not know the product. */
   cat: DepartmentId;
+  /**
+   * How the offer stands against what this list usually pays for the thing, in kronor per
+   * kilo, litre or piece: negative when the offer is cheaper. Null when the list has noted
+   * no price for it, or the two cannot be compared.
+   */
+  versus: number | null;
 }
 
 /** Offers that concern one thing: an item on the list, or what the list usually has. */
 export interface ForYouGroup {
   title: string;
-  /** Best first. */
+  /** Best first. Without those that are no cheaper than what the household usually pays. */
   rows: DealRow[];
+  /** Offers that are no cheaper than what the household usually pays for the item: shown only when asked for. */
+  dearer: DealRow[];
   /** How many of them to show before "show all": with several stores one item can have a dozen offers. */
   limit: number;
 }
@@ -63,20 +79,9 @@ export interface ForYouGroup {
 export const ITEM_OFFERS_SHOWN = 3;
 export const USUAL_OFFERS_SHOWN = 8;
 
-/** What something costs per kilo, litre or piece, read from "163,40–166,67 kr/kg". The lower end of a range. */
-export function comparePriceOf(deal: Pick<Deal, "comparePrice">): { value: number; unit: string } | null {
-  const m = /(\d[\d\s\u00a0]*(?:,\d+)?)(?:\s*–\s*[\d\s\u00a0,]+)?\s*kr\s*\/\s*(\p{L}+)/u.exec(deal.comparePrice ?? "");
-  if (!m) return null;
-  const value = Number(m[1].replace(/[\s\u00a0]/g, "").replace(",", "."));
-  const unit = m[2].toLowerCase();
-  if (!Number.isFinite(value) || value <= 0) return null;
-  // The stores write a litre three ways.
-  return { value, unit: unit === "liter" || unit === "lit" ? "l" : unit };
-}
-
 /**
  * Offers on one thing, best first: the one the item was picked from, then the lowest price
- * per kilo or litre among those that say one in the unit most of them use, then the rest.
+ * per kilo or litre among those that have one in the unit most of them use, then the rest.
  * Ties, and offers that say no such price, go by the order the stores were chosen in: the
  * household's first store first. A price for members is ranked like any other.
  */
@@ -182,11 +187,22 @@ export function buildView(
     const there = (d: Deal) => (p.storeId ? d.storeId === p.storeId : d.chain === p.chain);
     return deals.find((d) => there(d) && d.title === p.title && d.brand === p.brand) ?? null;
   };
-  const dealsFor = (i: Item) => {
+  const priceFor = (text: string): KnownPrice | null => state.prices?.[norm(text)] ?? null;
+  /** Every offer on an item, best first, and which of them are worth showing against what the household usually pays. */
+  const offers = new Map<string, { all: Deal[]; shown: Deal[]; dearer: Deal[]; price: KnownPrice | null }>();
+  const offersFor = (i: Item) => {
+    const known = offers.get(i.id);
+    if (known) return known;
     const found = dealsForText(i.text);
     const picked = pickedDeal(i);
-    return rankDeals(picked && !found.includes(picked) ? [picked, ...found] : found, storeOrder, picked);
+    const all = rankDeals(picked && !found.includes(picked) ? [picked, ...found] : found, storeOrder, picked);
+    const price = priceFor(i.text);
+    const dearer = all.filter((d) => isDearer(d, price));
+    const next = { all, shown: dearer.length > 0 ? all.filter((d) => !dearer.includes(d)) : all, dearer, price };
+    offers.set(i.id, next);
+    return next;
   };
+  const dealsFor = (i: Item) => offersFor(i).shown;
 
   const tagById = new Map(state.tags.map((t) => [t.id, t]));
   // Filters can outlive the dishes they point at.
@@ -219,6 +235,8 @@ export function buildView(
       placement: place(item, state.learned, matcher),
       tags: liveTags(item),
       deals: dealsFor(item),
+      dearer: offersFor(item).dearer,
+      price: offersFor(item).price,
       pickedDeal: pickedDeal(item),
     }));
 
@@ -243,14 +261,24 @@ export function buildView(
   labelBits.push(...focus.map((id) => tagById.get(id)!.name));
 
   const relatedTo = new Map<Deal, string[]>();
+  // What the list usually pays for the thing an offer is on: the price of the first item it concerns.
+  const knownFor = new Map<Deal, KnownPrice>();
   for (const item of allOpen) {
-    for (const deal of dealsFor(item)) relatedTo.set(deal, [...(relatedTo.get(deal) ?? []), item.text]);
+    const { all, price } = offersFor(item);
+    for (const deal of all) {
+      relatedTo.set(deal, [...(relatedTo.get(deal) ?? []), item.text]);
+      if (price && !knownFor.has(deal)) knownFor.set(deal, price);
+    }
   }
   const openTexts = new Set(allOpen.map((i) => i.text.toLowerCase()));
   // How often the list has added the thing each offer is on: what "Ni brukar köpa" is ordered by.
   const addedTimes = new Map<Deal, number>();
   for (const p of Object.values(state.purchases)) {
-    for (const deal of dealsForText(p.text)) addedTimes.set(deal, Math.max(addedTimes.get(deal) ?? 0, p.count));
+    const price = priceFor(p.text);
+    for (const deal of dealsForText(p.text)) {
+      addedTimes.set(deal, Math.max(addedTimes.get(deal) ?? 0, p.count));
+      if (price && !knownFor.has(deal)) knownFor.set(deal, price);
+    }
   }
   const usuallyBought = new Set(addedTimes.keys());
   const rowOf = new Map<Deal, DealRow>();
@@ -263,13 +291,15 @@ export function buildView(
       related,
       relevant: related.length > 0 || usuallyBought.has(deal),
       cat: product?.cat ?? "okand",
+      versus: versusKnown(deal, knownFor.get(deal)),
     };
     rowOf.set(deal, row);
     return row;
   });
   const relevant = rows.filter((r) => r.relevant);
   const usual = relevant
-    .filter((r) => r.related.length === 0)
+    // Not what is on the list already, and not what costs no less than the household usually pays.
+    .filter((r) => r.related.length === 0 && !(r.versus !== null && r.versus >= 0))
     .sort(
       (a, b) =>
         (addedTimes.get(b.deal) ?? 0) - (addedTimes.get(a.deal) ?? 0) ||
@@ -283,9 +313,14 @@ export function buildView(
     .sort((a, b) => Number(b.item.prio === 1) - Number(a.item.prio === 1) || a.at - b.at || a.i - b.i)
     .map((x) => x.item);
   const forYou: ForYouGroup[] = [
-    ...asListed.map((item) => ({ title: item.text, rows: dealsFor(item).map((d) => rowOf.get(d)!), limit: ITEM_OFFERS_SHOWN })),
-    { title: "Ni brukar köpa", rows: usual, limit: USUAL_OFFERS_SHOWN },
-  ].filter((g) => g.rows.length > 0);
+    ...asListed.map((item) => ({
+      title: item.text,
+      rows: offersFor(item).shown.map((d) => rowOf.get(d)!),
+      dearer: offersFor(item).dearer.map((d) => rowOf.get(d)!),
+      limit: ITEM_OFFERS_SHOWN,
+    })),
+    { title: "Ni brukar köpa", rows: usual, dearer: [], limit: USUAL_OFFERS_SHOWN },
+  ].filter((g) => g.rows.length > 0 || g.dearer.length > 0);
 
   return {
     departments,
@@ -387,6 +422,8 @@ export interface DealGroup {
   rows: DealRow[];
   /** Show this many before "show all". Absent where every row is shown. */
   limit?: number;
+  /** Offers that are no cheaper than what the household usually pays: shown only when asked for. */
+  dearer?: DealRow[];
 }
 
 export interface DealExplorer {
@@ -402,16 +439,25 @@ const dealDepartmentName = (id: DepartmentId) => (id === "okand" ? "Övrigt" : D
 const byTitle = (a: DealRow, b: DealRow) =>
   a.deal.title.localeCompare(b.deal.title, "sv") || a.deal.chain.localeCompare(b.deal.chain, "sv");
 
+/** Cheapest per kilo or litre first, as `rankDeals` orders them. */
+function byUnitPrice(rows: DealRow[]): DealRow[] {
+  const rowOf = new Map(rows.map((r) => [r.deal, r]));
+  return rankDeals([...rowOf.keys()], []).map((d) => rowOf.get(d)!);
+}
+
 /**
  * Narrows and groups offers for browsing. A search looks through every offer,
  * whatever scope is chosen: someone typing "kaffe" wants all the coffee.
  * `forYou` is null where there is no list to relate the offers to.
+ * `cheapestFirst` puts what a search finds in order of price per kilo or litre, for those
+ * who want to see that: a search is for one kind of thing, so the prices can be compared.
  */
 export function exploreDeals(
   rows: readonly DealRow[],
   scope: DealScope,
   query: string,
   forYou: readonly ForYouGroup[] | null,
+  cheapestFirst = false,
 ): DealExplorer {
   const q = query.trim();
   const found = q
@@ -420,20 +466,20 @@ export function exploreDeals(
   const group = (id: DepartmentId): DealGroup => ({
     title: dealDepartmentName(id),
     dot: DEPARTMENT_BY_ID[id].dot,
-    rows: found.filter((r) => r.cat === id).sort(byTitle),
+    rows: q && cheapestFirst ? byUnitPrice(found.filter((r) => r.cat === id)) : found.filter((r) => r.cat === id).sort(byTitle),
   });
 
   const effective: DealScope = scope === "for-you" && (q || !forYou) ? "all" : scope;
   const groups: DealGroup[] =
     effective === "for-you"
       ? // These come ranked, best first, and say how many to show at once.
-        (forYou ?? []).map((g) => ({ title: g.title, rows: [...g.rows], limit: g.limit }))
+        (forYou ?? []).map((g) => ({ title: g.title, rows: [...g.rows], limit: g.limit, dearer: [...g.dearer] }))
       : effective === "all"
         ? DEPARTMENTS.map((d) => group(d.id))
         : [group(effective)];
 
   return {
-    groups: groups.filter((g) => g.rows.length > 0),
+    groups: groups.filter((g) => g.rows.length > 0 || (g.dearer?.length ?? 0) > 0),
     counts: [
       ...(forYou
         ? [{ scope: "for-you" as DealScope, label: "För er", count: new Set(forYou.flatMap((g) => g.rows)).size }]
@@ -462,5 +508,6 @@ export function genericDealRows(deals: readonly Deal[], storeIds: readonly strin
       related: [],
       relevant: false,
       cat: matcher.product(matcher.match(deal.title)?.key ?? "")?.cat ?? "okand",
+      versus: null,
     }));
 }

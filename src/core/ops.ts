@@ -1,6 +1,18 @@
 import type { DepartmentId } from "./departments";
+import { cleanKnownPrice } from "./price";
 import { norm, shoppingDay, type Priority } from "./text";
-import { CHAIN_STORES, DEFAULT_STORES, MAX_STORES, STORE_ID_PATTERN, type Bought, type Item, type Member, type StoreRef, type Tag } from "./types";
+import {
+  CHAIN_STORES,
+  DEFAULT_STORES,
+  MAX_STORES,
+  STORE_ID_PATTERN,
+  type Bought,
+  type Item,
+  type KnownPrice,
+  type Member,
+  type StoreRef,
+  type Tag,
+} from "./types";
 
 export interface Purchase {
   /** The text as last written. */
@@ -30,6 +42,12 @@ export interface ListState {
   chains?: string[];
   /** The stores whose deals this list shows ("Mina butiker"). Missing until the list changes them. */
   stores?: StoreRef[];
+  /**
+   * What the household usually pays for a thing ("Vårt pris"), keyed by `norm(text)` like the
+   * learned departments: it belongs to the words the household writes, not to a product, and
+   * is there again the next time the same thing is put on the list.
+   */
+  prices?: Record<string, KnownPrice>;
 }
 
 /**
@@ -69,6 +87,8 @@ export type Op =
   /** Pick a department by hand. The list remembers it for the same text. */
   | { type: "setCat"; id: string; cat: DepartmentId }
   | { type: "learn"; text: string; cat: DepartmentId }
+  /** Note what the household usually pays for the thing a text means, or with null forget it. */
+  | { type: "setPrice"; text: string; price: KnownPrice | null }
   /** Insert or replace a dish. */
   | { type: "putTag"; tag: Tag }
   /** Remove a dish. Its items stay on the list. */
@@ -181,6 +201,16 @@ export function applyOp(state: ListState, op: Op): ListState {
     }
     case "learn":
       return { ...state, learned: { ...state.learned, [norm(op.text)]: op.cat } };
+    case "setPrice": {
+      const key = typeof op.text === "string" ? norm(op.text) : "";
+      const price = cleanKnownPrice(op.price);
+      // Something that is not a price changes nothing; null takes the price away.
+      if (!key || key.length > 80 || (op.price !== null && !price)) return state;
+      const prices = { ...state.prices };
+      delete prices[key];
+      if (price) prices[key] = price;
+      return { ...state, prices };
+    }
     case "putTag": {
       const exists = state.tags.some((t) => t.id === op.tag.id);
       return {

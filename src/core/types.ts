@@ -128,6 +128,48 @@ export interface StoreInfo extends StoreRef {
   distanceKm?: number;
 }
 
+/**
+ * What a household usually pays for something, per kilo, litre or piece ("Vårt pris").
+ * Offers on the thing are measured against it: one that is no cheaper is not shown as an offer.
+ */
+export interface KnownPrice {
+  value: number;
+  /** "kg", "l", "st": the unit the price is per. */
+  unit: string;
+  /** ISO timestamp of when it was noted, since shelf prices drift. */
+  at: string;
+  /** Where that price is: "Willys". */
+  where?: string;
+  /** Which product, when it was picked from a store's own search: "Naturell Kvarg 0,3%, Eldorado, 500g". */
+  what?: string;
+}
+
+/**
+ * Stores whose shelf prices can be looked up, by asking the store's own search: the
+ * chains whose web shop answers one. The others' prices are typed in by hand: ICA's and
+ * Coop's stores set their own prices, and Lidl sells nothing on the web.
+ *
+ * Unlike the weekly import, a lookup is made when a person asks, so it cannot keep to the
+ * early-morning hours Willys' and Hemköp's robots.txt ask of crawlers, and Hemköp's
+ * disallows search addresses. It is one request per search a person makes, answered from
+ * cache for a day when someone has asked the same. Remove a chain here if the store asks.
+ */
+export const PRICE_SEARCH: Readonly<Record<string, Chain>> = { willys: "Willys", hemkop: "Hemköp" };
+
+/** A product on a store's shelf, as the store's own search lists it. */
+export interface ShelfProduct {
+  storeId: string;
+  title: string;
+  brand: string | null;
+  volume: string | null;
+  /** What one costs, as shown to people: "13,90 kr". */
+  price: string;
+  /** Per kilo, litre or piece. */
+  comparePrice: { value: number; unit: string };
+  /** Product picture on the store's own image server. */
+  image: string | null;
+}
+
 /** One offer from a store this week. */
 export interface Deal {
   /** The store the offer is in: one of the list's stores. */

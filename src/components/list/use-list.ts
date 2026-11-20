@@ -5,8 +5,8 @@ import { place } from "@/core/classify";
 import { DEPARTMENT_BY_ID, type DepartmentId } from "@/core/departments";
 import { storesOf, type ListState, type Op } from "@/core/ops";
 import { matcher } from "@/core/register";
-import { parseText, shoppingDay, type Priority } from "@/core/text";
-import type { Deal, Item, StoreRef, Tag } from "@/core/types";
+import { norm, parseText, shoppingDay, type Priority } from "@/core/text";
+import type { Deal, Item, KnownPrice, StoreRef, Tag } from "@/core/types";
 import {
   buildView,
   NO_FILTERS,
@@ -117,6 +117,11 @@ export interface ListController {
   setStore(store: StoreRef, on: boolean): void;
   /** Put the product of an offer on the list. */
   addDeal(deal: Deal): void;
+  /**
+   * Note what the household usually pays for the thing a text means ("Vårt pris"), or with
+   * null forget it. `via` says whether it was typed or picked from a store's search.
+   */
+  setPrice(text: string, price: Omit<KnownPrice, "at"> | null, via?: "typed" | "store"): void;
   /** Back to the whole list. Hidden dishes and priorities stay hidden. */
   clearFilters(): void;
   /** Show everything, hidden dishes and priorities included. */
@@ -488,6 +493,18 @@ export function useListController(slug: string): ListController | null {
       store.dispatch({ type: "putItems", items: [item], ...addedNow() });
       trackAdded("offer", 2, null);
       showToast({ text: `${deal.title} tillagd`, undo: [{ type: "removeItems", ids: [item.id] }] });
+    },
+    setPrice(text, price, via = "typed") {
+      const before = store.get().state.prices?.[norm(text)];
+      if (!price) {
+        if (!before) return;
+        store.dispatch({ type: "setPrice", text, price: null });
+        track("price_removed");
+        return;
+      }
+      store.dispatch({ type: "setPrice", text, price: { ...price, at: new Date().toISOString() } });
+      const unit = price.unit === "kg" || price.unit === "l" || price.unit === "st" ? price.unit : "other";
+      track("price_set", { via, unit, changed: !!before });
     },
     clearFilters() {
       setFilters((f) => ({ ...f, onlyNow: false, onlyDeals: false, focus: [] }));

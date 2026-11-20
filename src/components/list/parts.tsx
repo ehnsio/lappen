@@ -7,6 +7,8 @@ import { PRIORITIES } from "@/core/types";
 import { placementNote, type ItemView } from "@/core/view";
 import { CheckIcon, LaterIcon, NowBadge, PinIcon } from "../icons";
 import { DealImage, DealLines, dealSource, shortDate, whereIs } from "./deals";
+import { KnownPriceEditor } from "./prices";
+import { Switch } from "./Switch";
 import { ItemTags } from "./tags";
 import type { ListController, LiveHint, Pending } from "./use-list";
 
@@ -113,23 +115,6 @@ export function LiveLine({ live, parens }: { live: LiveHint; parens: boolean }) 
       <span>→ {live.where}</span>
       {live.matches && <span className="text-muted">{parens ? `(matchar ${live.matches})` : `· matchar ${live.matches}`}</span>}
     </>
-  );
-}
-
-export function Switch({ on, compact }: { on: boolean; compact: boolean }) {
-  const [w, h, knob] = compact ? [34, 18, 14] : [46, 28, 22];
-  const pad = (h - knob) / 2;
-  return (
-    <span
-      aria-hidden="true"
-      className="relative flex-none rounded-full transition-colors"
-      style={{ width: w, height: h, background: on ? "var(--color-accent)" : "#C9C9C2" }}
-    >
-      <span
-        className="absolute rounded-full bg-white shadow-[0_1px_3px_rgba(0,0,0,0.25)] transition-[left]"
-        style={{ top: pad, left: on ? w - knob - pad : pad, width: knob, height: knob }}
-      />
-    </span>
   );
 }
 
@@ -302,8 +287,11 @@ export function ItemEditor({
         </div>
       </div>
 
+      <KnownPriceEditor view={view} list={list} compact={compact} label={label} />
+
       <DealLines
-        rows={list.view.deals.all.filter((r) => view.deals.includes(r.deal))}
+        rows={view.deals.flatMap((d) => list.view.deals.all.find((r) => r.deal === d) ?? [])}
+        dearer={view.dearer.flatMap((d) => list.view.deals.all.find((r) => r.deal === d) ?? [])}
         source={dealSource(list)}
         compact={compact}
         label={label}

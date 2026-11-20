@@ -33,6 +33,7 @@ export interface Events {
       | "offers"
       | "offers_page"
       | "offer"
+      | "prices"
       | "stores"
       | "lists"
       | "share"
@@ -64,6 +65,16 @@ export interface Events {
 
   offers_searched: object;
   offers_scope: { scope: string };
+  /** The switch that shows what offers cost per kilo or litre. */
+  unit_price_shown: { on: boolean };
+  /** Offers that cost no less than the household usually pays were asked for all the same. */
+  dearer_offers_shown: object;
+
+  /** "Vårt pris" was noted for an item: typed, or picked from what a store's search found. */
+  price_set: { via: "typed" | "store"; unit: "kg" | "l" | "st" | "other"; changed: boolean };
+  price_removed: object;
+  /** Shelf prices were asked for: in how many stores, and how many products came back. Never what was searched for. */
+  prices_searched: { stores: number; found: number; failed: boolean };
   stores_searched: { by: "text" | "near"; found: number };
   store_changed: { chain: string; on: boolean };
 }

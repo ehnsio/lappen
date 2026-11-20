@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { applyOp, emptyList, storesOf, type ListState, type Op } from "./ops";
 import { matcher } from "./register";
 import { CHAIN_STORES, type Item } from "./types";
-import { buildView, comparePriceOf, exploreDeals, genericDealRows, NO_FILTERS, planAdd, rankDeals, suggestions } from "./view";
+import { buildView, exploreDeals, genericDealRows, NO_FILTERS, planAdd, rankDeals, suggestions } from "./view";
 
 const item = (id: string, text: string, extra: Partial<Item> = {}): Item => ({
   id,
@@ -423,16 +423,6 @@ describe("deals", () => {
       comparePrice,
     });
 
-    it("reads what a kilo or a litre costs, from the lower end of a range", () => {
-      expect(comparePriceOf({ comparePrice: "72,50 kr/kg" })).toEqual({ value: 72.5, unit: "kg" });
-      expect(comparePriceOf({ comparePrice: "163,40–166,67 kr/kg" })).toEqual({ value: 163.4, unit: "kg" });
-      expect(comparePriceOf({ comparePrice: "11 000 kr/kg" })).toEqual({ value: 11000, unit: "kg" });
-      expect(comparePriceOf({ comparePrice: "16,67 kr/liter + pant" })).toEqual({ value: 16.67, unit: "l" });
-      expect(comparePriceOf({ comparePrice: "35,18 kr/l" })).toEqual({ value: 35.18, unit: "l" });
-      expect(comparePriceOf({ comparePrice: null })).toBeNull();
-      expect(comparePriceOf({ comparePrice: "billigt" })).toBeNull();
-    });
-
     it("puts the lowest price per kilo first, and offers that say none after, in the order of the stores", () => {
       const offers = [
         at("willys", "Dyr", "120 kr/kg"),
@@ -499,6 +489,103 @@ describe("deals", () => {
       // Fruit comes before the pantry in the store, and so in the list.
       expect(titles(two)).toEqual(["Bananer", "Kaffe mellanrost"]);
       expect(titles(applyOp(two, { type: "setPrio", id: "1", prio: 1 }))).toEqual(["Kaffe mellanrost", "Bananer"]);
+    });
+  });
+
+  describe("what the household usually pays", () => {
+    const kvarg = (storeId: string, title: string, comparePrice: string | null, offer = "12 kr/st") => ({
+      ...deal(storeId === "hemkop" ? "Hemköp" : "Willys", "kvarg", title, offer),
+      storeId,
+      comparePrice,
+    });
+    const offers = [
+      kvarg("hemkop", "Kesella kvarg", "51,80 kr/kg"),
+      kvarg("willys", "Kvarg naturell", "24,90 kr/kg"),
+      kvarg("willys", "Kvarg i lösvikt", null, "2 för 30 kr"),
+      kvarg("hemkop", "Kvarg vanilj", "27,80 kr/kg"),
+    ];
+    const list = run([{ type: "putItems", items: [item("k", "Kvarg"), item("m", "Mjölk")] }]);
+    const priced = applyOp(list, { type: "setPrice", text: "kvarg", price: { value: 27.8, unit: "kg", at: "2026-11-20T10:00:00Z", where: "Willys" } });
+    const row = (state: ListState, filters = NO_FILTERS) =>
+      buildView(state, filters, matcher, offers).departments.flatMap((d) => d.items).find((x) => x.item.id === "k")!;
+
+    it("is remembered for the words the household writes, and forgotten when asked", () => {
+      expect(priced.prices).toEqual({ kvarg: { value: 27.8, unit: "kg", at: "2026-11-20T10:00:00Z", where: "Willys" } });
+      // The same thing written another way is the same price.
+      const changed = applyOp(priced, { type: "setPrice", text: " KVARG! ", price: { value: 30, unit: "kg", at: "" } });
+      expect(changed.prices).toEqual({ kvarg: { value: 30, unit: "kg", at: "" } });
+      expect(applyOp(changed, { type: "setPrice", text: "Kvarg", price: null }).prices).toEqual({});
+      // Something that is not a price changes nothing.
+      const junk = { value: -1, unit: "kg", at: "" };
+      expect(applyOp(priced, { type: "setPrice", text: "Kvarg", price: junk }).prices).toEqual(priced.prices);
+      expect(applyOp(priced, { type: "setPrice", text: "!!", price: { value: 5, unit: "kg", at: "" } }).prices).toEqual(priced.prices);
+      // It stays when the item is bought and cleared away.
+      const gone = run([{ type: "setBought", ids: ["k"], bought: bought("2026-11-20T10:00:00Z") }, { type: "clearBought", at: "2026-11-21T10:00:00Z" }], priced);
+      expect(gone.items.map((i) => i.id)).toEqual(["m"]);
+      expect(gone.prices?.kvarg.value).toBe(27.8);
+    });
+
+    it("leaves every offer in place for an item without one", () => {
+      const v = row(list);
+      expect(v.price).toBeNull();
+      expect(v.deals.map((d) => d.title)).toEqual(["Kvarg naturell", "Kvarg vanilj", "Kesella kvarg", "Kvarg i lösvikt"]);
+      expect(v.dearer).toEqual([]);
+    });
+
+    it("folds away the offers that are no cheaper, and keeps those that cannot be judged", () => {
+      const v = row(priced);
+      expect(v.price?.value).toBe(27.8);
+      // Cheaper stays, and so does the one with no price per kilo. The same price is not cheaper.
+      expect(v.deals.map((d) => d.title)).toEqual(["Kvarg naturell", "Kvarg i lösvikt"]);
+      expect(v.dearer.map((d) => d.title)).toEqual(["Kvarg vanilj", "Kesella kvarg"]);
+    });
+
+    it("counts an item as on offer only while something beats the price", () => {
+      expect(buildView(priced, NO_FILTERS, matcher, offers).dealCount).toBe(1);
+      const cheap = applyOp(priced, { type: "setPrice", text: "Kvarg", price: { value: 20, unit: "kg", at: "" } });
+      const onlyDear = offers.filter((o) => o.comparePrice);
+      const v = buildView(cheap, NO_FILTERS, matcher, onlyDear);
+      expect(v.dealCount).toBe(0);
+      expect(buildView(cheap, { ...NO_FILTERS, onlyDeals: true }, matcher, onlyDear).shownOpenIds).toEqual([]);
+      // Nothing is lost: the offers are under the item still, folded, and among all offers.
+      expect(v.deals.forYou).toEqual([expect.objectContaining({ title: "Kvarg", rows: [], limit: 3 })]);
+      expect(v.deals.forYou[0].dearer.map((r) => r.deal.title)).toEqual(["Kvarg naturell", "Kvarg vanilj", "Kesella kvarg"]);
+      expect(v.deals.all).toHaveLength(3);
+      const explorer = exploreDeals(v.deals.all, "for-you", "", v.deals.forYou);
+      expect(explorer.groups.map((g) => [g.title, g.rows.length, g.dearer?.length])).toEqual([["Kvarg", 0, 3]]);
+      // The chip counts what choosing it shows.
+      expect(explorer.counts.find((c) => c.scope === "for-you")?.count).toBe(0);
+    });
+
+    it("says on each offer how it stands against the price", () => {
+      const rows = buildView(priced, NO_FILTERS, matcher, offers).deals.all;
+      expect(Object.fromEntries(rows.map((r) => [r.deal.title, r.versus]))).toEqual({
+        "Kesella kvarg": 24,
+        "Kvarg naturell": -2.9,
+        "Kvarg i lösvikt": null,
+        "Kvarg vanilj": 0,
+      });
+      // Without a price nothing is said.
+      expect(buildView(list, NO_FILTERS, matcher, offers).deals.all.every((r) => r.versus === null)).toBe(true);
+    });
+
+    it("holds for what the list usually buys too: an offer that is no cheaper is not news", () => {
+      const usual: ListState = { ...priced, items: [], purchases: { kvarg: { text: "Kvarg", count: 3, last: "2026-11-01" } } };
+      const v = buildView(usual, NO_FILTERS, matcher, offers);
+      expect(v.deals.forYou[0].title).toBe("Ni brukar köpa");
+      expect(v.deals.forYou[0].rows.map((r) => r.deal.title).sort()).toEqual(["Kvarg i lösvikt", "Kvarg naturell"]);
+      expect(v.deals.newCount).toBe(2);
+      expect(buildView({ ...usual, prices: {} }, NO_FILTERS, matcher, offers).deals.newCount).toBe(4);
+    });
+
+    it("puts what a search finds cheapest first, for those who asked to see prices per kilo", () => {
+      const rows = buildView(list, NO_FILTERS, matcher, offers).deals.all;
+      const titles = (cheapestFirst: boolean, query = "kvarg") =>
+        exploreDeals(rows, "all", query, null, cheapestFirst).groups.flatMap((g) => g.rows.map((r) => r.deal.title));
+      expect(titles(false)).toEqual(["Kesella kvarg", "Kvarg i lösvikt", "Kvarg naturell", "Kvarg vanilj"]);
+      expect(titles(true)).toEqual(["Kvarg naturell", "Kvarg vanilj", "Kesella kvarg", "Kvarg i lösvikt"]);
+      // Browsing without a search stays by name: a department is not one kind of thing.
+      expect(titles(true, "")).toEqual(titles(false, ""));
     });
   });
 

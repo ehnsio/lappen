@@ -1,4 +1,5 @@
-import type { Chain } from "@/core/types";
+import { unitName } from "@/core/price";
+import type { Chain, ShelfProduct } from "@/core/types";
 
 /**
  * Willys and Hemköp are both Axfood chains on the same web platform. Their
@@ -141,4 +142,56 @@ export function parseOffers(chain: Chain, json: unknown): Offer[] {
     });
   }
   return offers;
+}
+
+/**
+ * A chain's own product search, as its web shop shows it to a visitor, cheapest per kilo
+ * or litre first: what is asked when someone wants to know what a thing costs off offer.
+ * One request per search a person makes; nothing is read in advance.
+ */
+export function searchUrl(chain: Chain, query: string): string {
+  const site = AXFOOD[chain];
+  if (!site) throw new Error(`No product search for ${chain}`);
+  return `https://${site.host}/search?q=${encodeURIComponent(query)}&size=100&page=0&sort=${encodeURIComponent("compareprice:asc")}`;
+}
+
+interface RawProduct {
+  name?: unknown;
+  manufacturer?: unknown;
+  displayVolume?: unknown;
+  price?: unknown;
+  comparePrice?: unknown;
+  comparePriceUnit?: unknown;
+  image?: { url?: unknown } | null;
+}
+
+/**
+ * The products a search found, in the store's order, with their ordinary price: an offer
+ * running on one is left to the offers. Products without a price per unit are skipped,
+ * since that price is what they are listed for.
+ */
+export function parseProducts(json: unknown): Omit<ShelfProduct, "storeId">[] {
+  const results = (json as { results?: unknown } | null)?.results;
+  if (!Array.isArray(results)) throw new Error("Unexpected response, no results list");
+
+  const products: Omit<ShelfProduct, "storeId">[] = [];
+  for (const r of results as RawProduct[]) {
+    const title = text(r?.name);
+    const price = text(r?.price);
+    const unit = text(r?.comparePriceUnit);
+    const compare = /^(\d[\d\s\u00a0]*(?:,\d+)?)/.exec(text(r?.comparePrice) ?? "");
+    const value = compare ? Number(compare[1].replace(/[\s\u00a0]/g, "").replace(",", ".")) : NaN;
+    if (!title || !price || !unit || !/^\p{L}{1,8}$/u.test(unit) || !(value > 0)) continue;
+    const brand = text(r.manufacturer);
+    const volume = text(r.displayVolume);
+    products.push({
+      title,
+      brand: brand ? brandCase(brand) : null,
+      volume: volume && volume.toLowerCase() !== "styck" ? volume : null,
+      price: price.replace(/,00(?!\d)/g, ""),
+      comparePrice: { value, unit: unitName(unit) },
+      image: imageUrl(r.image?.url),
+    });
+  }
+  return products;
 }

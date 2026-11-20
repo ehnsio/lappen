@@ -227,3 +227,33 @@ export function introDone() {
   }
   listeners.forEach((l) => l());
 }
+
+const UNIT_PRICE_KEY = "lappen:unit-price";
+
+function readUnitPrice(): boolean {
+  try {
+    return localStorage.getItem(UNIT_PRICE_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Whether this device wants to see what offers cost per kilo or litre. Off until asked
+ * for: most people read the offer as the store writes it, and one more number on every
+ * row is in the way for them. It belongs to the person, so it holds for every list.
+ */
+export function useShowUnitPrice(): boolean {
+  return useSyncExternalStore(subscribe, readUnitPrice, () => false);
+}
+
+export function setShowUnitPrice(on: boolean) {
+  try {
+    if (on) localStorage.setItem(UNIT_PRICE_KEY, "1");
+    else localStorage.removeItem(UNIT_PRICE_KEY);
+  } catch {
+    return;
+  }
+  listeners.forEach((l) => l());
+  track("unit_price_shown", { on });
+}

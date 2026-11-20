@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { createLocal, type Db } from "@/db";
 import { deals, unmatched } from "@/db/schema";
 import { currentDeals, findStores, importDeals, productKeyFor, saveStore, stockholmDate, tallyUnmatched } from "@/server/deals";
-import { formatOffer, offersUrl, parseOffers } from "./axfood";
+import { formatOffer, offersUrl, parseOffers, parseProducts, searchUrl } from "./axfood";
 
 const fixture = (name: string): unknown => JSON.parse(readFileSync(`src/scraper/fixtures/${name}`, "utf8"));
 const willys = () => parseOffers("Willys", fixture("willys-offers.json"));
@@ -234,5 +234,43 @@ describe("findStores", () => {
 describe("stockholmDate", () => {
   it("uses Swedish time, not UTC", () => {
     expect(stockholmDate(new Date("2026-11-16T23:30:00Z"))).toBe("2026-11-17");
+  });
+});
+
+describe("a store's own search", () => {
+  it("is asked for the cheapest per kilo or litre first", () => {
+    expect(searchUrl("Willys", "kvarg naturell")).toBe(
+      "https://www.willys.se/search?q=kvarg%20naturell&size=100&page=0&sort=compareprice%3Aasc",
+    );
+    expect(searchUrl("Hemköp", "kaffe")).toContain("https://www.hemkop.se/search?q=kaffe&");
+    expect(() => searchUrl("ICA", "kvarg")).toThrow();
+  });
+
+  it("gives the products with what they cost per unit", () => {
+    const products = parseProducts(fixture("willys-search.json"));
+    expect(products).toHaveLength(8);
+    expect(products[1]).toEqual({
+      title: "Naturell Kvarg 0,3%",
+      brand: "Eldorado",
+      volume: "500g",
+      price: "13,90 kr",
+      comparePrice: { value: 27.8, unit: "kg" },
+      image: "https://assets.axfood.se/image/upload/f_auto,t_200/07340083435539_C1L1_s03",
+    });
+    expect(products.map((p) => p.comparePrice.value)).toEqual([23.9, 27.8, 27.9, 27.9, 32.11, 47.25, 57.8, 54]);
+  });
+
+  it("gives the ordinary price of a product that is on offer", () => {
+    const eldorado = parseProducts(fixture("hemkop-search.json")).find((p) => p.brand === "Eldorado")!;
+    // 27 kr a kilo on offer this week; 29,32 is what it costs otherwise.
+    expect(eldorado).toMatchObject({ price: "14,66 kr", comparePrice: { value: 29.32, unit: "kg" } });
+  });
+
+  it("skips what has no price per unit, and refuses what is not a search answer", () => {
+    const json = { results: [{ name: "Tidning", price: "49 kr" }, { name: "Kvarg", price: "10 kr", comparePrice: "20,00 kr", comparePriceUnit: "kg" }] };
+    expect(parseProducts(json)).toEqual([
+      { title: "Kvarg", brand: null, volume: null, price: "10 kr", comparePrice: { value: 20, unit: "kg" }, image: null },
+    ]);
+    expect(() => parseProducts({ error: "nope" })).toThrow();
   });
 });
