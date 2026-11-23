@@ -2,9 +2,17 @@ name: Weekly deals
 
 # Offers change on Mondays, so this runs early Monday.
 # Willys' and Hemköp's robots.txt asks for visits between 04:00 and 08:45 UTC.
+#
+# GitHub does not promise to start a scheduled run: in busy hours it drops some, and
+# on 23 Nov 2026 it never started this one. So the run is scheduled three times, and
+# scheduled runs pass --skip-fresh: a later run fetches only what this week's earlier
+# runs did not, and does nothing when they got everything. A run started by hand
+# fetches everything.
 on:
   schedule:
     - cron: "15 5 * * 1"
+    - cron: "40 7 * * 1"
+    - cron: "15 5 * * 2"
   workflow_dispatch:
     inputs:
       chains:
@@ -24,6 +32,10 @@ jobs:
   chains:
     if: github.event_name == 'schedule' || inputs.chains
     runs-on: ubuntu-latest
+    # A later run waits for an earlier one still reading, then leaves out what it read.
+    concurrency:
+      group: deals-chains
+      cancel-in-progress: false
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
@@ -37,7 +49,7 @@ jobs:
       # handful of offer pages. Hemköp's terms of use limit its content to
       # personal use and its robots.txt disallows this URL pattern; the owner has chosen
       # to include it. Remove a chain here if the store asks.
-      - run: pnpm deals:import Willys WillysHemma Hemköp Lidl
+      - run: pnpm deals:import Willys WillysHemma Hemköp Lidl ${{ github.event_name == 'schedule' && '--skip-fresh' || '' }}
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
 
@@ -48,6 +60,10 @@ jobs:
   ica:
     if: github.event_name == 'schedule' || inputs.ica
     runs-on: ubuntu-latest
+    # A later run waits for an earlier one still reading, then leaves out what it read.
+    concurrency:
+      group: deals-ica
+      cancel-in-progress: false
     timeout-minutes: 240
     steps:
       - uses: actions/checkout@v4
@@ -58,7 +74,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install --with-deps chromium
-      - run: pnpm deals:import ICA
+      - run: pnpm deals:import ICA ${{ github.event_name == 'schedule' && '--skip-fresh' || '' }}
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
 
@@ -69,6 +85,10 @@ jobs:
   coop:
     if: github.event_name == 'schedule' || inputs.coop
     runs-on: ubuntu-latest
+    # A later run waits for an earlier one still reading, then leaves out what it read.
+    concurrency:
+      group: deals-coop
+      cancel-in-progress: false
     timeout-minutes: 240
     steps:
       - uses: actions/checkout@v4
@@ -79,6 +99,6 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install --with-deps chromium
-      - run: pnpm deals:import Coop
+      - run: pnpm deals:import Coop ${{ github.event_name == 'schedule' && '--skip-fresh' || '' }}
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}

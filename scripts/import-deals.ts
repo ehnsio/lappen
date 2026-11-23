@@ -13,6 +13,9 @@
  *   pnpm deals:import Coop                   every Coop store, one page each: about two hours
  *   pnpm deals:import Coop --limit=5         only the first five stores
  *   pnpm deals:import Coop --only=coop-finn-malmgren
+ *   pnpm deals:import Willys ICA --skip-fresh   leave out what was already fetched this week
+ *                                            (a chain, or an ICA or Coop store), so a
+ *                                            second scheduled run only makes up what is missing
  *
  * Willys and Hemköp: their robots.txt asks for visits between 04:00 and 08:45 UTC and ten
  * seconds between requests. The weekly workflow runs inside that window; this script
@@ -29,7 +32,14 @@ import { offersUrl, parseOffers } from "@/scraper/axfood";
 import { ICA_SITEMAP, icaOffersUrl, icaStorePaths, isIcaStoreUnpublished, parseIcaOffers, parseIcaStore } from "@/scraper/ica";
 import { COOP_STORES_PAGE, coopStoreUrl, isCoopOffers, isCoopStoreList, parseCoopOffers, parseCoopStores } from "@/scraper/coop";
 import { LIDL_HOME, lidlOfferPages, parseLidlOffers } from "@/scraper/lidl";
-import { importDeals, saveStore, stockholmDate, tallyUnmatched } from "@/server/deals";
+import {
+  fetchedThisWeek,
+  importDeals,
+  pathsFetchedThisWeek,
+  saveStore,
+  stockholmDate,
+  tallyUnmatched,
+} from "@/server/deals";
 
 config({ path: ".env.local", quiet: true });
 
@@ -59,6 +69,7 @@ const targets = args
     return { chain, file };
   });
 const dryRun = flags.has("--dry-run");
+const skipFresh = flags.has("--skip-fresh");
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 async function load(chain: Chain, file?: string): Promise<unknown> {
@@ -152,6 +163,12 @@ async function importIca(db: Db | null, file?: string) {
 
       let paths = flags.get("--only")?.split(",").filter(Boolean) ?? icaStorePaths(await (await open(ICA_SITEMAP)).text());
       if (paths.length === 0) throw new Error("ICA: no stores found in the sitemap");
+      if (skipFresh && db) {
+        const fresh = await pathsFetchedThisWeek(db, "ICA");
+        const before = paths.length;
+        paths = paths.filter((p) => !fresh.has(p));
+        console.log(`ICA: ${before - paths.length} stores already read this week, left out`);
+      }
       const limit = Number(flags.get("--limit") || 0);
       if (limit > 0) paths = paths.slice(0, limit);
       console.log(`ICA: ${paths.length} stores to read`);
@@ -203,6 +220,7 @@ async function importCoop(db: Db | null) {
   let matched = 0;
   let without = 0;
   let failed = 0;
+  let toRead = 0;
 
   const { chromium } = await import("@playwright/test");
   const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined });
@@ -218,9 +236,16 @@ async function importCoop(db: Db | null) {
     if (stores.length === 0) throw new Error("Coop: no stores in the store list");
     const only = flags.get("--only")?.split(",").filter(Boolean);
     if (only) stores = stores.filter((s) => only.some((o) => s.path.includes(`/${o}/`)));
+    if (skipFresh && db) {
+      const fresh = await pathsFetchedThisWeek(db, "Coop");
+      const before = stores.length;
+      stores = stores.filter((s) => !fresh.has(s.path));
+      console.log(`Coop: ${before - stores.length} stores already read this week, left out`);
+    }
     const limit = Number(flags.get("--limit") || 0);
     if (limit > 0) stores = stores.slice(0, limit);
     console.log(`Coop: ${stores.length} stores to read`);
+    toRead = stores.length;
 
     let inARow = 0;
     for (const [i, store] of stores.entries()) {
@@ -270,7 +295,7 @@ async function importCoop(db: Db | null) {
   console.log(
     `Coop: ${read} stores, ${offersTotal} offers, ${matched} matched to the register, ${without} stores without offers this week, ${failed} failed${dryRun ? " (dry run, nothing stored)" : ""}`,
   );
-  if (read === 0) throw new Error("Coop: no store had any offers, which is not believable");
+  if (read === 0 && toRead > 0) throw new Error("Coop: no store had any offers, which is not believable");
   if (failed > Math.max(3, read / 10)) throw new Error("Coop: too many stores failed");
 }
 
@@ -282,9 +307,15 @@ async function main() {
   const { db } = await import("@/db");
   const database = dryRun ? null : await db();
   let failed = false;
+  let fetched = 0;
 
-  for (const [i, { chain, file }] of targets.entries()) {
-    if (i > 0 && !file && chain !== "ICA" && chain !== "Coop") await wait(CRAWL_DELAY_MS);
+  for (const { chain, file } of targets) {
+    const whole = CHAIN_STORES.find((s) => s.chain === chain);
+    if (skipFresh && database && whole && !file && (await fetchedThisWeek(database, whole.id))) {
+      console.log(`${chain}: already fetched this week, left out`);
+      continue;
+    }
+    if (fetched++ > 0 && !file && chain !== "ICA" && chain !== "Coop") await wait(CRAWL_DELAY_MS);
     try {
       if (chain === "Coop") await importCoop(database);
       else if (chain === "ICA") await importIca(database, file);

@@ -82,6 +82,28 @@ export function stockholmDate(now = new Date()): string {
   return new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Stockholm" }).format(now);
 }
 
+/** Monday 00:00 in Sweden this week: the stores change their offers on Mondays. */
+const WEEK_START = sql`date_trunc('week', now() at time zone 'Europe/Stockholm') at time zone 'Europe/Stockholm'`;
+
+/** Whether a chain followed as a whole has had its offers fetched since this week began. */
+export async function fetchedThisWeek(db: Db, storeId: string): Promise<boolean> {
+  const rows = await db
+    .select({ id: deals.id })
+    .from(deals)
+    .where(and(eq(deals.storeId, storeId), gte(deals.scrapedAt, WEEK_START)))
+    .limit(1);
+  return rows.length > 0;
+}
+
+/** The page paths of a chain's stores whose offers have been fetched since this week began. */
+export async function pathsFetchedThisWeek(db: Db, chain: string): Promise<Set<string>> {
+  const rows = await db
+    .select({ path: stores.path })
+    .from(stores)
+    .where(and(eq(stores.chain, chain), gte(stores.offersAt, WEEK_START)));
+  return new Set(rows.map((r) => r.path));
+}
+
 /** The offers in the given stores that are valid on the given day. */
 export async function currentDeals(db: Db, storeIds: readonly string[], today = stockholmDate()): Promise<Deal[]> {
   if (storeIds.length === 0) return [];
