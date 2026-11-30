@@ -7,6 +7,13 @@
       "sourceType": "github",
       "skillPath": "skills/neon/SKILL.md",
       "computedHash": "18f5e4de54d88f84d2e36b5e4f1888211940abbd0ae794ff597556340787da77"
+    },
+    "vercel-schedules": {
+      "source": "vercel/vercel-plugin",
+      "commit": "49939fcb8bf48f36c1228c46e4ed8131451cd2f5",
+      "sourceType": "github",
+      "skillPath": "skills/vercel-schedules/SKILL.md",
+      "computedHash": "facae23bf4a18a45073c7fb4b08899990403eeb519416879b1370059d119e89e"
     }
   }
 }

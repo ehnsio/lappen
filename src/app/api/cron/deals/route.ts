@@ -1,15 +1,20 @@
-import { fromCron, startDealsImport } from "@/server/startImport";
+import { handleSchedule } from "@vercel/schedules";
+import { startDealsImport } from "@/server/startImport";
 
 /**
- * Vercel's cron (vercel.json) calls this early Monday, to start the weekly deals import on
+ * Vercel Schedules (vercel.json) runs this early Monday, to start the weekly deals import on
  * GitHub. GitHub's own schedule started the import ten hours late, or not at all, so the
- * clock is kept here instead. Vercel sends CRON_SECRET with the call; nobody else gets in.
+ * clock is kept here instead.
+ *
+ * Nothing here checks who is calling: vercel.json gives this function the schedule trigger,
+ * which takes away its public address, so only Vercel's scheduler reaches it. Do not remove
+ * that trigger without putting a check back.
+ *
+ * A failure is thrown, so that the run shows as failed in the schedule's history. Vercel
+ * does not try a failed run again; the later schedules of the week are the second chance.
  */
-export async function GET(request: Request) {
-  if (!fromCron(request.headers.get("authorization"), process.env.CRON_SECRET)) {
-    return Response.json({ error: "Unauthorized" }, { status: 401 });
-  }
-  const { status, body } = await startDealsImport({ DEALS_GITHUB_TOKEN: process.env.DEALS_GITHUB_TOKEN });
-  if (!body.started) console.error(`Deals import not started: ${body.error}`);
-  return Response.json(body, { status, headers: { "cache-control": "no-store" } });
-}
+export const POST = handleSchedule(async (run) => {
+  const { body } = await startDealsImport({ DEALS_GITHUB_TOKEN: process.env.DEALS_GITHUB_TOKEN });
+  if (!body.started) throw new Error(`Deals import not started by ${run.name}: ${body.error}`);
+  console.log(`Deals import started by ${run.name}`);
+});

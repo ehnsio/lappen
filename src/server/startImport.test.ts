@@ -1,19 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { fromCron, startDealsImport } from "./startImport";
-
-describe("fromCron", () => {
-  it("accepts only the secret, as a bearer token", () => {
-    expect(fromCron("Bearer s3cret", "s3cret")).toBe(true);
-    expect(fromCron("Bearer wrong", "s3cret")).toBe(false);
-    expect(fromCron("s3cret", "s3cret")).toBe(false);
-    expect(fromCron(null, "s3cret")).toBe(false);
-  });
-
-  it("lets nobody in when no secret is set", () => {
-    expect(fromCron("Bearer undefined", undefined)).toBe(false);
-    expect(fromCron("Bearer ", "")).toBe(false);
-  });
-});
+import { startDealsImport } from "./startImport";
 
 describe("startDealsImport", () => {
   it("starts the workflow on main, skipping what is fresh", async () => {

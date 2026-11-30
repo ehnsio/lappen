@@ -4,8 +4,8 @@ name: Weekly deals
 # Willys' and Hemköp's robots.txt asks for visits between 04:00 and 08:45 UTC.
 #
 # The clock is not kept here. GitHub's own schedule started this run ten hours late on
-# 23 and 24 Nov 2026, and not at all on the morning of 30 Nov. Vercel's cron (vercel.json)
-# starts it instead, through /api/cron/deals: Monday 05:15 and 07:40 UTC and Tuesday
+# 23 and 24 Nov 2026, and not at all on the morning of 30 Nov. Vercel Schedules
+# (vercel.json) starts it instead, through src/app/api/cron/deals: Monday 05:15 and 07:40 UTC and Tuesday
 # 05:15 UTC, each with skip_fresh, so a later run fetches only what this week's earlier
 # runs did not, and does nothing when they got everything. A run started by hand
 # fetches everything, unless skip_fresh is ticked.

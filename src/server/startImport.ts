@@ -1,21 +1,12 @@
-import { createHash, timingSafeEqual } from "node:crypto";
-
 /** Where the weekly import lives: .github/workflows/deals.yml, run from main. */
 const DISPATCH_URL = "https://api.github.com/repos/ehnsio/lappen/actions/workflows/deals.yml/dispatches";
 
 export type StartEnv = { DEALS_GITHUB_TOKEN?: string };
 
-/** True when the request carries the secret Vercel sends with its cron calls. */
-export function fromCron(authorization: string | null, secret: string | undefined): boolean {
-  if (!secret || !authorization) return false;
-  const digest = (s: string) => createHash("sha256").update(s).digest();
-  return timingSafeEqual(digest(authorization), digest(`Bearer ${secret}`));
-}
-
 /**
  * Starts the weekly deals import on GitHub, as a run that leaves out what this week's
  * earlier runs already fetched. Answers with what to tell the caller: GitHub's refusal is
- * passed on as a failure, so that Vercel's cron log shows a run that did not start.
+ * passed on as a failure, so that the schedule's history shows a run that did not start.
  */
 export async function startDealsImport(
   env: StartEnv,
