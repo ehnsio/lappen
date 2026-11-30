@@ -184,34 +184,34 @@ test("the home page goes to the list opened last, and the chooser is still reach
 });
 
 test("offers can be browsed before there is any list", async ({ page }) => {
-  await page.route("**/api/deals?*", (route) =>
-    route.fulfill({
-      json: {
-        deals: [
-          { storeId: "willys", chain: "Willys", productKey: "kaffe", title: "Bryggkaffe", offer: "2 för 89 kr", memberOnly: false, brand: null, volume: null, validTo: "2099-12-31" },
-          { storeId: "hemkop", chain: "Hemköp", productKey: "banan", title: "Bananer", offer: "19,90 kr/kg", memberOnly: false, brand: null, volume: null, validTo: "2099-12-31" },
-        ],
-      },
-    }),
-  );
+  const offers = [
+    { storeId: "willys", chain: "Willys", productKey: "kaffe", title: "Bryggkaffe", offer: "2 för 89 kr", memberOnly: false, brand: null, volume: null, validTo: "2099-12-31" },
+    { storeId: "lidl", chain: "Lidl", productKey: "banan", title: "Bananer", offer: "19,90 kr/kg", memberOnly: false, brand: null, volume: null, validTo: "2099-12-31" },
+  ];
+  // The server answers for the stores asked for, and so does this.
+  await page.route("**/api/deals?*", (route) => {
+    const asked = new URL(route.request().url()).searchParams.get("stores")!.split(",");
+    return route.fulfill({ json: { deals: offers.filter((d) => asked.includes(d.storeId)) } });
+  });
   await page.goto("/");
   await page.getByRole("link", { name: "Kampanjer" }).click();
   await expect(page).toHaveURL(/\/kampanjer$/);
 
   const chips = page.getByRole("group", { name: "Visa" });
-  await expect(chips.getByRole("button", { name: /^Alla 2/ })).toHaveAttribute("aria-pressed", "true");
+  // Before any choice, the offers are Willys': the same in every store.
+  await expect(chips.getByRole("button", { name: /^Alla 1/ })).toHaveAttribute("aria-pressed", "true");
   // No list, so nothing is "for you" and nothing can be added.
   await expect(chips.getByRole("button", { name: /^För er/ })).toHaveCount(0);
   await expect(page.getByRole("button", { name: /^Lägg till/ })).toHaveCount(0);
 
   // Without a list the stores are this device's own choice.
-  await page.getByRole("button", { name: "Hemköp, ändra butiker" }).click();
+  await page.getByRole("button", { name: "Willys, ändra butiker" }).click();
   const stores = page.getByRole("dialog", { name: "Mina butiker" });
-  await stores.getByRole("button", { name: "Hemköp", pressed: true }).click();
+  await stores.getByRole("region", { name: "Hela kedjor" }).getByRole("button", { name: /^Lidl/ }).click();
   await stores.getByRole("button", { name: "Klar" }).click();
-  await expect(chips.getByRole("button", { name: /^Alla 1/ })).toBeVisible();
+  await expect(chips.getByRole("button", { name: /^Alla 2/ })).toBeVisible();
   await page.reload();
-  await expect(chips.getByRole("button", { name: /^Alla 1/ })).toBeVisible();
+  await expect(chips.getByRole("button", { name: /^Alla 2/ })).toBeVisible();
 
   await page.getByRole("link", { name: "Lista" }).click();
   await expect(page.getByRole("button", { name: "Ny lista" })).toBeVisible();

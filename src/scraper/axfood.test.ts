@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { createLocal, type Db } from "@/db";
 import { deals, unmatched } from "@/db/schema";
 import { currentDeals, findStores, importDeals, productKeyFor, saveStore, stockholmDate, tallyUnmatched } from "@/server/deals";
-import { formatOffer, offersUrl, parseOffers } from "./axfood";
+import { formatOffer, hemkopOffersUrl, offersUrl, parseHemkopStores, parseOffers } from "./axfood";
 
 const fixture = (name: string): unknown => JSON.parse(readFileSync(`src/scraper/fixtures/${name}`, "utf8"));
 const willys = () => parseOffers("Willys", fixture("willys-offers.json"));
@@ -82,12 +82,57 @@ describe("parseOffers", () => {
     expect(() => parseOffers("Willys", { error: "nope" })).toThrow(/unexpected response/);
   });
 
-  it("builds the request for a chain's reference store", () => {
-    expect(offersUrl("Hemköp")).toBe(
-      "https://www.hemkop.se/search/campaigns/offline?q=4127&type=PERSONAL_GENERAL&page=0&size=500",
-    );
+  it("builds the request for a chain's reference store, and for one Hemköp store", () => {
+    expect(offersUrl("Willys")).toBe("https://www.willys.se/search/campaigns/offline?q=2110&type=PERSONAL_GENERAL&page=0&size=500");
     expect(offersUrl("Willys Hemma")).toContain("https://www.willys.se/search/campaigns/offline?q=2853&");
+    expect(hemkopOffersUrl("4129")).toBe("https://www.hemkop.se/search/campaigns/offline?q=4129&type=PERSONAL_GENERAL&page=0&size=500");
+    // No store stands in for Hemköp or ICA: their stores have offers of their own.
+    expect(() => offersUrl("Hemköp")).toThrow();
     expect(() => offersUrl("ICA")).toThrow();
+  });
+});
+
+describe("Hemköp's store list", () => {
+  const store = (storeId: unknown, name: unknown, more: object = {}) => ({
+    storeId,
+    name,
+    address: { line1: "Karlbergsvägen 24", postalCode: "113 27", town: "Stockholm" },
+    geoPoint: { latitude: 59.3431, longitude: 18.046 },
+    ...more,
+  });
+
+  it("reads each store with where it is", () => {
+    expect(parseHemkopStores([store("4129", "Hemköp Stockholm Odenplan")])).toEqual([
+      {
+        id: "hemkop-4129",
+        chain: "Hemköp",
+        name: "Hemköp Stockholm Odenplan",
+        address: "Karlbergsvägen 24",
+        zip: "113 27",
+        city: "Stockholm",
+        lat: 59.3431,
+        lng: 18.046,
+        path: "4129",
+      },
+    ]);
+  });
+
+  it("skips entries without a number or a name, and lists a store once", () => {
+    const stores = parseHemkopStores([store("4129", "A"), store("4129", "A"), store("4127", ""), store("../x", "B"), store(null, "C"), null]);
+    expect(stores.map((s) => s.id)).toEqual(["hemkop-4129"]);
+  });
+
+  it("leaves a position outside Sweden, or a missing one, unknown", () => {
+    const [far, none] = parseHemkopStores([
+      store("1", "A", { geoPoint: { latitude: 0, longitude: 18 } }),
+      store("2", "B", { geoPoint: null, address: null }),
+    ]);
+    expect(far).toMatchObject({ lat: null, lng: null });
+    expect(none).toMatchObject({ lat: null, lng: null, address: null, city: null });
+  });
+
+  it("fails loudly when the list has another shape", () => {
+    expect(() => parseHemkopStores({ error: "nope" })).toThrow(/unexpected store list/);
   });
 });
 

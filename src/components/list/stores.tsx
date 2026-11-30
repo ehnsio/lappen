@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { CHAIN_STORES, MAX_STORES, type StoreInfo, type StoreRef } from "@/core/types";
+import { CHAIN_STORES, MAX_STORES, RETIRED_STORE_IDS, type StoreInfo, type StoreRef } from "@/core/types";
 import { dismissHint, useOpenHints } from "@/store/device";
 import { track } from "@/store/track";
 import { CheckIcon, PlusIcon, SearchIcon } from "../icons";
@@ -161,7 +161,13 @@ export function StorePicker({ choice, center, onClose }: { choice: StoreChoice; 
                 <StoreRow
                   key={s.id}
                   store={s}
-                  detail={CHAIN_STORES.some((c) => c.id === s.id) ? "Alla butiker" : ""}
+                  detail={
+                    CHAIN_STORES.some((c) => c.id === s.id)
+                      ? "Alla butiker"
+                      : RETIRED_STORE_IDS.includes(s.id)
+                        ? "Välj er egen butik nedan"
+                        : ""
+                  }
                   on
                   full={full}
                   onToggle={() => setStore(s, false)}
@@ -172,8 +178,8 @@ export function StorePicker({ choice, center, onClose }: { choice: StoreChoice; 
         )}
 
         <section aria-label="Hitta butik" className="flex flex-col gap-2">
-          <h3 className={sectionLabel}>Hitta din ICA- eller Coop-butik</h3>
-          <p className="-mt-1 text-[13px] text-muted">Hos ICA och Coop har varje butik sina egna kampanjer.</p>
+          <h3 className={sectionLabel}>Hitta din ICA-, Coop- eller Hemköp-butik</h3>
+          <p className="-mt-1 text-[13px] text-muted">Hos ICA, Coop och Hemköp har varje butik sina egna kampanjer.</p>
           <div className="flex gap-2">
             <div className="add-field flex h-12 min-w-0 flex-1 items-center gap-2 rounded-xl border-[1.5px] border-line bg-[#FBFBFA] px-3 transition-shadow">
               <SearchIcon size={17} className="flex-none text-muted" />

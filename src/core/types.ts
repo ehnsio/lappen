@@ -95,24 +95,30 @@ export interface StoreRef {
 }
 
 /**
- * Chains followed as a whole: one store's offers stand in for all of them. Within each of
- * these, stores differ by about one offer a week. Willys Hemma, the small Willys stores,
- * is its own entry: it runs other campaigns than the large ones, at other prices.
- * Lidl has the same offers in every store. ICA and Coop are not here: their stores set
- * their own offers, so those are picked store by store.
+ * Chains followed as a whole: one store's offers stand in for all of them. Willys' stores
+ * differ by about one offer a week. Willys Hemma, the small Willys stores, is its own
+ * entry: it runs other campaigns than the large ones, at other prices. Lidl has the same
+ * offers in every store. ICA, Coop and Hemköp are not here: their stores have offers of
+ * their own, so those are picked store by store.
  */
 export const CHAIN_STORES: readonly StoreRef[] = [
   { id: "willys", chain: "Willys", name: "Willys" },
-  { id: "hemkop", chain: "Hemköp", name: "Hemköp" },
   { id: "willys-hemma", chain: "Willys Hemma", name: "Willys Hemma" },
   { id: "lidl", chain: "Lidl", name: "Lidl" },
 ];
 
 /**
- * What a list follows before it has chosen: the two chains Lappen began with. The rest are
+ * Hemköp was followed as a whole chain, under this id, until its stores turned out to
+ * differ. Lists that chose it then still carry it; it has no offers any more, and the
+ * store picker says to pick a store instead.
+ */
+export const RETIRED_STORE_IDS: readonly string[] = ["hemkop"];
+
+/**
+ * What a list follows before it has chosen: Willys, the same everywhere. The rest are
  * picked by those who shop there, so nobody's list fills with offers from a chain they never visit.
  */
-export const DEFAULT_STORES: readonly StoreRef[] = CHAIN_STORES.filter((s) => s.id === "willys" || s.id === "hemkop");
+export const DEFAULT_STORES: readonly StoreRef[] = CHAIN_STORES.filter((s) => s.id === "willys");
 
 /** How many stores a list can follow: more than this and the offers stop being readable. */
 export const MAX_STORES = 5;

@@ -326,9 +326,10 @@ describe("dishes", () => {
 });
 
 describe("deals", () => {
-  const [WILLYS, HEMKOP] = CHAIN_STORES;
+  const [WILLYS] = CHAIN_STORES;
+  const HEMKOP = { id: "hemkop-4129", chain: "Hemköp", name: "Hemköp Stockholm Odenplan" };
   const deal = (chain: string, productKey: string | null, title: string, offer = "10 kr/st") => ({
-    storeId: chain === "Willys" ? "willys" : "hemkop",
+    storeId: chain === "Willys" ? "willys" : "hemkop-4129",
     chain,
     productKey,
     title,
@@ -345,10 +346,13 @@ describe("deals", () => {
     deal("Willys", "banan", "Bananer"),
     deal("Willys", null, "Tomtebloss"),
   ];
-  const s: ListState = {
+  /** A list that has not chosen its stores: it follows Willys. */
+  const listed: ListState = {
     ...run([{ type: "putItems", items: [item("1", "Kaffe mellanrost"), item("2", "Mjölk"), item("3", "Avokado", { bought: bought("2026-11-17T10:00:00Z") })] }]),
     purchases: { bananer: { text: "Bananer", count: 4, last: "2026-11-10" } },
   };
+  /** The same list after picking its Hemköp store. */
+  const s = applyOp(listed, { type: "setStore", store: HEMKOP, on: true });
 
   it("attaches this week's offers to matching items", () => {
     const v = buildView(s, NO_FILTERS, matcher, deals);
@@ -367,7 +371,7 @@ describe("deals", () => {
 
   it("does not show an offer on a different product from the same register entry", () => {
     const dairy = [
-      deal("Hemköp", "kvarg", "Kesella kvarg naturell", "12,95 kr/st"),
+      deal("Willys", "kvarg", "Kesella kvarg naturell", "12,95 kr/st"),
       deal("Willys", "yoghurt", "Turkisk yoghurt", "16,90 kr/st"),
       deal("Willys", "ost", "Hushållsost", "69,90 kr/kg"),
       deal("Willys", "ost", "Mozzarella", "2 för 30 kr"),
@@ -389,7 +393,10 @@ describe("deals", () => {
 
   it("knows whether the offer an item was picked from is still running", () => {
     const product = { chain: "Hemköp", title: "Kaffe", brand: null, volume: null, image: null };
-    const picked = run([{ type: "putItems", items: [item("1", "Kaffe", { product })] }]);
+    const picked = run([
+      { type: "setStore", store: HEMKOP, on: true },
+      { type: "putItems", items: [item("1", "Kaffe", { product })] },
+    ]);
     const kaffe = (state: ListState, offers = deals) =>
       buildView(state, NO_FILTERS, matcher, offers).departments.flatMap((d) => d.items)[0];
 
@@ -418,7 +425,7 @@ describe("deals", () => {
 
   describe("ranking offers", () => {
     const at = (storeId: string, title: string, comparePrice: string | null, offer = "10 kr/st") => ({
-      ...deal(storeId === "hemkop" ? "Hemköp" : "Willys", "kaffe", title, offer),
+      ...deal(storeId === "hemkop-4129" ? "Hemköp" : "Willys", "kaffe", title, offer),
       storeId,
       comparePrice,
     });
@@ -436,16 +443,16 @@ describe("deals", () => {
     it("puts the lowest price per kilo first, and offers that say none after, in the order of the stores", () => {
       const offers = [
         at("willys", "Dyr", "120 kr/kg"),
-        at("hemkop", "Utan A", null),
+        at("hemkop-4129", "Utan A", null),
         at("willys", "Utan B", null),
-        at("hemkop", "Billig", "79,90 kr/kg"),
+        at("hemkop-4129", "Billig", "79,90 kr/kg"),
         at("willys", "Mellan", "99–110 kr/kg"),
       ];
-      expect(rankDeals(offers, ["willys", "hemkop"]).map((d) => d.title)).toEqual(["Billig", "Mellan", "Dyr", "Utan B", "Utan A"]);
+      expect(rankDeals(offers, ["willys", "hemkop-4129"]).map((d) => d.title)).toEqual(["Billig", "Mellan", "Dyr", "Utan B", "Utan A"]);
       // The household's first store breaks a tie.
-      const tie = [at("hemkop", "H", "50 kr/kg"), at("willys", "W", "50 kr/kg")];
-      expect(rankDeals(tie, ["willys", "hemkop"]).map((d) => d.title)).toEqual(["W", "H"]);
-      expect(rankDeals(tie, ["hemkop", "willys"]).map((d) => d.title)).toEqual(["H", "W"]);
+      const tie = [at("hemkop-4129", "H", "50 kr/kg"), at("willys", "W", "50 kr/kg")];
+      expect(rankDeals(tie, ["willys", "hemkop-4129"]).map((d) => d.title)).toEqual(["W", "H"]);
+      expect(rankDeals(tie, ["hemkop-4129", "willys"]).map((d) => d.title)).toEqual(["H", "W"]);
     });
 
     it("only compares prices in the unit most of the offers use", () => {
@@ -455,17 +462,17 @@ describe("deals", () => {
     });
 
     it("keeps the offer an item was picked from first, whatever it costs", () => {
-      const offers = [at("willys", "Billig", "50 kr/kg"), at("hemkop", "Vald", "90 kr/kg")];
-      expect(rankDeals(offers, ["willys", "hemkop"], offers[1]).map((d) => d.title)).toEqual(["Vald", "Billig"]);
+      const offers = [at("willys", "Billig", "50 kr/kg"), at("hemkop-4129", "Vald", "90 kr/kg")];
+      expect(rankDeals(offers, ["willys", "hemkop-4129"], offers[1]).map((d) => d.title)).toEqual(["Vald", "Billig"]);
     });
 
     it("shows an item's best offer on its row, and the best three under För er", () => {
       const offers = [
         at("willys", "Kaffe E", "150 kr/kg"),
         at("willys", "Kaffe C", "110 kr/kg"),
-        at("hemkop", "Kaffe A", "79 kr/kg"),
+        at("hemkop-4129", "Kaffe A", "79 kr/kg"),
         at("willys", "Kaffe D", "130 kr/kg"),
-        at("hemkop", "Kaffe B", "95 kr/kg"),
+        at("hemkop-4129", "Kaffe B", "95 kr/kg"),
       ];
       const v = buildView(s, NO_FILTERS, matcher, offers);
       const kaffe = v.departments.flatMap((d) => d.items).find((x) => x.item.id === "1")!;
@@ -505,10 +512,12 @@ describe("deals", () => {
   describe("the stores a list follows", () => {
     const ica = (n: number) => ({ id: `ica-${n}`, chain: "ICA", name: `ICA Nära ${n}` });
 
-    it("starts with the whole chains, and keeps what was chosen when only chains could be", () => {
-      expect(storesOf(s)).toEqual([WILLYS, HEMKOP]);
-      expect(storesOf({ ...s, chains: ["Hemköp"] })).toEqual([HEMKOP]);
-      expect(storesOf({ ...s, chains: [] })).toEqual([]);
+    it("starts with Willys, and keeps what was chosen when only chains could be", () => {
+      expect(storesOf(listed)).toEqual([WILLYS]);
+      expect(storesOf({ ...listed, chains: ["Willys", "Lidl"] }).map((x) => x.id)).toEqual(["willys", "lidl"]);
+      // Hemköp is no longer one chain with the same offers everywhere: its stores are picked one by one.
+      expect(storesOf({ ...listed, chains: ["Hemköp"] })).toEqual([]);
+      expect(storesOf({ ...listed, chains: [] })).toEqual([]);
       // The small Willys stores have other offers: followed only when chosen.
       const hemma = CHAIN_STORES.find((c) => c.id === "willys-hemma")!;
       expect(storesOf(applyOp(s, { type: "setStore", store: hemma, on: true }))).toEqual([WILLYS, HEMKOP, hemma]);
@@ -539,7 +548,7 @@ describe("deals", () => {
     it("stops at five, and adding one twice changes nothing", () => {
       let state = s;
       for (const n of [1, 2, 3, 4, 5]) state = applyOp(state, { type: "setStore", store: ica(n), on: true });
-      expect(storesOf(state).map((x) => x.id)).toEqual(["willys", "hemkop", "ica-1", "ica-2", "ica-3"]);
+      expect(storesOf(state).map((x) => x.id)).toEqual(["willys", "hemkop-4129", "ica-1", "ica-2", "ica-3"]);
       expect(applyOp(state, { type: "setStore", store: ica(1), on: true })).toEqual(state);
       // Dropping one makes room again.
       const room = applyOp(state, { type: "setStore", store: WILLYS, on: false });
@@ -552,7 +561,8 @@ describe("deals", () => {
     });
 
     it("still understands a device that picks whole chains", () => {
-      expect(storesOf(applyOp(s, { type: "setChain", chain: "Hemköp", on: false }))).toEqual([WILLYS]);
+      expect(storesOf(applyOp(s, { type: "setChain", chain: "Willys", on: false }))).toEqual([HEMKOP]);
+      expect(applyOp(s, { type: "setChain", chain: "Hemköp", on: true })).toEqual(s);
       expect(applyOp(s, { type: "setChain", chain: "ICA", on: true })).toEqual(s);
     });
   });

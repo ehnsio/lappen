@@ -2,20 +2,75 @@ import type { Chain } from "@/core/types";
 
 /**
  * Willys and Hemköp are both Axfood chains on the same web platform. Their
- * offer pages load one JSON document per store; offers are almost identical
- * between stores of the same kind (about one differs), so one store per kind
- * stands in for all of them. Willys Hemma, the small Willys stores, has its own offers.
+ * offer pages load one JSON document per store.
+ *
+ * Willys' offers are almost identical between stores of the same kind (about one differs),
+ * so one store per kind stands in for all of them. Willys Hemma, the small Willys stores,
+ * has its own offers.
+ *
+ * Hemköp's stores run local offers of their own next to the chain's: two Stockholm stores
+ * differed by nine offers in one week. So every Hemköp store is read (see `parseHemkopStores`).
  */
 export const AXFOOD: Partial<Record<Chain, { host: string; store: string }>> = {
   Willys: { host: "www.willys.se", store: "2110" },
   "Willys Hemma": { host: "www.willys.se", store: "2853" },
-  Hemköp: { host: "www.hemkop.se", store: "4127" },
 };
+
+const HEMKOP_HOST = "www.hemkop.se";
+
+const campaignsUrl = (host: string, store: string) =>
+  `https://${host}/search/campaigns/offline?q=${store}&type=PERSONAL_GENERAL&page=0&size=500`;
 
 export function offersUrl(chain: Chain): string {
   const site = AXFOOD[chain];
   if (!site) throw new Error(`No offer source for ${chain}`);
-  return `https://${site.host}/search/campaigns/offline?q=${site.store}&type=PERSONAL_GENERAL&page=0&size=500`;
+  return campaignsUrl(site.host, site.store);
+}
+
+/** Every Hemköp store, with where it is: what the site's own store picker reads. */
+export const HEMKOP_STORES_URL = `https://${HEMKOP_HOST}/axfood/rest/store`;
+
+/** `path` is Hemköp's number for the store: "4129". */
+export const hemkopOffersUrl = (path: string) => campaignsUrl(HEMKOP_HOST, path);
+
+export interface HemkopStore {
+  id: string;
+  chain: "Hemköp";
+  name: string;
+  address: string | null;
+  zip: string | null;
+  city: string | null;
+  lat: number | null;
+  lng: number | null;
+  path: string;
+}
+
+/** The stores in Hemköp's store list. Entries without a number or a name are skipped. */
+export function parseHemkopStores(json: unknown): HemkopStore[] {
+  if (!Array.isArray(json)) throw new Error("Hemköp: unexpected store list");
+  const stores = new Map<string, HemkopStore>();
+  for (const s of json as Record<string, unknown>[]) {
+    const number = text(s?.storeId);
+    const name = text(s?.name);
+    if (!number || !/^\d{1,10}$/.test(number) || !name) continue;
+    const address = (s.address ?? {}) as Record<string, unknown>;
+    const point = (s.geoPoint ?? {}) as Record<string, unknown>;
+    const lat = typeof point.latitude === "number" && point.latitude >= 54 && point.latitude <= 70 ? point.latitude : null;
+    const lng = typeof point.longitude === "number" && point.longitude >= 10 && point.longitude <= 25 ? point.longitude : null;
+    stores.set(number, {
+      id: `hemkop-${number}`,
+      chain: "Hemköp",
+      name,
+      address: text(address.line1),
+      zip: text(address.postalCode),
+      city: text(address.town),
+      // A store somewhere outside Sweden is a store with a mistyped position: better unknown.
+      lat: lat !== null && lng !== null ? lat : null,
+      lng: lat !== null && lng !== null ? lng : null,
+      path: number,
+    });
+  }
+  return [...stores.values()];
 }
 
 export interface Offer {
@@ -77,8 +132,9 @@ function isoDate(value: unknown): string | null {
   return m ? `${m[3]}-${m[2]}-${m[1]}` : null;
 }
 
-const text = (value: unknown): string | null =>
-  typeof value === "string" && value.trim() ? value.replace(/\s+/g, " ").trim() : null;
+function text(value: unknown): string | null {
+  return typeof value === "string" && value.trim() ? value.replace(/\s+/g, " ").trim() : null;
+}
 
 /** Brands arrive in capitals from Willys ("ARLA") and mixed from Hemköp ("Garant"). */
 const brandCase = (brand: string) =>

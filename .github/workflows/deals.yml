@@ -13,7 +13,11 @@ on:
   workflow_dispatch:
     inputs:
       chains:
-        description: Import Willys, Willys Hemma, Hemköp and Lidl
+        description: Import Willys, Willys Hemma and Lidl
+        type: boolean
+        default: true
+      hemkop:
+        description: Read every Hemköp store (about 35 minutes)
         type: boolean
         default: true
       ica:
@@ -47,10 +51,34 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       # One request per chain per week, ten seconds apart; Lidl is its front page and the week's
-      # handful of offer pages. Hemköp's terms of use limit its content to
-      # personal use and its robots.txt disallows this URL pattern; the owner has chosen
-      # to include it. Remove a chain here if the store asks.
-      - run: pnpm deals:import Willys WillysHemma Hemköp Lidl ${{ inputs.skip_fresh && '--skip-fresh' || '' }}
+      # handful of offer pages. Remove a chain here if the store asks.
+      - run: pnpm deals:import Willys WillysHemma Lidl ${{ inputs.skip_fresh && '--skip-fresh' || '' }}
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+
+  # Hemköp's stores run local offers next to the chain's, so each store's offers are read:
+  # about 200 requests, ten seconds apart as its robots.txt asks, some 35 minutes. Started
+  # at 05:15 or 07:40 UTC that ends inside the 04:00 to 08:45 UTC window the robots.txt
+  # names. Hemköp's terms of use limit its content to personal use and its robots.txt
+  # disallows this URL pattern; the owner has chosen to include it. Remove this job if
+  # Hemköp asks.
+  hemkop:
+    if: inputs.hemkop
+    runs-on: ubuntu-latest
+    # A later run waits for an earlier one still reading, then leaves out what it read.
+    concurrency:
+      group: deals-hemkop
+      cancel-in-progress: false
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm deals:import Hemköp ${{ inputs.skip_fresh && '--skip-fresh' || '' }}
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
 

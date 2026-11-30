@@ -2,7 +2,7 @@
  * Fetches this week's offers and stores them as deals, in place of last week's.
  *
  *   pnpm deals:import Willys                 fetch and store (needs DATABASE_URL)
- *   pnpm deals:import Willys WillysHemma Hemköp Lidl   several; a name is written without spaces
+ *   pnpm deals:import Willys WillysHemma Lidl   several; a name is written without spaces
  *   pnpm deals:import Willys --dry-run       fetch and report, store nothing
  *   pnpm deals:import Willys=offers.json     read a saved response instead of fetching
  *   pnpm deals:import Willys --local         store in the local development database
@@ -13,13 +13,17 @@
  *   pnpm deals:import Coop                   every Coop store, one page each: about two hours
  *   pnpm deals:import Coop --limit=5         only the first five stores
  *   pnpm deals:import Coop --only=coop-finn-malmgren
+ *   pnpm deals:import Hemköp                 every Hemköp store, one request each: about 35 minutes
+ *   pnpm deals:import Hemköp --limit=5       only the first five stores
+ *   pnpm deals:import Hemköp --only=4129     by Hemköp's number for the store
  *   pnpm deals:import Willys ICA --skip-fresh   leave out what was already fetched this week
- *                                            (a chain, or an ICA or Coop store), so a
+ *                                            (a chain, or an ICA, Coop or Hemköp store), so a
  *                                            second scheduled run only makes up what is missing
  *
  * Willys and Hemköp: their robots.txt asks for visits between 04:00 and 08:45 UTC and ten
- * seconds between requests. The weekly workflow runs inside that window; this script
- * makes one request per chain and waits between chains.
+ * seconds between requests. The weekly workflow runs inside that window. This script makes
+ * one request per Willys chain, waiting between chains, and one per Hemköp store, waiting
+ * between stores: Hemköp's stores have local offers of their own.
  *
  * ICA and Coop: each store has its own offers page, and the pages are opened in a browser
  * (`pnpm exec playwright install chromium` once), with a pause between stores.
@@ -28,7 +32,7 @@ import { readFile } from "node:fs/promises";
 import { config } from "dotenv";
 import { CHAIN_STORES, CHAINS, type Chain } from "@/core/types";
 import type { Db } from "@/db";
-import { offersUrl, parseOffers } from "@/scraper/axfood";
+import { HEMKOP_STORES_URL, hemkopOffersUrl, offersUrl, parseHemkopStores, parseOffers } from "@/scraper/axfood";
 import { ICA_SITEMAP, icaOffersUrl, icaStorePaths, isIcaStoreUnpublished, parseIcaOffers, parseIcaStore } from "@/scraper/ica";
 import { COOP_STORES_PAGE, coopStoreUrl, isCoopOffers, isCoopStoreList, parseCoopOffers, parseCoopStores } from "@/scraper/coop";
 import { LIDL_HOME, lidlOfferPages, parseLidlOffers } from "@/scraper/lidl";
@@ -72,13 +76,21 @@ const dryRun = flags.has("--dry-run");
 const skipFresh = flags.has("--skip-fresh");
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-async function load(chain: Chain, file?: string): Promise<unknown> {
-  if (file) return JSON.parse(await readFile(file, "utf8"));
-  const res = await fetch(offersUrl(chain), {
+async function getJson(url: string): Promise<unknown> {
+  const res = await fetch(url, {
     headers: { accept: "application/json", "user-agent": "Mozilla/5.0 (compatible; weekly-offers-import)" },
   });
-  if (!res.ok) throw new Error(`${chain}: HTTP ${res.status}`);
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return res.json();
+}
+
+async function load(chain: Chain, file?: string): Promise<unknown> {
+  if (file) return JSON.parse(await readFile(file, "utf8"));
+  try {
+    return await getJson(offersUrl(chain));
+  } catch (e) {
+    throw new Error(`${chain}: ${e instanceof Error ? e.message : e}`);
+  }
 }
 
 /** Lidl: the front page says which offer pages this week has; each is then fetched, unhurried. */
@@ -112,6 +124,80 @@ async function importChain(db: Db | null, chain: Chain, file?: string) {
     `${chain}: ${summary.offers} offers, ${summary.matched} matched to the register${dryRun ? " (dry run, nothing stored)" : ""}`,
   );
   if (summary.unmatchedTitles.length > 0) console.log(`  not in the register: ${summary.unmatchedTitles.join(" · ")}`);
+}
+
+/**
+ * Every Hemköp store's offers, one request per store, ten seconds apart as Hemköp's
+ * robots.txt asks. The store list is the one the site's own store picker reads. A store
+ * without offers on the web is left as it was; a store that fails keeps the offers it had.
+ * `file` is one store's saved offers, for trying the parser: stored under `--only`'s number.
+ */
+async function importHemkop(db: Db | null, file?: string) {
+  const unmatchedTitles = new Set<string>();
+  let read = 0;
+  let offersTotal = 0;
+  let matched = 0;
+  let without = 0;
+  let failed = 0;
+
+  if (file) {
+    const offers = parseOffers("Hemköp", JSON.parse(await readFile(file, "utf8")));
+    const id = `hemkop-${flags.get("--only") || "saved"}`;
+    const summary = await importDeals(db!, id, offers, { write: !dryRun });
+    if (!dryRun) await tallyUnmatched(db!, summary.unmatchedTitles);
+    console.log(`Hemköp, ${id}: ${summary.offers} offers, ${summary.matched} matched to the register`);
+    return;
+  }
+
+  let stores = parseHemkopStores(await getJson(HEMKOP_STORES_URL));
+  if (stores.length === 0) throw new Error("Hemköp: no stores in the store list");
+  const only = flags.get("--only")?.split(",").filter(Boolean);
+  if (only) stores = stores.filter((s) => only.includes(s.path));
+  if (skipFresh && db) {
+    const fresh = await pathsFetchedThisWeek(db, "Hemköp");
+    const before = stores.length;
+    stores = stores.filter((s) => !fresh.has(s.path));
+    console.log(`Hemköp: ${before - stores.length} stores already read this week, left out`);
+  }
+  const limit = Number(flags.get("--limit") || 0);
+  if (limit > 0) stores = stores.slice(0, limit);
+  console.log(`Hemköp: ${stores.length} stores to read`);
+
+  let inARow = 0;
+  for (const [i, store] of stores.entries()) {
+    await wait(CRAWL_DELAY_MS);
+    try {
+      const offers = parseOffers("Hemköp", await getJson(hemkopOffersUrl(store.path)));
+      inARow = 0;
+      if (offers.length === 0) {
+        without++;
+        if (stores.length <= 20) console.log(`  ${i + 1}/${stores.length} ${store.name}: no offers this week`);
+        continue;
+      }
+      const summary = await importDeals(db!, store.id, offers, { write: !dryRun, allowEmpty: true });
+      if (!dryRun) await saveStore(db!, store);
+      read++;
+      offersTotal += summary.offers;
+      matched += summary.matched;
+      summary.unmatchedTitles.forEach((t) => unmatchedTitles.add(t));
+      if (stores.length <= 20 || (i + 1) % 50 === 0) console.log(`  ${i + 1}/${stores.length} ${store.name}: ${summary.offers} offers`);
+    } catch (e) {
+      failed++;
+      console.error(`  ${store.name} (${store.path}): ${e instanceof Error ? e.message.split("\n")[0] : e}`);
+      if (++inARow >= ICA_GIVE_UP_AFTER) throw new Error(`Hemköp: ${inARow} stores in a row failed, giving up`);
+    }
+  }
+
+  if (!dryRun) {
+    await tallyUnmatched(db!, unmatchedTitles);
+    // Hemköp used to be one stand-in store under the id "hemkop": its offers are no store's.
+    if (read > 0) await importDeals(db!, "hemkop", [], { allowEmpty: true });
+  }
+  console.log(
+    `Hemköp: ${read} stores, ${offersTotal} offers, ${matched} matched to the register, ${without} stores without offers this week, ${failed} failed${dryRun ? " (dry run, nothing stored)" : ""}`,
+  );
+  if (read === 0 && stores.length > 0) throw new Error("Hemköp: no store had any offers, which is not believable");
+  if (failed > Math.max(3, read / 10)) throw new Error("Hemköp: too many stores failed");
 }
 
 /**
@@ -315,10 +401,11 @@ async function main() {
       console.log(`${chain}: already fetched this week, left out`);
       continue;
     }
-    if (fetched++ > 0 && !file && chain !== "ICA" && chain !== "Coop") await wait(CRAWL_DELAY_MS);
+    if (fetched++ > 0 && !file && chain !== "ICA" && chain !== "Coop" && chain !== "Hemköp") await wait(CRAWL_DELAY_MS);
     try {
       if (chain === "Coop") await importCoop(database);
       else if (chain === "ICA") await importIca(database, file);
+      else if (chain === "Hemköp") await importHemkop(database, file);
       else await importChain(database, chain, file);
     } catch (e) {
       failed = true;

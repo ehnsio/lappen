@@ -1,11 +1,11 @@
 import { expect, test, type Page } from "@playwright/test";
-import { newList } from "./helpers";
+import { LIDL, newList } from "./helpers";
 
 // There is one layout for every screen size; the tests run it at phone and desktop widths.
 const isMobile = () => true;
 
 const deal = (chain: string, productKey: string | null, title: string, offer: string, memberOnly = false) => ({
-  storeId: chain === "Willys" ? "willys" : chain === "Hemköp" ? "hemkop" : "ica-1",
+  storeId: chain === "Willys" ? "willys" : chain === "Lidl" ? "lidl" : "ica-1",
   chain,
   productKey,
   title,
@@ -17,7 +17,7 @@ const deal = (chain: string, productKey: string | null, title: string, offer: st
 });
 const DEALS = [
   deal("Willys", "kaffe", "Bryggkaffe", "2 för 89 kr"),
-  deal("Hemköp", "kaffe", "Kaffe", "2 för 129 kr", true),
+  deal("Lidl", "kaffe", "Kaffe", "2 för 129 kr", true),
   {
     ...deal("Willys", "banan", "Bananer", "19,90 kr/kg"),
     brand: "Chiquita",
@@ -63,7 +63,7 @@ async function openList(page: Page) {
     const found = q ? ICA_STORES.filter((s) => `${s.name} ${s.city}`.toLowerCase().includes(q)) : ICA_STORES.map((s, i) => ({ ...s, distanceKm: 0.4 + i }));
     return route.fulfill({ json: { stores: found } });
   });
-  await page.goto(`/l/${await newList(page.request)}`);
+  await page.goto(`/l/${await newList(page.request, "Hemma", [LIDL])}`);
   await expect(page.getByRole("heading", { name: "Hemma" })).toBeVisible();
 }
 
@@ -109,10 +109,10 @@ test("items on offer are marked, and the list can be narrowed to them", async ({
   await expect(offers).toHaveCount(2);
   await expect(offers.first()).toContainText("Bryggkaffe");
   await expect(offers.first()).toContainText("Willys · 2 för 89 kr · t.o.m. 31/12");
-  await expect(offers.last()).toContainText("Hemköp · 2 för 129 kr · medlem");
+  await expect(offers.last()).toContainText("Lidl · 2 för 129 kr · medlem");
 
   // A tap opens the whole offer on top of the editor, and closing it comes back to the editor.
-  await offers.last().getByRole("button", { name: /^Visa Kaffe, Hemköp/ }).click();
+  await offers.last().getByRole("button", { name: /^Visa Kaffe, Lidl/ }).click();
   const detail = page.getByRole("dialog", { name: "Kampanj: Kaffe" });
   await expect(detail).toContainText("medlemspris");
   await detail.getByRole("button", { name: "Stäng", exact: true }).click();
@@ -211,7 +211,7 @@ test("an offer shows its details and can be put on the list", async ({ page }) =
 
   // Turning off a chain removes its offers everywhere.
   const stores = await openStores(page);
-  await stores.getByRole("button", { name: "Hemköp", pressed: true }).click();
+  await stores.getByRole("button", { name: "Lidl", pressed: true }).click();
   await stores.getByRole("button", { name: "Klar" }).click();
   await expect(page.getByRole("group", { name: "Visa" }).getByRole("button", { name: /^För er 2/ })).toBeVisible();
   await backToList(page);
@@ -261,24 +261,24 @@ test("a tip says that stores can be chosen, until the picker has been opened", a
 
 test("an item's offers come best first, three at a time", async ({ page }) => {
   const coffee = (storeId: string, title: string, perKilo: number) => ({
-    ...deal(storeId === "willys" ? "Willys" : "Hemköp", "kaffe", title, `${perKilo / 2} kr/st`),
+    ...deal(storeId === "willys" ? "Willys" : "Lidl", "kaffe", title, `${perKilo / 2} kr/st`),
     storeId,
     comparePrice: `${perKilo} kr/kg`,
   });
   const offers = [
     coffee("willys", "Kaffe dyrast", 150),
     coffee("willys", "Kaffe tredje", 110),
-    coffee("hemkop", "Kaffe billigast", 80),
+    coffee("lidl", "Kaffe billigast", 80),
     coffee("willys", "Kaffe fjärde", 130),
-    coffee("hemkop", "Kaffe näst", 95),
+    coffee("lidl", "Kaffe näst", 95),
   ];
   await page.addInitScript(() => (localStorage.setItem("lappen:intro", "1"), localStorage.setItem("lappen:name", "Testare")));
   await page.route("**/api/deals?*", (route) => route.fulfill({ json: { deals: offers } }));
-  await page.goto(`/l/${await newList(page.request)}`);
+  await page.goto(`/l/${await newList(page.request, "Hemma", [LIDL])}`);
   await add(page, "Kaffe");
 
   // The row shows the best offer, wherever it is, and says how many more there are.
-  await expect(row(page, "Kaffe")).toContainText("Hemköp 40 kr/st");
+  await expect(row(page, "Kaffe")).toContainText("Lidl 40 kr/st");
   await expect(row(page, "Kaffe")).toContainText("+4");
 
   await openDeals(page);
@@ -297,10 +297,10 @@ test("with no chain chosen there are no deals", async ({ page }) => {
   await add(page, "Kaffe");
   await openDeals(page);
   const stores = await openStores(page);
-  await stores.getByRole("button", { name: "Hemköp", pressed: true }).click();
+  await stores.getByRole("button", { name: "Lidl", pressed: true }).click();
   await stores.getByRole("button", { name: "Willys", pressed: true }).click();
   // Dropped chains can be taken back from the same sheet.
-  await expect(stores.getByRole("region", { name: "Hela kedjor" }).getByRole("button")).toHaveText([/^Willys/, /^Hemköp/, /^Willys Hemma/, /^Lidl/]);
+  await expect(stores.getByRole("region", { name: "Hela kedjor" }).getByRole("button")).toHaveText([/^Willys/, /^Willys Hemma/, /^Lidl/]);
   await stores.getByRole("button", { name: "Klar" }).click();
   await expect(page.getByRole("main").getByText("Välj minst en butik.")).toBeVisible();
   await backToList(page);
@@ -353,7 +353,7 @@ test("an ICA store is found by name or nearby, and its offers join the list's", 
   await expect(near.getByRole("button", { name: /Nummer 4/ })).toHaveAttribute("aria-disabled", "true");
   await near.getByRole("button", { name: /Nummer 4/ }).click({ force: true });
   await expect(stores.getByRole("region", { name: "Valda butiker" }).getByRole("button")).toHaveCount(5);
-  await stores.getByRole("region", { name: "Valda butiker" }).getByRole("button", { name: /^Hemköp/ }).click();
+  await stores.getByRole("region", { name: "Valda butiker" }).getByRole("button", { name: /^Lidl/ }).click();
   await near.getByRole("button", { name: /Nummer 4/ }).click();
   await expect(near.getByRole("button", { name: /Nummer 4/ })).toHaveAttribute("aria-pressed", "true");
   await stores.getByRole("button", { name: "Klar" }).click();
@@ -405,4 +405,25 @@ test("choosing Kampanj and a dish shows both groups", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Bocka av Kaffe" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Bocka av Avokado" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Bocka av Mjölk" })).toBeHidden();
+});
+
+test("a list that followed Hemköp as a whole chain is told to pick its store", async ({ page }) => {
+  await page.addInitScript(() => (localStorage.setItem("lappen:intro", "1"), localStorage.setItem("lappen:name", "Testare")));
+  await page.route("**/api/deals?*", (route) => route.fulfill({ json: { deals: [] } }));
+  const odenplan = { id: "hemkop-4129", chain: "Hemköp", name: "Hemköp Stockholm Odenplan", address: "Karlbergsvägen 24", city: "Stockholm" };
+  await page.route("**/api/stores?*", (route) => route.fulfill({ json: { stores: [odenplan] } }));
+  // Chosen back when one Hemköp store stood in for all of them.
+  await page.goto(`/l/${await newList(page.request, "Hemma", [{ id: "hemkop", chain: "Hemköp", name: "Hemköp" }])}`);
+  await openDeals(page);
+
+  const stores = await openStores(page);
+  const chosen = stores.getByRole("region", { name: "Valda butiker" });
+  await expect(chosen.getByRole("button", { name: "Hemköp, Välj er egen butik nedan" })).toBeVisible();
+  // Hemköp is no longer among the whole chains: its stores have offers of their own.
+  await expect(stores.getByRole("region", { name: "Hela kedjor" }).getByRole("button")).toHaveText([/^Willys Hemma/, /^Lidl/]);
+
+  await chosen.getByRole("button", { name: /^Hemköp/ }).click();
+  await stores.getByLabel("Sök butik").fill("odenplan");
+  await stores.getByRole("list", { name: "Sökträffar" }).getByRole("button", { name: /Odenplan/ }).click();
+  await expect(chosen.getByRole("button")).toHaveText([/^Willys/, /^Hemköp Stockholm Odenplan/]);
 });
