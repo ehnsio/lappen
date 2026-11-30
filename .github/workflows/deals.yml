@@ -3,16 +3,13 @@ name: Weekly deals
 # Offers change on Mondays, so this runs early Monday.
 # Willys' and Hemköp's robots.txt asks for visits between 04:00 and 08:45 UTC.
 #
-# GitHub does not promise to start a scheduled run: in busy hours it drops some, and
-# on 23 Nov 2026 it never started this one. So the run is scheduled three times, and
-# scheduled runs pass --skip-fresh: a later run fetches only what this week's earlier
+# The clock is not kept here. GitHub's own schedule started this run ten hours late on
+# 23 and 24 Nov 2026, and not at all on the morning of 30 Nov. Vercel's cron (vercel.json)
+# starts it instead, through /api/cron/deals: Monday 05:15 and 07:40 UTC and Tuesday
+# 05:15 UTC, each with skip_fresh, so a later run fetches only what this week's earlier
 # runs did not, and does nothing when they got everything. A run started by hand
-# fetches everything.
+# fetches everything, unless skip_fresh is ticked.
 on:
-  schedule:
-    - cron: "15 5 * * 1"
-    - cron: "40 7 * * 1"
-    - cron: "15 5 * * 2"
   workflow_dispatch:
     inputs:
       chains:
@@ -27,10 +24,14 @@ on:
         description: Read every Coop store (about two hours)
         type: boolean
         default: true
+      skip_fresh:
+        description: Leave out what was already fetched this week
+        type: boolean
+        default: false
 
 jobs:
   chains:
-    if: github.event_name == 'schedule' || inputs.chains
+    if: inputs.chains
     runs-on: ubuntu-latest
     # A later run waits for an earlier one still reading, then leaves out what it read.
     concurrency:
@@ -49,7 +50,7 @@ jobs:
       # handful of offer pages. Hemköp's terms of use limit its content to
       # personal use and its robots.txt disallows this URL pattern; the owner has chosen
       # to include it. Remove a chain here if the store asks.
-      - run: pnpm deals:import Willys WillysHemma Hemköp Lidl ${{ github.event_name == 'schedule' && '--skip-fresh' || '' }}
+      - run: pnpm deals:import Willys WillysHemma Hemköp Lidl ${{ inputs.skip_fresh && '--skip-fresh' || '' }}
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
 
@@ -58,7 +59,7 @@ jobs:
   # site answers browsers only, so they are opened in one. The owner has chosen to
   # include ICA. Remove this job if ICA asks.
   ica:
-    if: github.event_name == 'schedule' || inputs.ica
+    if: inputs.ica
     runs-on: ubuntu-latest
     # A later run waits for an earlier one still reading, then leaves out what it read.
     concurrency:
@@ -74,7 +75,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install --with-deps chromium
-      - run: pnpm deals:import ICA ${{ github.event_name == 'schedule' && '--skip-fresh' || '' }}
+      - run: pnpm deals:import ICA ${{ inputs.skip_fresh && '--skip-fresh' || '' }}
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
 
@@ -83,7 +84,7 @@ jobs:
   # Coop's robots.txt leaves these pages open. The owner has chosen to include Coop.
   # Remove this job if Coop asks.
   coop:
-    if: github.event_name == 'schedule' || inputs.coop
+    if: inputs.coop
     runs-on: ubuntu-latest
     # A later run waits for an earlier one still reading, then leaves out what it read.
     concurrency:
@@ -99,6 +100,6 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install --with-deps chromium
-      - run: pnpm deals:import Coop ${{ github.event_name == 'schedule' && '--skip-fresh' || '' }}
+      - run: pnpm deals:import Coop ${{ inputs.skip_fresh && '--skip-fresh' || '' }}
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
