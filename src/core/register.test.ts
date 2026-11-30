@@ -120,6 +120,27 @@ describe("matching free text", () => {
     ["Bryggkaffe 450 g", "kaffe", "exakt"],
     ["Crème fraiche 34 %", "creme", "exakt"],
     ["Havregryn 1,5 kg", "havregryn", "exakt"],
+    // Two words that are one in the register, either way round.
+    ["färs kyckling", "kycklingfars", "exakt"],
+    ["Kyckling färs 500 g", "kycklingfars", "exakt"],
+    ["bröd råg", "brod", "exakt"],
+    // What people wrote and placed themselves, and offers that used to land in Övrigt.
+    ["Dumplings", "dumplings", "exakt"],
+    ["Veg dumplings", "dumplings", "exakt"],
+    ["Hummus", "hummus", "exakt"],
+    ["Norrloumi", "halloumi", "exakt"],
+    ["Näsdukar", "servetter", "exakt"],
+    ["Lagerblad", "kryddor", "exakt"],
+    ["Matgryn", "bulgur", "exakt"],
+    ["Glasspint", "glass", "exakt"],
+    ["Svensk kycklinglårfilé", "kyckling", "exakt"],
+    ["Chokladbollar sockerfria", "kakor", "exakt"],
+    ["Lussekatter 5-pack", "bullar", "exakt"],
+    ["Brie Fransk 31%", "ost", "exakt"],
+    ["Gulaschsoppa", "soppa", "sammansatt"],
+    ["Revbensspjäll tjocka", "revben", "exakt"],
+    ["Blodpudding", "blodpudding", "exakt"],
+    ["Broccolibuketter", "broccoli", "exakt"],
   ];
 
   it.each(cases)("%s → %s (%s)", (text, key, how) => {
@@ -130,6 +151,13 @@ describe("matching free text", () => {
 
   it("prefers the earlier word", () => {
     expect(matcher.match("Ost till pastan")?.key).toBe("ost");
+  });
+
+  it("does not read one thing as another that is spelt alike", () => {
+    // A Christmas gnome is not Comté, and a lager is not Jarlsberg.
+    expect(matcher.match("Tomte 31cm")).toBeNull();
+    expect(matcher.match("Carlsberg Alkoholfri 6-p")?.key).not.toBe("ost");
+    expect(matcher.match("Varma koppen")?.key).not.toBe("skinka");
   });
 
   it.each(["Present till mormor", "xyz", "", "2 st"])("finds nothing for %j", (text) => {

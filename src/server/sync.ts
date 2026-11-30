@@ -1,4 +1,5 @@
 import { eq, sql } from "drizzle-orm";
+import { DEPARTMENT_BY_ID } from "@/core/departments";
 import { applyOp, emptyList, type ListState, type Op } from "@/core/ops";
 import { matcher } from "@/core/register";
 import { SLUG_PATTERN, type SyncRequest, type SyncResponse } from "@/core/sync";
@@ -68,6 +69,7 @@ export async function syncList(db: Db, slug: string, body: unknown): Promise<Syn
   if (!SLUG_PATTERN.test(slug)) throw new SyncError(404, "No such list");
   const req = parse(body);
   const applied: Op[] = [];
+  const placed: Placed[] = [];
 
   // Most requests are a device asking "anything new?". That needs no lock and, when
   // nothing is new, no more than the version: one small read.
@@ -98,13 +100,23 @@ export async function syncList(db: Db, slug: string, body: unknown): Promise<Syn
     const recent = [...row.recentBatches];
     for (const batch of req.batches) {
       if (recent.includes(batch.id)) continue;
+      const chosen: Placed[] = [];
       try {
-        state = batch.ops.reduce(applyOp, state);
+        let next = state;
+        for (const op of batch.ops) {
+          // A move names the item only by id: its text is read before the change is applied.
+          const moved = op.type === "setCat" ? next.items.find((i) => i.id === op.id) : undefined;
+          if (moved && op.type === "setCat") chosen.push({ text: moved.text, cat: op.cat });
+          if (op.type === "learn") chosen.push({ text: op.text, cat: op.cat });
+          next = applyOp(next, op);
+        }
+        state = next;
       } catch {
         throw new SyncError(400, "Change could not be applied");
       }
       recent.push(batch.id);
       applied.push(...batch.ops);
+      placed.push(...chosen);
     }
 
     if (applied.length === 0) {
@@ -121,7 +133,7 @@ export async function syncList(db: Db, slug: string, body: unknown): Promise<Syn
   });
 
   // Best effort, outside the transaction: a failed tally must never fail a sync.
-  await tallyUnmatched(db, applied).catch(() => {});
+  await tallyPlacements(db, applied, placed).catch(() => {});
   return response;
 }
 
@@ -134,25 +146,37 @@ export async function deleteList(db: Db, slug: string): Promise<void> {
     .where(eq(lists.slug, slug));
 }
 
+/** A department someone chose for a text: answering "Var i butiken finns …?", or moving an item. */
+interface Placed {
+  text: string;
+  cat: string;
+}
+
 /**
- * Records texts the register does not know, with the department people chose,
- * so the register can be grown from real use.
+ * Records where the register falls short, so it can be grown from real use: texts it
+ * does not know ("item"), with the department people chose, and texts it does know that
+ * people put somewhere else than it would ("move"). Only words are kept, never which list.
  */
-async function tallyUnmatched(db: Db, ops: Op[]): Promise<void> {
-  const seen: { text: string; cat: string | null }[] = [];
+async function tallyPlacements(db: Db, ops: Op[], placed: Placed[]): Promise<void> {
+  const seen: { text: string; source: "item" | "move"; cat: string | null }[] = [];
   for (const op of ops) {
-    if (op.type === "learn") seen.push({ text: op.text, cat: op.cat });
-    else if (op.type === "putItems") {
-      for (const item of op.items) if (item.cat === "okand") seen.push({ text: item.text, cat: null });
-    }
+    if (op.type !== "putItems") continue;
+    // Added without saying where it is: the question was skipped.
+    for (const item of op.items) if (item.cat === "okand" && !matcher.match(item.text)) seen.push({ text: item.text, source: "item", cat: null });
   }
-  for (const { text, cat } of seen) {
+  for (const { text, cat } of placed) {
+    if (typeof text !== "string" || typeof cat !== "string" || !(cat in DEPARTMENT_BY_ID) || cat === "okand") continue;
+    const match = matcher.match(text);
+    if (!match) seen.push({ text, source: "item", cat });
+    // Put where the register would have put it: nothing to learn.
+    else if (matcher.product(match.key)?.cat !== cat) seen.push({ text, source: "move", cat });
+  }
+  for (const { text, source, cat } of seen) {
     const key = norm(text);
-    if (!key || key.length > 80 || matcher.match(text)) continue;
-    const picked = cat ? { [cat]: 1 } : {};
+    if (!key || key.length > 80) continue;
     await db
       .insert(unmatched)
-      .values({ normText: key, source: "item", sampleText: text.slice(0, 80), pickedCats: picked })
+      .values({ normText: key, source, sampleText: text.slice(0, 80), pickedCats: cat ? { [cat]: 1 } : {} })
       .onConflictDoUpdate({
         target: [unmatched.normText, unmatched.source],
         set: {

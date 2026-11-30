@@ -20,6 +20,12 @@ export interface Match {
   word: string;
   /** The register word it matched: "kvarg", "riven ost". Two texts with the same term mean the same thing. */
   term: string;
+  /**
+   * The text names no kind at all, only the general thing: "Bröd", "Kaffe 450 g". Not
+   * "Orientaliskt bröd", where another word says which, and not "Kycklinglår", which is
+   * itself a kind of kyckling.
+   */
+  anyKind: boolean;
 }
 
 export interface Matcher {
@@ -88,16 +94,46 @@ const STOPWORDS = new Set(
 /** Each word further into the text counts a little less: "Avokado till tacos" is avocado. */
 const POSITION_PENALTY = 3;
 
+/** Words that say how much, not what: an offer on "Bröd 4-pack" is still an offer on any bread. */
+const AMOUNT_WORDS = new Set("pack ml cl dl gr hg eko ekologisk ekologiska svensk svenska färsk färska".split(" "));
+
 /**
- * Whether two matched texts are about the same thing to buy. Sharing a
- * register product is not enough: kvarg and yoghurt sit together for the
- * sake of the department, but an offer on one is not an offer on the other.
- * The terms must be the same, or one must be the general form of the other
- * ("ost" and "hushållsost", "kaffe" and "bryggkaffe").
+ * The kind of thing a text is about, as exactly as the text says it. A compound the
+ * register does not list keeps its own word: "vörtbröd" is matched as a bread, but it is
+ * still vörtbröd and not any bread. Otherwise it is the register's word, which also
+ * straightens out typos and inflections.
  */
-export function sameThing(a: Match | null, b: Match | null): boolean {
-  if (!a || !b || a.key !== b.key) return false;
-  return a.term.includes(b.term) || b.term.includes(a.term);
+const kindOf = (m: Match) => (m.how === "sammansatt" ? m.word : m.term);
+
+/**
+ * Whether an offer is worth showing on the thing someone wants. Sharing a register
+ * product is not enough: kvarg and yoghurt sit together for the sake of the department,
+ * but an offer on one is not an offer on the other. The words must be the same, or one
+ * the general form of the other ("ost" and "hushållsost", "rågbröd" and any bread).
+ *
+ * This is generous on purpose: an offer on another bread, shown on rye bread, costs a
+ * glance; an offer that is missed costs money. `sameKind` says which of them are spot on.
+ */
+export function sameThing(wanted: Match | null, offered: Match | null): boolean {
+  if (!wanted || !offered || wanted.key !== offered.key) return false;
+  return wanted.term.includes(offered.term) || offered.term.includes(wanted.term);
+}
+
+/**
+ * Whether an offer is on the very kind someone wrote: what puts it ahead of the other
+ * offers `sameThing` lets through. Someone who wrote the general word gets every kind of
+ * it: "bröd" gets vörtbröd and rågbröd. Someone who wrote a kind gets that kind:
+ * "rågbröd" gets rågbröd, not vörtbröd. An offer that names no kind at all ("Bröd",
+ * "Kaffe 450 g") can be any of them, so it counts; one that names another kind
+ * ("Orientaliskt bröd"), or a wider kind than the one wanted ("Kycklinglår" for
+ * kycklinglårfilé), does not.
+ */
+export function sameKind(wanted: Match | null, offered: Match | null): boolean {
+  if (!wanted || !offered || wanted.key !== offered.key) return false;
+  const want = kindOf(wanted);
+  const offer = kindOf(offered);
+  if (offer.includes(want)) return true;
+  return offered.anyKind && want.includes(offer);
 }
 
 export function createMatcher(products: readonly Product[]): Matcher {
@@ -105,9 +141,11 @@ export function createMatcher(products: readonly Product[]): Matcher {
   const singles: { word: string; key: string }[] = [];
   const phrases: { word: string; key: string }[] = [];
   const exact = new Map<string, string>();
+  const wordsOf = new Map<string, string[]>();
 
   for (const p of products) {
     byKey.set(p.key, p);
+    wordsOf.set(p.key, p.words.map(fold));
     for (const raw of p.words) {
       const word = fold(raw);
       (word.includes(" ") ? phrases : singles).push({ word, key: p.key });
@@ -130,7 +168,13 @@ export function createMatcher(products: readonly Product[]): Matcher {
     const tokens = tokenize(text);
     let best: Match | null = null;
     const consider = (key: string, score: number, how: MatchHow, word: string, term: string) => {
-      if (!best || score > best.score) best = { key, score, how, word, term };
+      if (!best || score > best.score) {
+        const own = new Set(word.split(" "));
+        const bare = tokens.every((t) => own.has(t) || STOPWORDS.has(t) || AMOUNT_WORDS.has(t));
+        // General: no other word for the same product is part of this one, as "kyckling" is of "kycklinglår".
+        const general = how !== "sammansatt" && !(wordsOf.get(key) ?? []).some((w) => w !== term && term.includes(w));
+        best = { key, score, how, word, term, anyKind: bare && general };
+      }
     };
 
     tokens.forEach((t, pos) => {
@@ -145,6 +189,12 @@ export function createMatcher(products: readonly Product[]): Matcher {
           for (const { word, key } of phrases) {
             if (lev(phrase, word) <= 2) consider(key, 105 - penalty, "stavning", phrase, word);
           }
+        // Two words that are one word in the register, in either order: "färs kyckling"
+        // and "kyckling färs" are kycklingfärs, not mince of any sort.
+        for (const joined of [next + t, t + next]) {
+          const whole = exact.get(joined);
+          if (whole) consider(whole, 108 - penalty, "exakt", phrase, joined);
+        }
       }
 
       if (STOPWORDS.has(t)) return;

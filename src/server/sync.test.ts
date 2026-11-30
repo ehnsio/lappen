@@ -123,4 +123,20 @@ describe("syncList", () => {
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ normText: "grillhandske", count: 3, pickedCats: { hushall: 2 } });
   });
+
+  it("tallies items moved to another department than the register's, by their text", async () => {
+    const moves = () => db.select().from(unmatched).then((rows) => rows.filter((r) => r.source === "move" || r.normText === "stekspade").sort((a, b) => a.normText.localeCompare(b.normText)));
+    const move = (id: string, cat: string) => ({ type: "setCat", id, cat }) as Op;
+    const s = slug();
+    await syncList(db, s, { since: 0, create: true, batches: [{ id: "b1", ops: [put(item("a", "Mjölk"), item("b", "Stekspade"))] }] });
+    // Milk is dairy in the register: moving it elsewhere is worth knowing, moving it back is not.
+    await syncList(db, s, { since: 1, batches: [{ id: "b2", ops: [move("a", "skafferi"), move("a", "mejeri"), move("b", "hushall"), move("gone", "frys")] }] });
+    await syncList(db, slug(), { since: 0, create: true, batches: [{ id: "b1", ops: [put(item("a", "mjölk")), move("a", "skafferi")] }] });
+
+    expect(await moves()).toEqual([
+      expect.objectContaining({ normText: "mjölk", source: "move", sampleText: "Mjölk", count: 2, pickedCats: { skafferi: 2 } }),
+      // The register does not know it: counted with the other unknown texts, with the department picked.
+      expect.objectContaining({ normText: "stekspade", source: "item", pickedCats: { hushall: 1 } }),
+    ]);
+  });
 });

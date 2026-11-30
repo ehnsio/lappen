@@ -391,6 +391,39 @@ describe("deals", () => {
     expect(offersOn("Disktabletter")).toEqual([]);
   });
 
+  it("shows offers on relatives too, but the very kind that was written first", () => {
+    const offers = [
+      { ...deal("Willys", null, "Vörtbröd"), comparePrice: "20 kr/kg" },
+      { ...deal("Willys", null, "Orientaliskt bröd 4-pack"), comparePrice: "30 kr/kg" },
+      { ...deal("Willys", null, "Rågbröd skivat"), comparePrice: "60 kr/kg" },
+      { ...deal("Willys", null, "Bröd 500 g"), comparePrice: "50 kr/kg" },
+      deal("Willys", null, "Kycklingfilé"),
+      deal("Willys", null, "Kycklinglårfilé"),
+      deal("Willys", null, "Kycklinglår"),
+      deal("Willys", null, "Kycklingfärs"),
+      deal("Willys", null, "Nötfärs"),
+    ];
+    const offersOn = (text: string) =>
+      buildView(run([{ type: "putItems", items: [item("x", text)] }]), NO_FILTERS, matcher, offers)
+        .departments[0].items[0].deals.map((d) => d.title);
+
+    // Rye bread and bread that may be rye first, though they cost more; then the other breads, by price.
+    const rye = ["Bröd 500 g", "Rågbröd skivat", "Vörtbröd", "Orientaliskt bröd 4-pack"];
+    expect(offersOn("Garant rågbröd")).toEqual(rye);
+    expect(offersOn("Sånt där gott rågbröd")).toEqual(rye);
+    // A typo does not lose the offer, or its place.
+    expect(offersOn("rågbrödd")).toEqual(rye);
+    // The general word has no favourite: cheapest first.
+    expect(offersOn("Bröd")).toEqual(["Vörtbröd", "Orientaliskt bröd 4-pack", "Bröd 500 g", "Rågbröd skivat"]);
+
+    // Thigh fillets first for thigh fillets; thighs on the bone are still worth a look.
+    expect(offersOn("Kycklinglårfilé")[0]).toBe("Kycklinglårfilé");
+    expect(offersOn("Kycklinglårfilé")).toContain("Kycklinglår");
+    // Two words that name one thing: chicken mince, not any mince and not any chicken.
+    expect(offersOn("färs kyckling")).toEqual(["Kycklingfärs"]);
+    expect(offersOn("Färs")).toEqual(["Nötfärs"]);
+  });
+
   it("knows whether the offer an item was picked from is still running", () => {
     const product = { chain: "Hemköp", title: "Kaffe", brand: null, volume: null, image: null };
     const picked = run([

@@ -1,6 +1,6 @@
 import { place, type Placement } from "./classify";
 import { DEPARTMENT_BY_ID, DEPARTMENTS, type Department, type DepartmentId } from "./departments";
-import { fuzzyIncludes, sameThing, type Match, type Matcher } from "./match";
+import { fuzzyIncludes, sameKind, sameThing, type Match, type Matcher } from "./match";
 import { storesOf, type ListState } from "./ops";
 import { parseText, type Priority } from "./text";
 import type { Deal, Item, Tag } from "./types";
@@ -75,12 +75,19 @@ export function comparePriceOf(deal: Pick<Deal, "comparePrice">): { value: numbe
 }
 
 /**
- * Offers on one thing, best first: the one the item was picked from, then the lowest price
- * per kilo or litre among those that say one in the unit most of them use, then the rest.
+ * Offers on one thing, best first: the one the item was picked from, then those on the
+ * very kind that was written (`spotOn`: rye bread before other bread, for "rågbröd"), then
+ * the lowest price per kilo or litre among those that say one in the unit most of them use,
+ * then the rest.
  * Ties, and offers that say no such price, go by the order the stores were chosen in: the
  * household's first store first. A price for members is ranked like any other.
  */
-export function rankDeals(deals: readonly Deal[], storeOrder: readonly string[], picked: Deal | null = null): Deal[] {
+export function rankDeals(
+  deals: readonly Deal[],
+  storeOrder: readonly string[],
+  picked: Deal | null = null,
+  spotOn: ReadonlySet<Deal> | null = null,
+): Deal[] {
   const prices = new Map(deals.map((d) => [d, comparePriceOf(d)]));
   const units = new Map<string, number>();
   for (const p of prices.values()) if (p) units.set(p.unit, (units.get(p.unit) ?? 0) + 1);
@@ -96,6 +103,7 @@ export function rankDeals(deals: readonly Deal[], storeOrder: readonly string[],
   return [...deals].sort(
     (a, b) =>
       Number(b === picked) - Number(a === picked) ||
+      (spotOn ? Number(spotOn.has(b)) - Number(spotOn.has(a)) : 0) ||
       price(a) - price(b) ||
       store(a) - store(b) ||
       a.title.localeCompare(b.title, "sv"),
@@ -209,7 +217,10 @@ export function buildView(
   const dealsFor = (i: Item) => {
     const found = dealsForText(i.text);
     const picked = pickedDeal(i);
-    return rankDeals(picked && !found.includes(picked) ? [picked, ...found] : found, storeOrder, picked);
+    // Offers on the very kind that was written go before offers on its relatives.
+    const wanted = matcher.match(i.text);
+    const spotOn = new Set(found.filter((d) => sameKind(wanted, matcher.match(d.title))));
+    return rankDeals(picked && !found.includes(picked) ? [picked, ...found] : found, storeOrder, picked, spotOn);
   };
 
   const tagById = new Map(state.tags.map((t) => [t.id, t]));

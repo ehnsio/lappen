@@ -77,14 +77,17 @@ export const deals = pgTable(
 );
 
 /**
- * Texts the register could not place, across all lists, for batch review.
- * No list is recorded: this is only a tally of words.
+ * Texts the register could not place, or placed somewhere else than people did, across
+ * all lists, for batch review. No list is recorded: this is only a tally of words.
  */
 export const unmatched = pgTable(
   "unmatched",
   {
     normText: text("norm_text").notNull(),
-    /** "item" for something a user wrote, "offer" for a scraped deal title. */
+    /**
+     * "item" for something a user wrote that the register does not know, "move" for
+     * something it does know that a user put in another department, "offer" for a scraped deal title.
+     */
     source: text("source").notNull(),
     sampleText: text("sample_text").notNull(),
     count: integer("count").notNull().default(1),
