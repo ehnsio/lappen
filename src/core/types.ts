@@ -148,6 +148,11 @@ export interface Deal {
   offer: string;
   /** Only for members of the chain's loyalty programme. */
   memberOnly: boolean;
+  /**
+   * The list's other stores of the same chain that have this very offer. Not sent by the
+   * server: filled in when the same offer in several stores is told once (`sameOfferOnce`).
+   */
+  alsoIn?: string[];
   /** Last day of the offer, ISO date. */
   validTo: string;
   /** First day of the offer, ISO date. */

@@ -102,6 +102,30 @@ export function rankDeals(deals: readonly Deal[], storeOrder: readonly string[],
   );
 }
 
+/**
+ * The same offer in several stores of one chain, told once. A list that follows three
+ * Hemköp stores would otherwise read the chain's offers three times over. The offer is kept
+ * in the store chosen first, and says which of the others have it too.
+ */
+export function sameOfferOnce(deals: readonly Deal[], storeOrder: readonly string[]): Deal[] {
+  const at = (d: Deal) => {
+    const i = storeOrder.indexOf(d.storeId);
+    return i < 0 ? storeOrder.length : i;
+  };
+  const stores = new Map<string, Deal[]>();
+  for (const d of deals) {
+    const key = [d.chain, d.title, d.brand, d.volume, d.offer, d.memberOnly, d.validFrom, d.validTo, d.comparePrice, d.limit]
+      .map((v) => v ?? "")
+      .join("|");
+    stores.set(key, [...(stores.get(key) ?? []), d]);
+  }
+  return [...stores.values()].map((same) => {
+    const [first, ...rest] = [...same].sort((a, b) => at(a) - at(b));
+    const alsoIn = [...new Set(rest.map((d) => d.storeId))].filter((id) => id !== first.storeId);
+    return alsoIn.length > 0 ? { ...first, alsoIn } : first;
+  });
+}
+
 export interface DealsView {
   /** Every offer in the list's stores. */
   all: DealRow[];
@@ -162,7 +186,7 @@ export function buildView(
 ): ListView {
   const storeOrder = storesOf(state).map((s) => s.id);
   const stores = new Set(storeOrder);
-  const deals = allDeals.filter((d) => stores.has(d.storeId));
+  const deals = sameOfferOnce(allDeals.filter((d) => stores.has(d.storeId)), storeOrder);
   // Offers are matched here, with this device's register, rather than trusting the key stored at import.
   const dealsByKey = new Map<string, { deal: Deal; match: Match }[]>();
   for (const deal of deals) {
@@ -179,7 +203,7 @@ export function buildView(
     const p = i.product;
     if (!p) return null;
     // In the very store it was picked in; items picked before stores could be chosen only know the chain.
-    const there = (d: Deal) => (p.storeId ? d.storeId === p.storeId : d.chain === p.chain);
+    const there = (d: Deal) => (p.storeId ? d.storeId === p.storeId || !!d.alsoIn?.includes(p.storeId) : d.chain === p.chain);
     return deals.find((d) => there(d) && d.title === p.title && d.brand === p.brand) ?? null;
   };
   const dealsFor = (i: Item) => {
@@ -454,9 +478,7 @@ export function exploreDeals(
  * Nothing is "for you" and nothing is on a list.
  */
 export function genericDealRows(deals: readonly Deal[], storeIds: readonly string[], matcher: Matcher): DealRow[] {
-  return deals
-    .filter((d) => storeIds.includes(d.storeId))
-    .map((deal) => ({
+  return sameOfferOnce(deals.filter((d) => storeIds.includes(d.storeId)), storeIds).map((deal) => ({
       deal,
       inList: false,
       related: [],

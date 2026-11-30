@@ -427,3 +427,23 @@ test("a list that followed Hemköp as a whole chain is told to pick its store", 
   await stores.getByRole("list", { name: "Sökträffar" }).getByRole("button", { name: /Odenplan/ }).click();
   await expect(chosen.getByRole("button")).toHaveText([/^Willys/, /^Hemköp Stockholm Odenplan/]);
 });
+
+test("the same offer in several of the list's stores is shown once", async ({ page }) => {
+  const hemkop = ["Odenplan", "Torsplan", "Östermalmstorg"].map((place, i) => ({ id: `hemkop-${i + 1}`, chain: "Hemköp", name: `Hemköp Stockholm ${place}` }));
+  const at = (n: number, title: string) => ({ ...deal("Hemköp", null, title, "10 kr/st"), storeId: `hemkop-${n}` });
+  const offers = [at(1, "Dumplings"), at(2, "Dumplings"), at(3, "Dumplings"), at(1, "Gouda"), at(3, "Gouda"), at(2, "Oreo")];
+  await page.addInitScript(() => (localStorage.setItem("lappen:intro", "1"), localStorage.setItem("lappen:name", "Testare")));
+  await page.route("**/api/deals?*", (route) => route.fulfill({ json: { deals: offers } }));
+  await page.goto(`/l/${await newList(page.request, "Hemma", hemkop)}`);
+  await openDeals(page);
+
+  await expect(page.getByRole("group", { name: "Visa" }).getByRole("button", { name: /^Alla 3/ })).toBeVisible();
+  // In every Hemköp the list follows it is Hemköp's offer; in some, it says how many; in one, which.
+  await expect(page.getByRole("button", { name: "Visa Dumplings, Hemköp 10 kr/st" })).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "Visa Gouda, 2 Hemköp-butiker 10 kr/st" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Visa Oreo, Hemköp Stockholm Torsplan 10 kr/st" })).toBeVisible();
+
+  // The offer's own sheet names the stores.
+  await page.getByRole("button", { name: /^Visa Gouda/ }).click();
+  await expect(page.getByRole("dialog", { name: "Kampanj: Gouda" })).toContainText("Hemköp Stockholm Odenplan, Hemköp Stockholm Östermalmstorg");
+});

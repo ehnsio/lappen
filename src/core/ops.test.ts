@@ -545,6 +545,32 @@ describe("deals", () => {
       expect(view.deals[0].storeId).toBe("ica-2");
     });
 
+    it("tells the same offer in several stores of a chain once, in the store chosen first", () => {
+      const three = [ica(1), ica(2), ica(3)].reduce((st, store) => applyOp(st, { type: "setStore", store, on: true }), listed);
+      const inStore = (n: number, title: string, offer = "39 kr/st") => ({ ...deal("ICA", "kaffe", title, offer), storeId: `ica-${n}` });
+      const offers = [
+        inStore(2, "Mellanrost"),
+        inStore(1, "Mellanrost"),
+        inStore(3, "Mellanrost"),
+        // Another price is another offer, and so is the same offer in another chain.
+        inStore(3, "Mörkrost"),
+        inStore(1, "Mörkrost", "35 kr/st"),
+        deal("Willys", "kaffe", "Mellanrost", "39 kr/st"),
+      ];
+      const rows = buildView(three, NO_FILTERS, matcher, offers).deals.all.map((r) => [r.deal.title, r.deal.storeId, r.deal.alsoIn ?? []]);
+      expect(rows).toEqual([
+        ["Mellanrost", "ica-1", ["ica-2", "ica-3"]],
+        ["Mörkrost", "ica-3", []],
+        ["Mörkrost", "ica-1", []],
+        ["Mellanrost", "willys", []],
+      ]);
+      // Picked in a store that shares the offer: still the item's offer.
+      const product = { chain: "ICA", storeId: "ica-3", store: "ICA Nära 3", title: "Mellanrost", brand: null, volume: null, image: null };
+      const picked = applyOp(three, { type: "putItems", items: [{ ...item("9", "Mellanrost"), product }] });
+      const view = buildView(picked, NO_FILTERS, matcher, offers).departments.flatMap((d) => d.items).find((v) => v.item.id === "9")!;
+      expect(view.pickedDeal).toMatchObject({ storeId: "ica-1", alsoIn: ["ica-2", "ica-3"] });
+    });
+
     it("stops at five, and adding one twice changes nothing", () => {
       let state = s;
       for (const n of [1, 2, 3, 4, 5]) state = applyOp(state, { type: "setStore", store: ica(n), on: true });

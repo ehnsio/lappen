@@ -59,10 +59,17 @@ export const shortStoreName = (name: string) =>
 
 /**
  * Where an offer is. For a chain followed as a whole that is the chain. For chains whose
- * stores each have their own offers it is the store: "ICA" alone does not say which ICA.
+ * stores each have their own offers it is the store: "ICA" alone does not say which ICA,
+ * unless the offer is the same in every one of the list's ICA stores.
  */
 export function whereIs(deal: Deal, stores: readonly StoreRef[], short = false): string {
   if (CHAIN_STORES.some((s) => s.id === deal.storeId)) return deal.chain;
+  // The same offer in several of the list's stores. In all of that chain's it is simply the
+  // chain's offer; in some, "2 Hemköp-butiker", and the offer's own sheet names them.
+  if (deal.alsoIn?.length) {
+    const count = deal.alsoIn.length + 1;
+    return count >= stores.filter((s) => s.chain === deal.chain).length ? deal.chain : `${count} ${deal.chain}-butiker`;
+  }
   const name = stores.find((s) => s.id === deal.storeId)?.name;
   return name ? (short ? shortStoreName(name) : name) : deal.chain;
 }
@@ -147,7 +154,7 @@ function DealDetail({
           </span>
           <div className="min-w-0 flex-1">
             <div className="text-xs font-semibold text-muted">
-              {source.stores.find((s) => s.id === deal.storeId)?.name ?? deal.chain}
+              {[deal.storeId, ...(deal.alsoIn ?? [])].map((id) => source.stores.find((s) => s.id === id)?.name ?? deal.chain).join(", ")}
               {deal.memberOnly && " · medlemspris"}
             </div>
             <h2 className="font-display text-[22px] leading-tight font-bold tracking-[-0.02em]">{deal.title}</h2>
