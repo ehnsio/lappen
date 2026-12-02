@@ -532,6 +532,32 @@ describe("deals", () => {
       expect(groups[0].rows.map((r) => r.deal.title)).toEqual(["Bananer", "Bryggkaffe"]);
     });
 
+    it("forgives typos in what people write, but does not read an offer title as a typo", () => {
+      const typed = applyOp({ ...s, items: [] }, { type: "putItems", items: [item("7", "Dumle"), item("8", "kycklnig")] });
+      const offers = [at("willys", "Humle", "20 kr/st"), at("willys", "Dumle", "25 kr/st"), at("willys", "Kyckling", "59 kr/kg")];
+      const view = buildView(typed, NO_FILTERS, matcher, offers).deals;
+      expect(view.forYou.map((g) => [g.title, g.rows.map((r) => r.deal.title)])).toEqual([
+        ["kycklnig", ["Kyckling"]],
+        ["Dumle", ["Dumle"]],
+      ]);
+      expect(view.all.find((r) => r.deal.title === "Humle")).toMatchObject({ related: [], relevant: false });
+    });
+
+    it("does not call something added once a habit", () => {
+      const once: ListState = {
+        ...s,
+        items: [],
+        purchases: {
+          kaffe: { text: "Kaffe", count: 1, last: "2026-11-01" },
+          bananer: { text: "Bananer", count: 2, last: "2026-11-01" },
+        },
+      };
+      const offers = [at("willys", "Bryggkaffe", "90 kr/kg"), { ...deal("Willys", "banan", "Bananer"), comparePrice: "19 kr/kg" }];
+      const view = buildView(once, NO_FILTERS, matcher, offers).deals;
+      expect(view.forYou.map((g) => [g.title, g.rows.map((r) => r.deal.title)])).toEqual([["Ni brukar köpa", ["Bananer"]]]);
+      expect(view.all.find((r) => r.deal.title === "Bryggkaffe")).toMatchObject({ relevant: false });
+    });
+
     it("lists the items as the list does: by department, with what is needed now first", () => {
       const two = applyOp(s, { type: "putItems", items: [item("9", "Bananer")] });
       const offers = [at("willys", "Bryggkaffe", "90 kr/kg"), { ...deal("Willys", "banan", "Bananer"), comparePrice: "19 kr/kg" }];
@@ -636,7 +662,6 @@ describe("deals", () => {
     expect(row("Bananer")).toMatchObject({ related: [], relevant: true });
     // Avokado is bought already, so its offer is no longer about this trip.
     expect(row("Avokado 3-pack")).toMatchObject({ related: [], relevant: false });
-    expect(v.deals.newCount).toBe(1);
 
     const exact = applyOp(s, { type: "putItems", items: [item("9", "bananer")] });
     expect(buildView(exact, NO_FILTERS, matcher, deals).deals.all.find((r) => r.deal.title === "Bananer")).toMatchObject({

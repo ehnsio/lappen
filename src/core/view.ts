@@ -62,6 +62,8 @@ export interface ForYouGroup {
 /** How many offers an item shows at first, and how many "Ni brukar köpa" does. */
 export const ITEM_OFFERS_SHOWN = 3;
 export const USUAL_OFFERS_SHOWN = 8;
+/** How many times a thing must have been added before its offers count as "Ni brukar köpa". */
+export const USUAL_MIN_ADDED = 2;
 
 /** What something costs per kilo, litre or piece, read from "163,40–166,67 kr/kg". The lower end of a range. */
 export function comparePriceOf(deal: Pick<Deal, "comparePrice">): { value: number; unit: string } | null {
@@ -143,8 +145,6 @@ export interface DealsView {
   relevant: DealRow[];
   /** Every other offer in the list's stores. */
   others: DealRow[];
-  /** Offers on things the list usually has but does not have right now: the number on the tab. */
-  newCount: number;
 }
 
 export interface DepartmentView {
@@ -199,7 +199,10 @@ export function buildView(
   const dealsByKey = new Map<string, { deal: Deal; match: Match }[]>();
   for (const deal of deals) {
     const match = matcher.match(deal.title);
-    if (match) dealsByKey.set(match.key, [...(dealsByKey.get(match.key) ?? []), { deal, match }]);
+    // Stores do not misspell what they sell: a title that only matches as a typo of something
+    // ("Lindor" for bindor, "Julkorv" for julkort) is another thing, and is no offer on it.
+    // What people write is still read with its typos forgiven.
+    if (match && match.how !== "stavning") dealsByKey.set(match.key, [...(dealsByKey.get(match.key) ?? []), { deal, match }]);
   }
   const dealsForText = (text: string): Deal[] => {
     const match = matcher.match(text);
@@ -283,8 +286,10 @@ export function buildView(
   }
   const openTexts = new Set(allOpen.map((i) => i.text.toLowerCase()));
   // How often the list has added the thing each offer is on: what "Ni brukar köpa" is ordered by.
+  // Once is not a habit: something added a single time, for one recipe, should not keep coming back.
   const addedTimes = new Map<Deal, number>();
   for (const p of Object.values(state.purchases)) {
+    if (p.count < USUAL_MIN_ADDED) continue;
     for (const deal of dealsForText(p.text)) addedTimes.set(deal, Math.max(addedTimes.get(deal) ?? 0, p.count));
   }
   const usuallyBought = new Set(addedTimes.keys());
@@ -334,7 +339,6 @@ export function buildView(
       forYou,
       relevant,
       others: rows.filter((r) => !r.relevant),
-      newCount: usual.length,
     },
     prioCounts: { 1: countPrio(1), 2: countPrio(2), 3: countPrio(3) },
     tags: state.tags.map((tag) => {

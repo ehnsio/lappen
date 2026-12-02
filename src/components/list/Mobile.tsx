@@ -681,13 +681,6 @@ export function MobileList({ list, onDialog }: { list: ListController; onDialog(
           <TagIcon size={21} />
           Kampanjer
           <span className={`size-1 rounded-full ${isList ? "bg-transparent" : "bg-accent"}`} />
-          {view.deals.newCount > 0 && (
-            <span className="absolute top-1.5 left-[calc(50%+6px)] flex h-[17px] min-w-[17px] items-center justify-center rounded-full bg-[#E08A00] px-1 text-[10px] font-bold text-white">
-              <span className="sr-only">, </span>
-              {view.deals.newCount}
-              <span className="sr-only"> nya</span>
-            </span>
-          )}
         </button>
       </nav>
 

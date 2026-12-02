@@ -133,8 +133,12 @@ describe("matching free text", () => {
     ["Lagerblad", "kryddor", "exakt"],
     ["Matgryn", "bulgur", "exakt"],
     ["Glasspint", "glass", "exakt"],
+    ["Bars", "proteinbar", "exakt"],
+    ["Rött The", "te", "exakt"],
+    ["Müslibars", "proteinbar", "exakt"],
+    ["Ansiktsvatten", "hudvard", "exakt"],
     ["Svensk kycklinglårfilé", "kyckling", "exakt"],
-    ["Chokladbollar sockerfria", "kakor", "exakt"],
+    ["Chokladbollar sockerfria", "fikabrod", "exakt"],
     ["Lussekatter 5-pack", "bullar", "exakt"],
     ["Brie Fransk 31%", "ost", "exakt"],
     ["Gulaschsoppa", "soppa", "sammansatt"],
@@ -170,6 +174,15 @@ describe("place", () => {
 
   it("uses the register by default", () => {
     expect(place(item("Avokado 3 st"), {}, matcher)).toMatchObject({ cat: "frukt", by: "register", unsure: false });
+  });
+
+  it("keeps snacks in a department of their own", () => {
+    for (const text of ["Chips", "Lösgodis", "Marabou mjölkchoklad", "Cashewnötter", "Bars", "Läsk", "Julmust"])
+      expect(place(item(text), {}, matcher), text).toMatchObject({ cat: "snacks", by: "register" });
+    for (const text of ["Kex", "Ballerina", "Pepparkakor"]) expect(place(item(text), {}, matcher).cat, text).toBe("snacks");
+    // Other drinks stay in the pantry, and what is baked fresh stays with the bread.
+    expect(place(item("Saft"), {}, matcher).cat).toBe("skafferi");
+    for (const text of ["Muffins", "Chokladbollar", "Kanelbullar"]) expect(place(item(text), {}, matcher).cat, text).toBe("brod");
   });
 
   it("lets what the list has learned win over the register", () => {

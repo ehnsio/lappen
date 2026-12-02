@@ -4,6 +4,7 @@ export type DepartmentId =
   | "mejeri"
   | "kott"
   | "skafferi"
+  | "snacks"
   | "fryst"
   | "hushall"
   | "okand";
@@ -21,6 +22,7 @@ export const DEPARTMENTS: readonly Department[] = [
   { id: "mejeri", name: "Mejeri & ägg", dot: "#3B76B5" },
   { id: "kott", name: "Kött & fisk", dot: "#B5473B" },
   { id: "skafferi", name: "Skafferi", dot: "#8A6A4B" },
+  { id: "snacks", name: "Snacks & godis", dot: "#A8558F" },
   { id: "fryst", name: "Fryst", dot: "#2E9AA8" },
   { id: "hushall", name: "Hushåll & övrigt", dot: "#7A7A73" },
   { id: "okand", name: "Osorterat", dot: "#B9B9B2" },
