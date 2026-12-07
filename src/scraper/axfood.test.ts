@@ -1,8 +1,9 @@
 import { readFileSync } from "node:fs";
+import { eq } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
 import { createLocal, type Db } from "@/db";
 import { deals, unmatched } from "@/db/schema";
-import { currentDeals, findStores, importDeals, productKeyFor, saveStore, stockholmDate, tallyUnmatched } from "@/server/deals";
+import { clearDeals, currentDeals, findStores, importDeals, productKeyFor, saveStore, stockholmDate, tallyUnmatched } from "@/server/deals";
 import { formatOffer, hemkopOffersUrl, offersUrl, parseHemkopStores, parseOffers } from "./axfood";
 
 const fixture = (name: string): unknown => JSON.parse(readFileSync(`src/scraper/fixtures/${name}`, "utf8"));
@@ -156,9 +157,11 @@ describe("importDeals", () => {
     db = await createLocal();
   });
   const shown = (store: string, day = "2026-11-17") => currentDeals(db, [store], day);
+  /** A Tuesday in week 47, when the fixtures' offers run. */
+  const at = { today: "2026-11-17" };
 
   it("stores a store's offers and serves the ones valid today", async () => {
-    const summary = await importDeals(db, "willys", willys());
+    const summary = await importDeals(db, "willys", willys(), at);
     expect(summary).toMatchObject({ storeId: "willys", offers: 10 });
     expect(summary.matched + summary.unmatchedTitles.length).toBeGreaterThanOrEqual(10 - 2);
 
@@ -179,7 +182,7 @@ describe("importDeals", () => {
   });
 
   it("serves only the stores asked for", async () => {
-    await importDeals(db, "hemkop", hemkop());
+    await importDeals(db, "hemkop", hemkop(), at);
     expect(await shown("hemkop")).toHaveLength(10);
     expect(await currentDeals(db, ["willys", "hemkop"], "2026-11-17")).toHaveLength(20);
     expect(await currentDeals(db, [], "2026-11-17")).toEqual([]);
@@ -187,26 +190,71 @@ describe("importDeals", () => {
   });
 
   it("replaces what the store had, keeps no history, and leaves other stores alone", async () => {
-    await importDeals(db, "willys", willys().slice(0, 3));
+    await importDeals(db, "willys", willys().slice(0, 3), at);
     expect(await shown("willys")).toHaveLength(3);
     expect(await shown("hemkop")).toHaveLength(10);
     expect((await db.select().from(deals)).filter((d) => d.storeId === "willys")).toHaveLength(3);
   });
 
   it("stores an offer once when the source lists it twice", async () => {
-    await importDeals(db, "willys", [...willys(), ...willys()]);
+    await importDeals(db, "willys", [...willys(), ...willys()], at);
     expect(await shown("willys")).toHaveLength(10);
   });
 
   it("keeps a chain's stored deals when a fetch comes back empty", async () => {
-    await expect(importDeals(db, "willys", [])).rejects.toThrow(/no offers/);
+    await expect(importDeals(db, "willys", [], at)).rejects.toThrow(/no offers/);
     expect(await shown("willys")).toHaveLength(10);
   });
 
-  it("lets a single store have no offers", async () => {
-    await importDeals(db, "ica-1", willys().slice(0, 2));
-    await importDeals(db, "ica-1", [], { allowEmpty: true });
-    expect(await shown("ica-1")).toEqual([]);
+  it("lets a single store have no offers, keeping what it had until it ends", async () => {
+    await importDeals(db, "ica-1", willys().slice(0, 2), at);
+    await importDeals(db, "ica-1", [], { allowEmpty: true, ...at });
+    expect(await shown("ica-1")).toHaveLength(2);
+    // Days later, what has ended is gone with the next import.
+    await importDeals(db, "ica-1", [], { allowEmpty: true, today: "2026-12-01" });
+    expect(await db.select().from(deals).where(eq(deals.storeId, "ica-1"))).toEqual([]);
+  });
+
+  it("clears a store that is no longer read", async () => {
+    await importDeals(db, "ica-2", willys().slice(0, 2), at);
+    await clearDeals(db, "ica-2");
+    expect(await shown("ica-2")).toEqual([]);
+  });
+
+  describe("next week's offers, published early", () => {
+    // Week 47 is 16–22 Nov 2026, week 48 is 23–29 Nov.
+    const nextWeeks = () =>
+      willys()
+        .slice(0, 4)
+        .map((o) => ({ ...o, title: `${o.title} v48`, validFrom: "2026-11-23", validTo: "2026-11-29" }));
+    const titles = async (store: string, day: string) => (await shown(store, day)).map((d) => d.title);
+
+    it("adds next week's on Sunday and keeps the offers still running", async () => {
+      await importDeals(db, "lidl", willys(), at);
+      const summary = await importDeals(db, "lidl", nextWeeks(), { today: "2026-11-22" });
+      expect(summary.nextWeek).toBe(4);
+      const sunday = await titles("lidl", "2026-11-22");
+      expect(sunday.filter((t) => t.endsWith("v48"))).toHaveLength(4);
+      expect(sunday.length).toBeGreaterThan(4);
+    });
+
+    it("replaces next week's with the next fetch of next week's, and with Monday's fetch", async () => {
+      await importDeals(db, "lidl", nextWeeks().slice(0, 2), { today: "2026-11-22" });
+      expect((await titles("lidl", "2026-11-22")).filter((t) => t.endsWith("v48"))).toHaveLength(2);
+      // On Monday the offers fetched on Sunday are running ones, and Monday's fetch replaces them.
+      const monday = [{ ...nextWeeks()[3], title: "Måndagens", validFrom: "2026-11-23" }];
+      await importDeals(db, "lidl", monday, { today: "2026-11-23" });
+      expect(await titles("lidl", "2026-11-23")).toEqual(["Måndagens"]);
+    });
+
+    it("serves running offers and next week's, but not those starting later this week", async () => {
+      const later = { ...willys()[0], title: "Från torsdag", validFrom: "2026-11-19", validTo: "2026-11-22" };
+      await importDeals(db, "willys-hemma", [...willys().slice(0, 2), later, ...nextWeeks().slice(0, 1)], at);
+      const tuesday = await titles("willys-hemma", "2026-11-17");
+      expect(tuesday).toHaveLength(3);
+      expect(tuesday).not.toContain("Från torsdag");
+      expect(await titles("willys-hemma", "2026-11-19")).toContain("Från torsdag");
+    });
   });
 
   it("tallies offer titles the register does not know, once each", async () => {
@@ -218,7 +266,7 @@ describe("importDeals", () => {
 
   it("stores nothing in a dry run", async () => {
     const fresh = await createLocal();
-    const summary = await importDeals(fresh, "willys", willys(), { write: false });
+    const summary = await importDeals(fresh, "willys", willys(), { write: false, ...at });
     expect(summary.offers).toBe(10);
     expect(await currentDeals(fresh, ["willys"], "2026-11-17")).toEqual([]);
   });

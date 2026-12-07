@@ -17,7 +17,7 @@ import {
   type Suggestion,
 } from "@/core/view";
 import { deviceId, newId, rememberList, useDeviceName } from "@/store/device";
-import { useDeals } from "@/store/deals";
+import { useDeals, useToday } from "@/store/deals";
 import { readFilters, saveFilters } from "@/store/filters";
 import { listStore, useListSnapshot, type SyncStatus } from "@/store/list-store";
 import { track, trackList } from "@/store/track";
@@ -160,9 +160,11 @@ export function useListController(slug: string): ListController | null {
 
   const stores = useMemo(() => (state ? storesOf(state) : []), [state]);
   const deals = useDeals(useMemo(() => stores.map((s) => s.id), [stores]));
+  const today = useToday();
   const view = useMemo(
-    () => (state ? buildView(state, filters, matcher, deals) : null),
-    [state, filters, deals],
+    // The list is only ever in the browser, where the day is known; until then buildView reads it itself.
+    () => (state ? buildView(state, filters, matcher, deals, today ?? undefined) : null),
+    [state, filters, deals, today],
   );
   const sugs = useMemo(() => (state ? suggestions(state, query) : []), [state, query]);
 

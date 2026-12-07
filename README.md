@@ -27,7 +27,7 @@ Production uses Neon. `neon link` (or `neon deploy`) pulls `DATABASE_URL` into `
 | `pnpm test` | Unit tests (matching, text parsing) |
 | `pnpm e2e` | Browser tests with Playwright, against a local server with a throwaway database |
 | `pnpm lint` / `pnpm typecheck` | Static checks |
-| `pnpm deals:import Willys --dry-run` | Fetch this week's offers and report, storing nothing |
+| `pnpm deals:import Willys --dry-run` | Fetch this week's offers, and next week's where the chain has published them, and report, storing nothing |
 | `pnpm deals:import ICA --limit=5 --local` | (`Coop` works the same way.) Read ICA stores' own offers pages with a browser (`pnpm exec playwright install chromium` once). Without `--limit` it reads all of them, about two hours |
 | `pnpm register:review Willys=offers.json` | Show how saved offers match the product register |
 | `pnpm db:generate` | Create a SQL migration from `src/db/schema.ts` |

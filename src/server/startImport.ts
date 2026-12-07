@@ -4,13 +4,26 @@ const DISPATCH_URL = "https://api.github.com/repos/ehnsio/lappen/actions/workflo
 export type StartEnv = { DEALS_GITHUB_TOKEN?: string };
 
 /**
- * Starts the weekly deals import on GitHub, as a run that leaves out what this week's
- * earlier runs already fetched. Answers with what to tell the caller: GitHub's refusal is
- * passed on as a failure, so that the schedule's history shows a run that did not start.
+ * Which import to start. "week": the weekly import, leaving out what this week's earlier
+ * runs already fetched. "sunday": next week's offers, from the chains that publish them
+ * early. Sunday belongs to the old week, so nothing counts as already fetched; ICA is left
+ * out, since its page cannot tell next week's offers from this week's.
+ */
+export type ImportRun = "week" | "sunday";
+
+const INPUTS: Record<ImportRun, Record<string, string>> = {
+  week: { skip_fresh: "true" },
+  sunday: { skip_fresh: "false", ica: "false" },
+};
+
+/**
+ * Starts the deals import on GitHub. Answers with what to tell the caller: GitHub's refusal
+ * is passed on as a failure, so that the schedule's history shows a run that did not start.
  */
 export async function startDealsImport(
   env: StartEnv,
   send: typeof fetch = fetch,
+  run: ImportRun = "week",
 ): Promise<{ status: number; body: { started: boolean; error?: string } }> {
   if (!env.DEALS_GITHUB_TOKEN) return { status: 500, body: { started: false, error: "DEALS_GITHUB_TOKEN is not set" } };
   let response: Response;
@@ -24,7 +37,7 @@ export async function startDealsImport(
         "user-agent": "lappen-cron",
         "content-type": "application/json",
       },
-      body: JSON.stringify({ ref: "main", inputs: { skip_fresh: "true" } }),
+      body: JSON.stringify({ ref: "main", inputs: INPUTS[run] }),
       cache: "no-store",
     });
   } catch {

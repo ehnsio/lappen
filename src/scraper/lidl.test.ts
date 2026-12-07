@@ -11,7 +11,7 @@ const named = (title: string, memberOnly = false) => offers().find((o) => o.titl
 
 describe("lidlOfferPages", () => {
   it("finds this week's offer pages, with their dates", () => {
-    const pages = lidlOfferPages(fixture("lidl-home.html"), "2026-11-18");
+    const pages = lidlOfferPages(fixture("lidl-home.html"), "2026-11-18").filter((p) => p.to === "2026-11-22");
     expect(pages.map((p) => p.name)).toEqual([
       "Veckans frukt & grönt",
       "Måndag-söndag",
@@ -30,6 +30,12 @@ describe("lidlOfferPages", () => {
     });
     // Offers from Thursday are fetched on Monday too; their dates keep them back until then.
     expect(pages[2]).toMatchObject({ from: "2026-11-19", to: "2026-11-22" });
+  });
+
+  it("finds next week's pages too, published days ahead", () => {
+    const next = lidlOfferPages(fixture("lidl-home.html"), "2026-11-18").filter((p) => p.from >= "2026-11-23");
+    expect(next.length).toBeGreaterThan(3);
+    expect(next.every((p) => p.to === "2026-11-29")).toBe(true);
   });
 
   it("moves on to the next week's pages when that week comes", () => {

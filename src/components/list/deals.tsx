@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { CHAIN_STORES, type Deal, type StoreRef } from "@/core/types";
 import { exploreDeals, type DealRow, type DealScope, type ForYouGroup } from "@/core/view";
+import { dayName, type OfferWeek } from "@/core/weeks";
 import { track } from "@/store/track";
 import { CheckIcon, PlusIcon, SearchIcon } from "../icons";
 import { Sheet } from "./Sheet";
@@ -14,9 +15,12 @@ import type { ListController } from "./use-list";
  * A list provides one; so does the generic offers page, which has no list.
  */
 export interface DealSource {
+  /** Offers running now. */
   all: DealRow[];
   /** Offers grouped by what they concern on the list. Null when there is no list. */
   forYou: ForYouGroup[] | null;
+  /** Offers that start next week, from the chains that have published them, and when that week begins. */
+  next: { all: DealRow[]; forYou: ForYouGroup[] | null; from: string };
   /** "Mina butiker": the stores whose offers are shown. */
   stores: StoreRef[];
   setStore(store: StoreRef, on: boolean): void;
@@ -27,6 +31,7 @@ export interface DealSource {
 export const dealSource = (list: ListController): DealSource => ({
   all: list.view.deals.all,
   forYou: list.view.deals.forYou,
+  next: { all: list.view.nextDeals.all, forYou: list.view.nextDeals.forYou, from: list.view.nextWeekFrom },
   stores: list.stores,
   setStore: list.setStore,
   add: list.addDeal,
@@ -74,17 +79,28 @@ export function whereIs(deal: Deal, stores: readonly StoreRef[], short = false):
   return name ? (short ? shortStoreName(name) : name) : deal.chain;
 }
 
-/** The small "Willys 2 för 89 kr +1" marker on a row. `stores` are the ones the list follows. */
-export function DealBadge({ deals, stores }: { deals: Deal[]; stores: readonly StoreRef[] }) {
+/**
+ * The small "Willys 2 för 89 kr +1" marker on a row. `stores` are the ones the list follows.
+ * `next`: the offers start next week, and the marker says so in its own colour.
+ */
+export function DealBadge({ deals, stores, next = false }: { deals: Deal[]; stores: readonly StoreRef[]; next?: boolean }) {
   const [first, ...more] = deals;
   if (!first) return null;
   const describe = deals.map((d) => `${whereIs(d, stores)} ${d.offer}`).join(" · ");
+  const what = next ? `Kampanj nästa vecka, från ${dayName(first.validFrom ?? first.validTo)}` : "Kampanj";
   return (
     <span
-      title={`Kampanj: ${describe}`}
-      className="inline-flex h-[19px] items-center gap-[3px] rounded-md bg-[#FFF1D9] px-1.5 font-semibold whitespace-nowrap text-deal-ink"
+      title={`${what}: ${describe}`}
+      className={`inline-flex h-[19px] items-center gap-[3px] rounded-md px-1.5 font-semibold whitespace-nowrap ${
+        next ? "bg-accent-soft text-accent-ink" : "bg-[#FFF1D9] text-deal-ink"
+      }`}
     >
-      <span className="sr-only">Kampanj: </span>
+      <span className="sr-only">{what}: </span>
+      {next && (
+        <span aria-hidden="true" className="font-bold">
+          Nästa v.
+        </span>
+      )}
       <strong>{whereIs(first, stores, true)}</strong> {first.offer}
       {more.length > 0 && <span className="font-bold opacity-75"> +{more.length}</span>}
     </span>
@@ -93,6 +109,15 @@ export function DealBadge({ deals, stores }: { deals: Deal[]; stores: readonly S
 
 /** "22/11" from an ISO date. */
 export const shortDate = (iso: string) => `${Number(iso.slice(8, 10))}/${Number(iso.slice(5, 7))}`;
+
+/** "Från mån 14/12", in the colour that marks next week's offers. */
+export function NextWeekTag({ deal, className = "" }: { deal: Deal; className?: string }) {
+  return (
+    <span className={`rounded bg-accent-soft px-1 font-semibold text-accent-ink ${className}`}>
+      från {dayName(deal.validFrom ?? deal.validTo)}
+    </span>
+  );
+}
 
 /** The product picture, straight from the store's image server. A neutral tile when there is none. */
 export function DealImage({ deal, size }: { deal: { image?: string | null }; size: number }) {
@@ -157,6 +182,7 @@ function DealDetail({
               {[deal.storeId, ...(deal.alsoIn ?? [])].map((id) => source.stores.find((s) => s.id === id)?.name ?? deal.chain).join(", ")}
               {deal.memberOnly && " · medlemspris"}
             </div>
+            {row.next && <NextWeekTag deal={deal} className="mt-1 inline-block text-xs" />}
             <h2 className="font-display text-[22px] leading-tight font-bold tracking-[-0.02em]">{deal.title}</h2>
             <div className="text-sm text-muted">{[deal.brand, deal.volume].filter(Boolean).join(" · ")}</div>
           </div>
@@ -236,7 +262,9 @@ function DealItem({
           track("view_opened", { view: "offer" });
           onOpen(row);
         }}
-        aria-label={`Visa ${deal.title}, ${whereIs(deal, source.stores)} ${deal.offer}`}
+        aria-label={`Visa ${deal.title}, ${whereIs(deal, source.stores)} ${deal.offer}${
+          row.next ? `, nästa vecka från ${dayName(deal.validFrom ?? deal.validTo)}` : ""
+        }`}
         className={`flex min-w-0 flex-1 items-center text-left ${compact ? "gap-2.5" : "gap-3"}`}
       >
         <DealImage deal={deal} size={compact ? 36 : 44} />
@@ -247,7 +275,8 @@ function DealItem({
           </span>
           <span className={`block truncate text-muted ${compact ? "text-[11px]" : "text-xs"}`}>
             {whereIs(deal, source.stores)} · <span className="font-bold text-deal-ink">{deal.offer}</span>
-            {deal.memberOnly && " · medlem"} · t.o.m. {shortDate(deal.validTo)}
+            {deal.memberOnly && " · medlem"} ·{" "}
+            {row.next ? <NextWeekTag deal={deal} /> : `t.o.m. ${shortDate(deal.validTo)}`}
           </span>
         </span>
       </button>
@@ -281,7 +310,8 @@ function DealItem({
   );
 }
 
-const rowKey = (r: DealRow) => `${r.deal.storeId}|${r.deal.title}|${r.deal.brand}|${r.deal.offer}`;
+// Next week's offer can read like this week's, word for word: its first day tells them apart.
+const rowKey = (r: DealRow) => `${r.deal.storeId}|${r.deal.title}|${r.deal.brand}|${r.deal.offer}|${r.deal.validFrom}`;
 
 /**
  * Every offer on one item, for the item editor: the same rows as when browsing
@@ -292,21 +322,23 @@ export function DealLines({
   source,
   compact,
   label,
+  title = "På kampanj",
 }: {
   rows: DealRow[];
   source: DealSource;
   compact: boolean;
   /** Classes for the section heading, so it matches the editor's other headings. */
   label: string;
+  title?: string;
 }) {
   const [openKey, setOpenKey] = useState<string | null>(null);
   const open = openKey ? rows.find((r) => rowKey(r) === openKey) : undefined;
   if (rows.length === 0) return null;
   return (
     <div className="flex flex-col gap-1.5">
-      <span className={label}>På kampanj</span>
+      <span className={label}>{title}</span>
       <ul
-        aria-label="Kampanjer på varan"
+        aria-label={title === "På kampanj" ? "Kampanjer på varan" : `Kampanjer på varan, ${title.toLowerCase()}`}
         className={compact ? "flex flex-col" : "overflow-hidden rounded-[14px] border border-[#E9E9E4]"}
       >
         {rows.map((row) => (
@@ -318,18 +350,33 @@ export function DealLines({
   );
 }
 
+/** "ICA, Coop och Hemköp". */
+const listed = (names: string[]) =>
+  names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} och ${names[names.length - 1]}`;
+
 /**
- * Browsing this week's offers: search, pick a department, or see what is on
- * offer for this list. `wide` lays the results out in columns for desktop.
+ * Browsing offers: search, pick a department, or see what is on offer for this list.
+ * "Nu" shows the offers running now, "Nästa vecka" those that start next week, once a chain
+ * has published them. A search looks through both, and next week's say so.
+ * `wide` lays the results out in columns for desktop.
  */
 export function DealExplorer({ source, wide }: { source: DealSource; wide: boolean }) {
-  const { all, forYou } = source;
   const [query, setQuery] = useState("");
+  const [week, setWeek] = useState<OfferWeek>("now");
+  const hasNext = source.next.all.length > 0;
+  // Next week's offers can be gone again: back to now when there are none.
+  const showNext = week === "next" && hasNext;
+  const searching = !!query.trim();
+  const all = searching ? [...source.all, ...source.next.all] : showNext ? source.next.all : source.all;
+  const forYou = showNext ? source.next.forYou : source.forYou;
   // Start with what concerns this list, if anything does.
-  const [scope, setScope] = useState<DealScope>(() => (forYou && forYou.length > 0 ? "for-you" : "all"));
+  const [scope, setScope] = useState<DealScope>(() => (source.forYou && source.forYou.length > 0 ? "for-you" : "all"));
   const explorer = exploreDeals(all, scope, query, forYou);
   const [openKey, setOpenKey] = useState<string | null>(null);
-  const open = openKey ? all.find((r) => rowKey(r) === openKey) : undefined;
+  const open = openKey ? [...source.all, ...source.next.all].find((r) => rowKey(r) === openKey) : undefined;
+  // The chains of the chosen stores that have not published next week's offers yet.
+  const published = new Set(source.next.all.map((r) => r.deal.chain));
+  const notYet = [...new Set(source.stores.map((s) => s.chain))].filter((c) => !published.has(c));
   /** Groups whose every offer is shown, not only the best few. */
   const [unfolded, setUnfolded] = useState<ReadonlySet<string>>(new Set());
   // A search looks through everything, so "for you" gives way to "all" while typing.
@@ -372,6 +419,47 @@ export function DealExplorer({ source, wide }: { source: DealSource; wide: boole
         </div>
       </div>
 
+      {source.stores.length > 0 && hasNext && (
+        <div className="flex flex-col gap-1.5">
+          <div
+            role="radiogroup"
+            aria-label="Vecka"
+            className={`grid grid-cols-2 gap-[3px] bg-[#E9E9E4] p-[3px] ${wide ? "rounded-[10px]" : "rounded-xl"}`}
+          >
+            {(["now", "next"] as const).map((w) => {
+              const on = w === (showNext ? "next" : "now");
+              return (
+                <button
+                  key={w}
+                  role="radio"
+                  aria-checked={on}
+                  onClick={() => {
+                    if (on) return;
+                    setWeek(w);
+                    track("offers_week_switched", { week: w });
+                  }}
+                  className={`flex items-center justify-center gap-1.5 px-1 font-semibold whitespace-nowrap ${
+                    wide ? "h-[30px] rounded-lg text-[13px]" : "h-[38px] rounded-[10px] text-sm"
+                  } ${on ? "bg-paper shadow-[0_1px_3px_rgba(23,22,28,0.16)]" : "text-ink-2"}`}
+                >
+                  {w === "now" ? (
+                    "Nu"
+                  ) : (
+                    <>
+                      Nästa vecka
+                      <span className="text-xs font-medium text-accent-ink">från {dayName(source.next.from)}</span>
+                    </>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+          {showNext && !searching && notYet.length > 0 && (
+            <p className="px-1.5 text-xs text-muted">Nästa veckas kampanjer från {listed(notYet)} är inte ute än.</p>
+          )}
+        </div>
+      )}
+
       {source.stores.length === 0 ? (
         <p className="px-1.5 text-muted">Välj minst en butik.</p>
       ) : all.length === 0 ? (
@@ -407,7 +495,9 @@ export function DealExplorer({ source, wide }: { source: DealSource; wide: boole
             <p className="px-1.5 text-muted">
               {query.trim()
                 ? `Inga kampanjer matchar ”${query.trim()}”.`
-                : "Inget av det ni har på listan eller brukar köpa är på kampanj den här veckan."}
+                : showNext
+                  ? "Inget av det ni har på listan eller brukar köpa är på kampanj nästa vecka, än så länge."
+                  : "Inget av det ni har på listan eller brukar köpa är på kampanj just nu."}
             </p>
           ) : (
             <div className={wide ? `${panel} px-1.5 pt-1.5 pb-2.5` : `${panel} overflow-clip shadow-[0_1px_0_rgba(23,22,28,0.03),0_10px_30px_-18px_rgba(23,22,28,0.2)]`}>

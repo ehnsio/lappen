@@ -38,6 +38,7 @@ import { COOP_STORES_PAGE, coopStoreUrl, isCoopOffers, isCoopStoreList, parseCoo
 import { LIDL_HOME, lidlOfferPages, parseLidlOffers } from "@/scraper/lidl";
 import {
   fetchedThisWeek,
+  clearDeals,
   importDeals,
   pathsFetchedThisWeek,
   saveStore,
@@ -121,7 +122,7 @@ async function importChain(db: Db | null, chain: Chain, file?: string) {
   const summary = await importDeals(db!, store.id, offers, { write: !dryRun });
   if (!dryRun) await tallyUnmatched(db!, summary.unmatchedTitles);
   console.log(
-    `${chain}: ${summary.offers} offers, ${summary.matched} matched to the register${dryRun ? " (dry run, nothing stored)" : ""}`,
+    `${chain}: ${summary.offers} offers, ${summary.matched} matched to the register, ${summary.nextWeek} start next week${dryRun ? " (dry run, nothing stored)" : ""}`,
   );
   if (summary.unmatchedTitles.length > 0) console.log(`  not in the register: ${summary.unmatchedTitles.join(" · ")}`);
 }
@@ -136,6 +137,7 @@ async function importHemkop(db: Db | null, file?: string) {
   const unmatchedTitles = new Set<string>();
   let read = 0;
   let offersTotal = 0;
+  let nextWeekTotal = 0;
   let matched = 0;
   let without = 0;
   let failed = 0;
@@ -145,7 +147,7 @@ async function importHemkop(db: Db | null, file?: string) {
     const id = `hemkop-${flags.get("--only") || "saved"}`;
     const summary = await importDeals(db!, id, offers, { write: !dryRun });
     if (!dryRun) await tallyUnmatched(db!, summary.unmatchedTitles);
-    console.log(`Hemköp, ${id}: ${summary.offers} offers, ${summary.matched} matched to the register`);
+    console.log(`Hemköp, ${id}: ${summary.offers} offers, ${summary.matched} matched to the register, ${summary.nextWeek} start next week`);
     return;
   }
 
@@ -180,6 +182,7 @@ async function importHemkop(db: Db | null, file?: string) {
       if (!dryRun) await saveStore(db!, store);
       read++;
       offersTotal += summary.offers;
+      nextWeekTotal += summary.nextWeek;
       matched += summary.matched;
       summary.unmatchedTitles.forEach((t) => unmatchedTitles.add(t));
       if (stores.length <= 20 || (i + 1) % 50 === 0) console.log(`  ${i + 1}/${stores.length} ${store.name}: ${summary.offers} offers`);
@@ -193,10 +196,10 @@ async function importHemkop(db: Db | null, file?: string) {
   if (!dryRun) {
     await tallyUnmatched(db!, unmatchedTitles);
     // Hemköp used to be one stand-in store under the id "hemkop": its offers are no store's.
-    if (read > 0) await importDeals(db!, "hemkop", [], { allowEmpty: true });
+    if (read > 0) await clearDeals(db!, "hemkop");
   }
   console.log(
-    `Hemköp: ${read} stores, ${offersTotal} offers, ${matched} matched to the register, ${without} stores without offers this week, ${failed} failed${dryRun ? " (dry run, nothing stored)" : ""}`,
+    `Hemköp: ${read} stores, ${offersTotal} offers, ${matched} matched to the register, ${nextWeekTotal} start next week, ${without} stores without offers this week, ${failed} failed${dryRun ? " (dry run, nothing stored)" : ""}`,
   );
   // When this week's stores were read already, the ones left are those that had no offers: none again is believable.
   if (read === 0 && stores.length > 0 && leftOut === 0) throw new Error("Hemköp: no store had any offers, which is not believable");
@@ -211,9 +214,16 @@ async function importHemkop(db: Db | null, file?: string) {
  */
 async function importIca(db: Db | null, file?: string) {
   const today = stockholmDate();
+  // ICA's page does not say when an offer starts (see parseIcaOffers): read on a Sunday,
+  // next week's offers would pass for this week's. ICA is read from Monday.
+  if (!file && !dryRun && new Date(`${today}T12:00:00Z`).getUTCDay() === 0) {
+    console.log("ICA: not read on a Sunday, when next week's offers could pass for this week's");
+    return;
+  }
   const unmatchedTitles = new Set<string>();
   let stores = 0;
   let offersTotal = 0;
+  let nextWeekTotal = 0;
   let matched = 0;
   let unpublished = 0;
   let failed = 0;
@@ -226,6 +236,7 @@ async function importIca(db: Db | null, file?: string) {
     if (!dryRun) await saveStore(db!, info);
     stores++;
     offersTotal += summary.offers;
+    nextWeekTotal += summary.nextWeek;
     matched += summary.matched;
     summary.unmatchedTitles.forEach((t) => unmatchedTitles.add(t));
     return `${info.name}, ${info.city ?? "?"}: ${summary.offers} offers`;
@@ -290,7 +301,7 @@ async function importIca(db: Db | null, file?: string) {
 
   if (!dryRun) await tallyUnmatched(db!, unmatchedTitles);
   console.log(
-    `ICA: ${stores} stores, ${offersTotal} offers, ${matched} matched to the register, ${unpublished} stores ICA publishes nothing for, ${failed} failed${dryRun ? " (dry run, nothing stored)" : ""}`,
+    `ICA: ${stores} stores, ${offersTotal} offers, ${matched} matched to the register, ${nextWeekTotal} start next week, ${unpublished} stores ICA publishes nothing for, ${failed} failed${dryRun ? " (dry run, nothing stored)" : ""}`,
   );
   // A few stores without a working page is normal; many is a broken import.
   if (failed > Math.max(3, stores / 10)) throw new Error("ICA: too many stores failed");
@@ -306,6 +317,7 @@ async function importCoop(db: Db | null) {
   const unmatchedTitles = new Set<string>();
   let read = 0;
   let offersTotal = 0;
+  let nextWeekTotal = 0;
   let matched = 0;
   let without = 0;
   let failed = 0;
@@ -367,6 +379,7 @@ async function importCoop(db: Db | null) {
         if (!dryRun) await saveStore(db!, store);
         read++;
         offersTotal += summary.offers;
+        nextWeekTotal += summary.nextWeek;
         matched += summary.matched;
         summary.unmatchedTitles.forEach((t) => unmatchedTitles.add(t));
         if (stores.length <= 20 || (i + 1) % 50 === 0) {
@@ -384,7 +397,7 @@ async function importCoop(db: Db | null) {
 
   if (!dryRun) await tallyUnmatched(db!, unmatchedTitles);
   console.log(
-    `Coop: ${read} stores, ${offersTotal} offers, ${matched} matched to the register, ${without} stores without offers this week, ${failed} failed${dryRun ? " (dry run, nothing stored)" : ""}`,
+    `Coop: ${read} stores, ${offersTotal} offers, ${matched} matched to the register, ${nextWeekTotal} start next week, ${without} stores without offers this week, ${failed} failed${dryRun ? " (dry run, nothing stored)" : ""}`,
   );
   // When this week's stores were read already, the ones left are those that had no offers: none again is believable.
   if (read === 0 && toRead > 0 && leftOut === 0) throw new Error("Coop: no store had any offers, which is not believable");

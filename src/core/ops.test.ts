@@ -337,7 +337,8 @@ describe("deals", () => {
     brand: null,
     volume: null,
     memberOnly: false,
-    validTo: "2026-11-22",
+    // Running whenever the tests run; the tests of next week's offers set their own days.
+    validTo: "2099-12-31",
   });
   const deals = [
     deal("Willys", "kaffe", "Bryggkaffe", "2 för 89 kr"),
@@ -445,6 +446,57 @@ describe("deals", () => {
     expect(kaffe(applyOp(picked, { type: "setStore", store: HEMKOP, on: false })).pickedDeal).toBeNull();
     // Typed by hand: nothing was picked.
     expect(kaffe(run([{ type: "putItems", items: [item("1", "Kaffe")] }])).pickedDeal).toBeNull();
+  });
+
+  describe("next week's offers", () => {
+    // A Sunday in week 47 of 2026: next week is 23–29 Nov.
+    const sunday = "2026-11-22";
+    const nextWeeks = { ...deal("Willys", "kaffe", "Bryggkaffe", "3 för 99 kr"), validFrom: "2026-11-23", validTo: "2026-11-29" };
+    const laterThisWeek = { ...deal("Willys", "banan", "Bananer", "15 kr/kg"), validFrom: "2026-11-22", validTo: "2026-11-22" };
+    const offers = [...deals, nextWeeks];
+    const v = buildView(s, NO_FILTERS, matcher, offers, sunday);
+    const kaffe = v.departments.flatMap((d) => d.items).find((x) => x.item.id === "1")!;
+
+    it("are kept apart from the offers running now", () => {
+      expect(kaffe.deals.map((d) => d.offer)).toEqual(["2 för 89 kr", "2 för 129 kr"]);
+      expect(kaffe.nextDeals.map((d) => d.offer)).toEqual(["3 för 99 kr"]);
+      expect(v.deals.all.some((r) => r.deal.offer === "3 för 99 kr")).toBe(false);
+      expect(v.nextDeals.all.map((r) => [r.deal.offer, r.next])).toEqual([["3 för 99 kr", true]]);
+      expect(v.nextDeals.forYou.map((g) => g.title)).toEqual(["Kaffe mellanrost"]);
+      expect(v.nextWeekFrom).toBe("2026-11-23");
+      // The Kampanj chip counts what is on offer now.
+      expect(v.dealCount).toBe(buildView(s, NO_FILTERS, matcher, deals, sunday).dealCount);
+    });
+
+    it("become the offers running now when their week comes", () => {
+      const monday = buildView(s, NO_FILTERS, matcher, offers, "2026-11-23");
+      expect(monday.nextDeals.all).toEqual([]);
+      expect(monday.deals.all.some((r) => r.deal.offer === "3 för 99 kr" && !r.next)).toBe(true);
+    });
+
+    it("leave out an offer that starts later this week, until its day", () => {
+      const saturday = buildView(s, NO_FILTERS, matcher, [...deals, laterThisWeek], "2026-11-21");
+      expect([...saturday.deals.all, ...saturday.nextDeals.all].some((r) => r.deal.offer === "15 kr/kg")).toBe(false);
+      expect(buildView(s, NO_FILTERS, matcher, [...deals, laterThisWeek], sunday).deals.all.some((r) => r.deal.offer === "15 kr/kg")).toBe(true);
+    });
+
+    it("know an item picked from next week's offers", () => {
+      const product = { chain: "Willys", title: "Bryggkaffe", brand: null, volume: null, image: null };
+      const picked = run([{ type: "putItems", items: [item("1", "Kaffe", { product })] }]);
+      const view = buildView(picked, NO_FILTERS, matcher, [nextWeeks], sunday).departments.flatMap((d) => d.items)[0];
+      expect(view.pickedDeal?.offer).toBe("3 för 99 kr");
+      expect(view.nextDeals[0]).toBe(view.pickedDeal);
+      expect(view.deals).toEqual([]);
+    });
+
+    it("are searched with the offers running now, which come first", () => {
+      const both = exploreDeals([...v.nextDeals.all, ...v.deals.all], "all", "kaffe", null);
+      expect(both.groups.flatMap((g) => g.rows.map((r) => [r.deal.offer, r.next]))).toEqual([
+        ["2 för 89 kr", false],
+        ["2 för 129 kr", false],
+        ["3 för 99 kr", true],
+      ]);
+    });
   });
 
   it("only uses the stores the list follows", () => {

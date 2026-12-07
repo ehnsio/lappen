@@ -150,7 +150,13 @@ function SwipeRow({
                 {boughtLabel(item.bought, list.myName)}
               </span>
             )}
-            {!done && <DealBadge deals={view.deals} stores={list.stores} />}
+            {/* An offer now is what counts in the shop; next week's shows only where there is none now. */}
+            {!done &&
+              (view.deals.length > 0 ? (
+                <DealBadge deals={view.deals} stores={list.stores} />
+              ) : (
+                <DealBadge deals={view.nextDeals} stores={list.stores} next />
+              ))}
             {view.tags.length > 0 && !done && <TagDots tags={view.tags} />}
             {placement.unsure && !done && (
               <span className="font-semibold whitespace-nowrap text-accent">Välj avdelning</span>

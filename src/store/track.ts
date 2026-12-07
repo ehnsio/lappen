@@ -64,6 +64,8 @@ export interface Events {
 
   offers_searched: object;
   offers_scope: { scope: string };
+  /** The offers views' switch between the offers running now and next week's. */
+  offers_week_switched: { week: "now" | "next" };
   stores_searched: { by: "text" | "near"; found: number };
   store_changed: { chain: string; on: boolean };
 }

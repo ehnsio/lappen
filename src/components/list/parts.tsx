@@ -6,7 +6,7 @@ import type { Priority } from "@/core/text";
 import { PRIORITIES } from "@/core/types";
 import { placementNote, type ItemView } from "@/core/view";
 import { CheckIcon, LaterIcon, NowBadge, PinIcon } from "../icons";
-import { DealImage, DealLines, dealSource, shortDate, whereIs } from "./deals";
+import { DealImage, DealLines, dealSource, NextWeekTag, shortDate, whereIs } from "./deals";
 import { ItemTags } from "./tags";
 import type { ListController, LiveHint, Pending } from "./use-list";
 
@@ -212,7 +212,12 @@ export function ItemEditor({
               {view.pickedDeal ? (
                 <>
                   {whereIs(view.pickedDeal, list.stores)} · <span className="font-bold text-deal-ink">{view.pickedDeal.offer}</span>
-                  {view.pickedDeal.memberOnly && " · medlem"} · t.o.m. {shortDate(view.pickedDeal.validTo)}
+                  {view.pickedDeal.memberOnly && " · medlem"} ·{" "}
+                  {view.nextDeals.includes(view.pickedDeal) ? (
+                    <NextWeekTag deal={view.pickedDeal} />
+                  ) : (
+                    `t.o.m. ${shortDate(view.pickedDeal.validTo)}`
+                  )}
                 </>
               ) : list.stores.some((s) => (item.product!.storeId ? s.id === item.product!.storeId : s.chain === item.product!.chain)) ? (
                 `Kampanjen hos ${item.product.store ?? item.product.chain} är slut`
@@ -307,6 +312,13 @@ export function ItemEditor({
         source={dealSource(list)}
         compact={compact}
         label={label}
+      />
+      <DealLines
+        rows={list.view.nextDeals.all.filter((r) => view.nextDeals.includes(r.deal))}
+        source={dealSource(list)}
+        compact={compact}
+        label={label}
+        title="Nästa vecka"
       />
 
       {compact ? (

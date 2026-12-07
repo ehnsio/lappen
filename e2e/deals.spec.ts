@@ -292,6 +292,58 @@ test("an item's offers come best first, three at a time", async ({ page }) => {
   await expect(shown).toHaveText([/Kaffe billigast/, /Kaffe näst/, /Kaffe tredje/, /Kaffe fjärde/, /Kaffe dyrast/]);
 });
 
+test("next week's offers: marked on the list, behind a switch, and found by a search", async ({ page }) => {
+  // Sunday 22 Nov 2026: next week is 23–29 Nov, and Willys has published it; Lidl has not.
+  await page.clock.setFixedTime(new Date("2026-11-22T10:00:00+01:00"));
+  const nextWeeks = (title: string, productKey: string, offer: string) => ({
+    ...deal("Willys", productKey, title, offer),
+    validFrom: "2026-11-23",
+    validTo: "2026-11-29",
+  });
+  const offers = [
+    deal("Willys", "kaffe", "Bryggkaffe", "2 för 89 kr"),
+    nextWeeks("Bryggkaffe", "kaffe", "3 för 99 kr"),
+    nextWeeks("Bananer", "banan", "15 kr/kg"),
+  ];
+  await page.addInitScript(() => (localStorage.setItem("lappen:intro", "1"), localStorage.setItem("lappen:name", "Testare")));
+  await page.route("**/api/deals?*", (route) => route.fulfill({ json: { deals: offers } }));
+  await page.goto(`/l/${await newList(page.request, "Hemma", [LIDL])}`);
+  await add(page, "Kaffe", "Bananer");
+
+  // On the list, an offer now is shown as before; one that starts next week says so.
+  await expect(row(page, "Kaffe")).toContainText("Willys 2 för 89 kr");
+  await expect(row(page, "Kaffe")).not.toContainText("Nästa v.");
+  await expect(row(page, "Bananer")).toContainText("Nästa v.");
+  await expect(row(page, "Bananer")).toContainText("Willys 15 kr/kg");
+  // The Kampanj chip counts what is on offer now.
+  await expect(page.getByRole("button", { name: /^Kampanj 1/ })).toBeVisible();
+
+  await page.getByRole("button", { name: "Ändra Bananer" }).click();
+  const editor = page.getByRole("dialog", { name: "Ändra vara" });
+  const later = editor.getByRole("list", { name: "Kampanjer på varan, nästa vecka" }).getByRole("listitem");
+  await expect(later).toHaveCount(1);
+  await expect(later).toContainText("från mån 23/11");
+  await page.keyboard.press("Escape");
+  await expect(editor).toBeHidden();
+
+  await openDeals(page);
+  const week = page.getByRole("radiogroup", { name: "Vecka" });
+  await expect(week.getByRole("radio", { name: "Nu" })).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByRole("button", { name: /^Visa Bryggkaffe, Willys 2 för 89 kr$/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Visa Bananer/ })).toHaveCount(0);
+
+  await week.getByRole("radio", { name: /^Nästa vecka/ }).click();
+  await expect(week.getByRole("radio", { name: /^Nästa vecka från mån 23\/11/ })).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByRole("button", { name: "Visa Bananer, Willys 15 kr/kg, nästa vecka från mån 23/11" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Visa Bryggkaffe, Willys 2 för 89 kr$/ })).toHaveCount(0);
+  await expect(page.getByText("Nästa veckas kampanjer från Lidl är inte ute än.")).toBeVisible();
+
+  // A search looks through both weeks, now first, and says which are next week's.
+  await week.getByRole("radio", { name: "Nu" }).click();
+  await page.getByLabel("Sök bland kampanjer").fill("kaffe");
+  await expect(page.getByRole("button", { name: /^Visa Bryggkaffe/ })).toHaveText([/2 för 89 kr/, /3 för 99 kr.*från mån 23\/11/]);
+});
+
 test("with no chain chosen there are no deals", async ({ page }) => {
   await openList(page);
   await add(page, "Kaffe");

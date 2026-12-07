@@ -4,7 +4,8 @@ import { useEffect, useMemo, useState } from "react";
 import { matcher } from "@/core/register";
 import { DEFAULT_STORES, MAX_STORES, STORE_ID_PATTERN, type StoreRef } from "@/core/types";
 import { genericDealRows } from "@/core/view";
-import { useDeals } from "@/store/deals";
+import { nextWeek, splitWeeks } from "@/core/weeks";
+import { useDeals, useToday } from "@/store/deals";
 import { track } from "@/store/track";
 import { DealExplorer, type DealSource } from "./list/deals";
 import { SiteNav } from "./SiteNav";
@@ -39,11 +40,15 @@ export function DealsPage() {
   }, []);
   const ids = useMemo(() => stores.map((s) => s.id), [stores]);
   const deals = useDeals(ids);
-  const all = useMemo(() => genericDealRows(deals, ids, matcher), [deals, ids]);
+  const today = useToday();
+  const weeks = useMemo(() => (today ? splitWeeks(deals, today) : { now: [], next: [] }), [deals, today]);
+  const all = useMemo(() => genericDealRows(weeks.now, ids, matcher), [weeks, ids]);
+  const next = useMemo(() => genericDealRows(weeks.next, ids, matcher, true), [weeks, ids]);
 
   const source: DealSource = {
     all,
     forYou: null,
+    next: { all: next, forYou: null, from: today ? nextWeek(today).from : "" },
     stores,
     setStore: (store, on) => {
       const rest = stores.filter((s) => s.id !== store.id);
@@ -64,7 +69,9 @@ export function DealsPage() {
       <main className="mx-auto flex w-full max-w-[560px] flex-1 flex-col gap-3 px-2.5 pt-4 pb-6">
         <div className="px-1.5">
           <h1 className="font-display text-2xl font-bold tracking-[-0.03em]">Veckans kampanjer</h1>
-          <p className="mt-0.5 text-[13px] text-muted">Sök eller bläddra per avdelning bland veckans erbjudanden.</p>
+          <p className="mt-0.5 text-[13px] text-muted">
+            Sök eller bläddra per avdelning bland veckans erbjudanden, och nästa veckas när de är ute.
+          </p>
         </div>
         <DealExplorer source={source} wide={false} />
         <p className="px-1.5 text-[11px] text-faint">Uppdateras varje vecka. Priserna kan skilja sig i din butik.</p>

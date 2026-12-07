@@ -9,6 +9,12 @@ name: Weekly deals
 # 05:15 UTC, each with skip_fresh, so a later run fetches only what this week's earlier
 # runs did not, and does nothing when they got everything. A run started by hand
 # fetches everything, unless skip_fresh is ticked.
+#
+# Sunday 05:15 UTC it also starts a run for next week's offers, which some chains publish
+# early: everything but ICA, without skip_fresh (Sunday belongs to the old week). The
+# import keeps the offers still running on Sunday, and each chain's line in the log says
+# how many of its offers start next week. ICA is left out: its page has no start dates,
+# so next week's offers would pass for this week's.
 on:
   workflow_dispatch:
     inputs:

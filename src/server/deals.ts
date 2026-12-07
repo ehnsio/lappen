@@ -1,14 +1,19 @@
-import { and, eq, gte, inArray, lte, sql } from "drizzle-orm";
+import { and, eq, gt, gte, inArray, lt, lte, or, sql, type SQL } from "drizzle-orm";
 import { matcher } from "@/core/register";
 import { norm } from "@/core/text";
 import type { Deal, StoreInfo } from "@/core/types";
+import { addDays, importPart, nextWeek, stockholmDate } from "@/core/weeks";
 import type { Db } from "@/db";
 import { deals, stores, unmatched } from "@/db/schema";
 import type { Offer } from "@/scraper/axfood";
 
+export { stockholmDate };
+
 export interface ImportSummary {
   storeId: string;
   offers: number;
+  /** Of them, how many start next week: published early. */
+  nextWeek: number;
   matched: number;
   unmatchedTitles: string[];
 }
@@ -21,17 +26,24 @@ const identity = (o: Offer) =>
   o.key ?? [o.title, o.brand, o.volume, o.offer, o.validFrom, o.validTo].map((v) => v ?? "").join("|");
 
 /**
- * Stores one store's offers from one import, in place of what the store had: there is no
- * history. Offers the register does not recognise are stored all the same.
- * `allowEmpty`: for a single small store an empty list is believable; for a whole chain
- * it is far more likely a broken source, and what is stored is kept.
- * With `write: false` nothing is saved.
+ * Stores one store's offers from one import, in place of what the store had for the same
+ * weeks (see `importPart`): offers already running are replaced by the running ones fetched,
+ * next week's by next week's. A part the import does not bring is kept, so a Sunday fetch
+ * that has only next week's offers leaves Sunday's own. Offers that have ended go. There is
+ * no history. Offers the register does not recognise are stored all the same.
+ * `allowEmpty`: for a single small store an empty list is believable, and what it had runs
+ * out by its own dates; for a whole chain it is far more likely a broken source, and the
+ * import is refused. With `write: false` nothing is saved.
  */
 export async function importDeals(
   db: Db,
   storeId: string,
   offers: Offer[],
-  { write = true, allowEmpty = false }: { write?: boolean; allowEmpty?: boolean } = {},
+  {
+    write = true,
+    allowEmpty = false,
+    today = stockholmDate(),
+  }: { write?: boolean; allowEmpty?: boolean; today?: string } = {},
 ): Promise<ImportSummary> {
   if (offers.length === 0 && !allowEmpty) throw new Error(`${storeId}: no offers found, keeping what is stored`);
 
@@ -45,18 +57,33 @@ export async function importDeals(
   const missing = rows.filter((r) => !r.productKey);
 
   if (write) {
+    const replaced: SQL[] = [lt(deals.validTo, today)];
+    for (const part of new Set(rows.map((r) => importPart(r.validFrom, today)))) {
+      replaced.push(
+        part === "now"
+          ? lte(deals.validFrom, today)
+          : and(gt(deals.validFrom, today), gte(deals.validFrom, part), lte(deals.validFrom, addDays(part, 6)))!,
+      );
+    }
     await db.transaction(async (tx) => {
-      await tx.delete(deals).where(eq(deals.storeId, storeId));
+      await tx.delete(deals).where(and(eq(deals.storeId, storeId), or(...replaced)));
       if (rows.length > 0) await tx.insert(deals).values(rows);
     });
   }
 
+  const next = nextWeek(today);
   return {
     storeId,
     offers: offers.length,
+    nextWeek: unique.filter((o) => o.validFrom >= next.from && o.validFrom <= next.to).length,
     matched: rows.length - missing.length,
     unmatchedTitles: [...new Set(missing.map((r) => r.title))].sort((a, b) => a.localeCompare(b, "sv")),
   };
+}
+
+/** Takes away every offer a store has: for a store that is no longer read at all. */
+export async function clearDeals(db: Db, storeId: string): Promise<void> {
+  await db.delete(deals).where(eq(deals.storeId, storeId));
 }
 
 /** Notes offer titles the register could not place, for review. Each title counts once per call. */
@@ -75,11 +102,6 @@ export async function tallyUnmatched(db: Db, titles: Iterable<string>): Promise<
         set: { count: sql`${unmatched.count} + 1`, lastSeen: new Date() },
       });
   }
-}
-
-/** Today's date in Sweden, as the stores count it. */
-export function stockholmDate(now = new Date()): string {
-  return new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Stockholm" }).format(now);
 }
 
 /** Monday 00:00 in Sweden this week: the stores change their offers on Mondays. */
@@ -104,9 +126,13 @@ export async function pathsFetchedThisWeek(db: Db, chain: string): Promise<Set<s
   return new Set(rows.map((r) => r.path));
 }
 
-/** The offers in the given stores that are valid on the given day. */
+/**
+ * The offers in the given stores that run on the given day, and those that start next week
+ * (see `weekOf`). Offers starting later this week wait for their day.
+ */
 export async function currentDeals(db: Db, storeIds: readonly string[], today = stockholmDate()): Promise<Deal[]> {
   if (storeIds.length === 0) return [];
+  const next = nextWeek(today);
   return db
     .select({
       storeId: deals.storeId,
@@ -127,7 +153,13 @@ export async function currentDeals(db: Db, storeIds: readonly string[], today = 
       limit: deals.purchaseLimit,
     })
     .from(deals)
-    .where(and(inArray(deals.storeId, [...storeIds]), lte(deals.validFrom, today), gte(deals.validTo, today)))
+    .where(
+      and(
+        inArray(deals.storeId, [...storeIds]),
+        gte(deals.validTo, today),
+        or(lte(deals.validFrom, today), and(gte(deals.validFrom, next.from), lte(deals.validFrom, next.to))),
+      ),
+    )
     .orderBy(deals.storeId, deals.title);
 }
 

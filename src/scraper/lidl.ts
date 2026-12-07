@@ -1,4 +1,5 @@
 import type { Offer } from "./axfood";
+import { nextWeek } from "@/core/weeks";
 
 /**
  * Lidl's offers are the same in every store: the site never asks which store, and each
@@ -34,9 +35,10 @@ export interface LidlPage {
 }
 
 /**
- * This week's offer pages, from the front page. Only pages with a first and a last day are
- * offers on groceries; the ones that say "Från 16/11" are clothes, tools and toys that are
- * sold while they last. Pages for a later week are left for that week.
+ * This week's and next week's offer pages, from the front page: Lidl shows next week's
+ * days ahead. Only pages with a first and a last day are offers on groceries; the ones that
+ * say "Från 16/11" are clothes, tools and toys that are sold while they last. Pages for a
+ * week after next are left for later.
  */
 export function lidlOfferPages(html: string, today: string): LidlPage[] {
   const [year, month] = today.split("-").map(Number);
@@ -45,10 +47,8 @@ export function lidlOfferPages(html: string, today: string): LidlPage[] {
     const y = mon - month > 6 ? year - 1 : month - mon > 6 ? year + 1 : year;
     return `${y}-${String(mon).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
   };
-  // The Sunday that ends the week today is in.
-  const sunday = new Date(`${today}T12:00:00Z`);
-  sunday.setUTCDate(sunday.getUTCDate() + ((7 - sunday.getUTCDay()) % 7));
-  const weekEnd = sunday.toISOString().slice(0, 10);
+  // The Sunday that ends next week.
+  const weekEnd = nextWeek(today).to;
 
   const pages = new Map<string, LidlPage>();
   for (const [tag] of html.matchAll(/<[^<>]*\bhref="\/c\/store\/[a-z0-9-]+\/a\d+"[^<>]*>/g)) {

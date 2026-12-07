@@ -3,7 +3,7 @@ import { startDealsImport } from "@/server/startImport";
 
 /**
  * Vercel Schedules (vercel.json) runs this early Monday, to start the weekly deals import on
- * GitHub. GitHub's own schedule started the import ten hours late, or not at all, so the
+ * GitHub, and early Sunday, to fetch next week's offers from the chains that publish early. GitHub's own schedule started the import ten hours late, or not at all, so the
  * clock is kept here instead.
  *
  * Nothing here checks who is calling: vercel.json gives this function the schedule trigger,
@@ -14,7 +14,11 @@ import { startDealsImport } from "@/server/startImport";
  * does not try a failed run again; the later schedules of the week are the second chance.
  */
 export const POST = handleSchedule(async (run) => {
-  const { body } = await startDealsImport({ DEALS_GITHUB_TOKEN: process.env.DEALS_GITHUB_TOKEN });
+  const { body } = await startDealsImport(
+    { DEALS_GITHUB_TOKEN: process.env.DEALS_GITHUB_TOKEN },
+    fetch,
+    run.name === "deals-sunday" ? "sunday" : "week",
+  );
   if (!body.started) throw new Error(`Deals import not started by ${run.name}: ${body.error}`);
   console.log(`Deals import started by ${run.name}`);
 });

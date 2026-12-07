@@ -4,7 +4,8 @@ import { useCallback, useSyncExternalStore } from "react";
 import type { Deal } from "@/core/types";
 
 /**
- * This week's deals in the stores that are followed. Kept on the device, store by store,
+ * The deals in the stores that are followed: those running now and next week's (see
+ * `weekOf`), as the server sends them. Kept on the device, store by store,
  * so they are there in the shop without reception, and asked for again whenever the app is
  * opened or comes back into view. What the device has shows until the answer is in.
  */
@@ -97,6 +98,20 @@ function read(key: string): Deal[] {
   const next = { from: byStore, day, deals: same ? cached.deals : deals.length > 0 ? deals : EMPTY };
   snapshots.set(key, next);
   return next.deals;
+}
+
+const onVisibility = (listener: () => void) => {
+  document.addEventListener("visibilitychange", listener);
+  return () => document.removeEventListener("visibilitychange", listener);
+};
+
+/**
+ * Today in Sweden, read again whenever the app comes back into view, so an app left open
+ * over midnight moves on to the new day (and on Monday, the new week). Null while the page
+ * is rendered on the server, where no offers are shown anyway.
+ */
+export function useToday(): string | null {
+  return useSyncExternalStore(onVisibility, today, () => null);
 }
 
 /** The deals in these stores. Empty until they have been fetched, or when there are none. */

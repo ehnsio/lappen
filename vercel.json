@@ -8,6 +8,7 @@
   "schedules": {
     "deals-monday": { "schedule": "15 5 * * 1", "function": "api/cron/deals" },
     "deals-monday-again": { "schedule": "40 7 * * 1", "function": "api/cron/deals" },
-    "deals-tuesday": { "schedule": "15 5 * * 2", "function": "api/cron/deals" }
+    "deals-tuesday": { "schedule": "15 5 * * 2", "function": "api/cron/deals" },
+    "deals-sunday": { "schedule": "15 5 * * 0", "function": "api/cron/deals" }
   }
 }

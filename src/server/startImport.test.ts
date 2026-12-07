@@ -13,6 +13,13 @@ describe("startDealsImport", () => {
     expect(JSON.parse(init.body as string)).toEqual({ ref: "main", inputs: { skip_fresh: "true" } });
   });
 
+  it("starts Sunday's run for next week's offers: everything read again, but not ICA", async () => {
+    const send = vi.fn(async () => new Response(null, { status: 204 }));
+    await startDealsImport({ DEALS_GITHUB_TOKEN: "t0ken" }, send as unknown as typeof fetch, "sunday");
+    const [, init] = send.mock.calls[0] as unknown as [string, RequestInit];
+    expect(JSON.parse(init.body as string)).toEqual({ ref: "main", inputs: { skip_fresh: "false", ica: "false" } });
+  });
+
   it("fails without a token, and asks GitHub nothing", async () => {
     const send = vi.fn();
     const result = await startDealsImport({}, send as unknown as typeof fetch);

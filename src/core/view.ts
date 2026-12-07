@@ -4,6 +4,7 @@ import { fuzzyIncludes, sameKind, sameThing, type Match, type Matcher } from "./
 import { storesOf, type ListState } from "./ops";
 import { parseText, type Priority } from "./text";
 import type { Deal, Item, Tag } from "./types";
+import { nextWeek, splitWeeks, stockholmDate } from "./weeks";
 
 /** What this device has chosen to look at. Never shared with others on the list. */
 /**
@@ -29,17 +30,21 @@ export interface ItemView {
   placement: Placement;
   /** The item's dishes that still exist. */
   tags: Tag[];
-  /** This week's offers on the item in the list's stores. */
+  /** Offers on the item running now in the list's stores. */
   deals: Deal[];
+  /** Offers on the item that start next week (see `weekOf`). */
+  nextDeals: Deal[];
   /**
-   * The offer the item's product was picked from, while it is still running in
-   * one of the list's stores. Null once it is over, and for items typed by hand.
+   * The offer the item's product was picked from, while it is still running or about to
+   * start in one of the list's stores. Null once it is over, and for items typed by hand.
    */
   pickedDeal: Deal | null;
 }
 
 export interface DealRow {
   deal: Deal;
+  /** The offer starts next week. */
+  next: boolean;
   /** This very product is on the list, unbought: an item with the offer's own title. */
   inList: boolean;
   /** Unbought items on the list that the offer is about: "Hel kyckling" for an offer on chicken legs. */
@@ -172,9 +177,14 @@ export interface ListView {
    */
   allOpenCount: number;
   nowCount: number;
-  /** Open items with an offer. */
+  /** Open items with an offer running now. */
   dealCount: number;
+  /** Offers running now. */
   deals: DealsView;
+  /** Offers that start next week. */
+  nextDeals: DealsView;
+  /** Next week's first day. */
+  nextWeekFrom: string;
   /** Open items per priority, regardless of filters. */
   prioCounts: Record<Priority, number>;
   tags: TagView[];
@@ -191,46 +201,105 @@ export function buildView(
   filters: Filters,
   matcher: Matcher,
   allDeals: readonly Deal[] = [],
+  today: string = stockholmDate(),
 ): ListView {
   const storeOrder = storesOf(state).map((s) => s.id);
   const stores = new Set(storeOrder);
-  const deals = sameOfferOnce(allDeals.filter((d) => stores.has(d.storeId)), storeOrder);
-  // Offers are matched here, with this device's register, rather than trusting the key stored at import.
-  const dealsByKey = new Map<string, { deal: Deal; match: Match }[]>();
-  for (const deal of deals) {
-    const match = matcher.match(deal.title);
-    // Stores do not misspell what they sell: a title that only matches as a typo of something
-    // ("Lindor" for bindor, "Julkorv" for julkort) is another thing, and is no offer on it.
-    // What people write is still read with its typos forgiven.
-    if (match && match.how !== "stavning") dealsByKey.set(match.key, [...(dealsByKey.get(match.key) ?? []), { deal, match }]);
-  }
-  const dealsForText = (text: string): Deal[] => {
-    const match = matcher.match(text);
-    if (!match) return [];
-    return (dealsByKey.get(match.key) ?? []).filter((d) => sameThing(match, d.match)).map((d) => d.deal);
-  };
-  // The offer an item was picked from comes first, so the row shows that one and not a neighbour's.
-  const pickedDeal = (i: Item): Deal | null => {
-    const p = i.product;
-    if (!p) return null;
-    // In the very store it was picked in; items picked before stores could be chosen only know the chain.
-    const there = (d: Deal) => (p.storeId ? d.storeId === p.storeId || !!d.alsoIn?.includes(p.storeId) : d.chain === p.chain);
-    return deals.find((d) => there(d) && d.title === p.title && d.brand === p.brand) ?? null;
-  };
-  const dealsFor = (i: Item) => {
-    const found = dealsForText(i.text);
-    const picked = pickedDeal(i);
-    // Offers on the very kind that was written go before offers on its relatives.
-    const wanted = matcher.match(i.text);
-    const spotOn = new Set(found.filter((d) => sameKind(wanted, matcher.match(d.title))));
-    return rankDeals(picked && !found.includes(picked) ? [picked, ...found] : found, storeOrder, picked, spotOn);
-  };
+  const weeks = splitWeeks(allDeals.filter((d) => stores.has(d.storeId)), today);
 
   const tagById = new Map(state.tags.map((t) => [t.id, t]));
   // Filters can outlive the dishes they point at.
   const focus = filters.focus.filter((id) => tagById.has(id));
   const hiddenTags = new Set(filters.hiddenTags.filter((id) => tagById.has(id)));
   const liveTags = (i: Item) => i.tagIds.flatMap((id) => tagById.get(id) ?? []);
+  const allOpen = state.items.filter((i) => !i.bought);
+  const openTexts = new Set(allOpen.map((i) => i.text.toLowerCase()));
+  // The items in the order the list shows them: what is needed now first, then by department.
+  const departmentOrder = new Map(DEPARTMENTS.map((d, i) => [d.id, i]));
+  const asListed = allOpen
+    .map((item, i) => ({ item, i, at: departmentOrder.get(place(item, state.learned, matcher).cat) ?? 0 }))
+    .sort((a, b) => Number(b.item.prio === 1) - Number(a.item.prio === 1) || a.at - b.at || a.i - b.i)
+    .map((x) => x.item);
+
+  /** One week's offers, matched to the list: the same for now as for next week. */
+  const offerWeek = (weekDeals: readonly Deal[], next: boolean) => {
+    const deals = sameOfferOnce(weekDeals, storeOrder);
+    // Offers are matched here, with this device's register, rather than trusting the key stored at import.
+    const dealsByKey = new Map<string, { deal: Deal; match: Match }[]>();
+    for (const deal of deals) {
+      const match = matcher.match(deal.title);
+      // Stores do not misspell what they sell: a title that only matches as a typo of something
+      // ("Lindor" for bindor, "Julkorv" for julkort) is another thing, and is no offer on it.
+      // What people write is still read with its typos forgiven.
+      if (match && match.how !== "stavning") dealsByKey.set(match.key, [...(dealsByKey.get(match.key) ?? []), { deal, match }]);
+    }
+    const dealsForText = (text: string): Deal[] => {
+      const match = matcher.match(text);
+      if (!match) return [];
+      return (dealsByKey.get(match.key) ?? []).filter((d) => sameThing(match, d.match)).map((d) => d.deal);
+    };
+    // The offer an item was picked from comes first, so the row shows that one and not a neighbour's.
+    const pickedDeal = (i: Item): Deal | null => {
+      const p = i.product;
+      if (!p) return null;
+      // In the very store it was picked in; items picked before stores could be chosen only know the chain.
+      const there = (d: Deal) => (p.storeId ? d.storeId === p.storeId || !!d.alsoIn?.includes(p.storeId) : d.chain === p.chain);
+      return deals.find((d) => there(d) && d.title === p.title && d.brand === p.brand) ?? null;
+    };
+    const dealsFor = (i: Item) => {
+      const found = dealsForText(i.text);
+      const picked = pickedDeal(i);
+      // Offers on the very kind that was written go before offers on its relatives.
+      const wanted = matcher.match(i.text);
+      const spotOn = new Set(found.filter((d) => sameKind(wanted, matcher.match(d.title))));
+      return rankDeals(picked && !found.includes(picked) ? [picked, ...found] : found, storeOrder, picked, spotOn);
+    };
+
+    const relatedTo = new Map<Deal, string[]>();
+    for (const item of allOpen) {
+      for (const deal of dealsFor(item)) relatedTo.set(deal, [...(relatedTo.get(deal) ?? []), item.text]);
+    }
+    // How often the list has added the thing each offer is on: what "Ni brukar köpa" is ordered by.
+    // Once is not a habit: something added a single time, for one recipe, should not keep coming back.
+    const addedTimes = new Map<Deal, number>();
+    for (const p of Object.values(state.purchases)) {
+      if (p.count < USUAL_MIN_ADDED) continue;
+      for (const deal of dealsForText(p.text)) addedTimes.set(deal, Math.max(addedTimes.get(deal) ?? 0, p.count));
+    }
+    const usuallyBought = new Set(addedTimes.keys());
+    const rowOf = new Map<Deal, DealRow>();
+    const rows: DealRow[] = deals.map((deal) => {
+      const product = matcher.product(matcher.match(deal.title)?.key ?? "");
+      const related = relatedTo.get(deal) ?? [];
+      const row: DealRow = {
+        deal,
+        next,
+        inList: openTexts.has(deal.title.toLowerCase()),
+        related,
+        relevant: related.length > 0 || usuallyBought.has(deal),
+        cat: product?.cat ?? "okand",
+      };
+      rowOf.set(deal, row);
+      return row;
+    });
+    const relevant = rows.filter((r) => r.relevant);
+    const usual = relevant
+      .filter((r) => r.related.length === 0)
+      .sort(
+        (a, b) =>
+          (addedTimes.get(b.deal) ?? 0) - (addedTimes.get(a.deal) ?? 0) ||
+          a.deal.title.localeCompare(b.deal.title, "sv") ||
+          storeOrder.indexOf(a.deal.storeId) - storeOrder.indexOf(b.deal.storeId),
+      );
+    const forYou: ForYouGroup[] = [
+      ...asListed.map((item) => ({ title: item.text, rows: dealsFor(item).map((d) => rowOf.get(d)!), limit: ITEM_OFFERS_SHOWN })),
+      { title: "Ni brukar köpa", rows: usual, limit: USUAL_OFFERS_SHOWN },
+    ].filter((g) => g.rows.length > 0);
+    const view: DealsView = { all: rows, forYou, relevant, others: rows.filter((r) => !r.relevant) };
+    return { dealsFor, pickedDeal, view };
+  };
+  const now = offerWeek(weeks.now, false);
+  const next = offerWeek(weeks.next, true);
 
   /** Taken away by the filter sheet: a hidden priority, or belonging only to hidden dishes. */
   const hiddenAway = (i: Item) => {
@@ -245,7 +314,7 @@ export function buildView(
     if (!filters.onlyNow && !filters.onlyDeals && focus.length === 0) return true;
     return (
       (filters.onlyNow && i.prio === 1) ||
-      (filters.onlyDeals && dealsFor(i).length > 0) ||
+      (filters.onlyDeals && now.dealsFor(i).length > 0) ||
       focus.some((id) => i.tagIds.includes(id))
     );
   };
@@ -256,8 +325,9 @@ export function buildView(
       item,
       placement: place(item, state.learned, matcher),
       tags: liveTags(item),
-      deals: dealsFor(item),
-      pickedDeal: pickedDeal(item),
+      deals: now.dealsFor(item),
+      nextDeals: next.dealsFor(item),
+      pickedDeal: now.pickedDeal(item) ?? next.pickedDeal(item),
     }));
 
   const departments = DEPARTMENTS.map((department) => {
@@ -269,7 +339,6 @@ export function buildView(
     return { department, items: [...open, ...bought], openCount: open.length };
   }).filter((d) => d.items.length > 0);
 
-  const allOpen = state.items.filter((i) => !i.bought);
   // What the chips can show: a chip's number is how many items choosing it gives.
   const withinReach = allOpen.filter((i) => !hiddenAway(i));
   const shownOpen = views.filter((v) => !v.item.bought);
@@ -280,66 +349,16 @@ export function buildView(
   if (filters.onlyDeals) labelBits.push("kampanjvaror");
   labelBits.push(...focus.map((id) => tagById.get(id)!.name));
 
-  const relatedTo = new Map<Deal, string[]>();
-  for (const item of allOpen) {
-    for (const deal of dealsFor(item)) relatedTo.set(deal, [...(relatedTo.get(deal) ?? []), item.text]);
-  }
-  const openTexts = new Set(allOpen.map((i) => i.text.toLowerCase()));
-  // How often the list has added the thing each offer is on: what "Ni brukar köpa" is ordered by.
-  // Once is not a habit: something added a single time, for one recipe, should not keep coming back.
-  const addedTimes = new Map<Deal, number>();
-  for (const p of Object.values(state.purchases)) {
-    if (p.count < USUAL_MIN_ADDED) continue;
-    for (const deal of dealsForText(p.text)) addedTimes.set(deal, Math.max(addedTimes.get(deal) ?? 0, p.count));
-  }
-  const usuallyBought = new Set(addedTimes.keys());
-  const rowOf = new Map<Deal, DealRow>();
-  const rows: DealRow[] = deals.map((deal) => {
-    const product = matcher.product(matcher.match(deal.title)?.key ?? "");
-    const related = relatedTo.get(deal) ?? [];
-    const row: DealRow = {
-      deal,
-      inList: openTexts.has(deal.title.toLowerCase()),
-      related,
-      relevant: related.length > 0 || usuallyBought.has(deal),
-      cat: product?.cat ?? "okand",
-    };
-    rowOf.set(deal, row);
-    return row;
-  });
-  const relevant = rows.filter((r) => r.relevant);
-  const usual = relevant
-    .filter((r) => r.related.length === 0)
-    .sort(
-      (a, b) =>
-        (addedTimes.get(b.deal) ?? 0) - (addedTimes.get(a.deal) ?? 0) ||
-        a.deal.title.localeCompare(b.deal.title, "sv") ||
-        storeOrder.indexOf(a.deal.storeId) - storeOrder.indexOf(b.deal.storeId),
-    );
-  // The items in the order the list shows them: what is needed now first, then by department.
-  const departmentOrder = new Map(DEPARTMENTS.map((d, i) => [d.id, i]));
-  const asListed = allOpen
-    .map((item, i) => ({ item, i, at: departmentOrder.get(place(item, state.learned, matcher).cat) ?? 0 }))
-    .sort((a, b) => Number(b.item.prio === 1) - Number(a.item.prio === 1) || a.at - b.at || a.i - b.i)
-    .map((x) => x.item);
-  const forYou: ForYouGroup[] = [
-    ...asListed.map((item) => ({ title: item.text, rows: dealsFor(item).map((d) => rowOf.get(d)!), limit: ITEM_OFFERS_SHOWN })),
-    { title: "Ni brukar köpa", rows: usual, limit: USUAL_OFFERS_SHOWN },
-  ].filter((g) => g.rows.length > 0);
-
   return {
     departments,
     openCount: shownOpen.length,
     boughtCount: views.length - shownOpen.length,
     allOpenCount: withinReach.length,
     nowCount: withinReach.filter((i) => i.prio === 1).length,
-    dealCount: withinReach.filter((i) => dealsFor(i).length > 0).length,
-    deals: {
-      all: rows,
-      forYou,
-      relevant,
-      others: rows.filter((r) => !r.relevant),
-    },
+    dealCount: withinReach.filter((i) => now.dealsFor(i).length > 0).length,
+    deals: now.view,
+    nextDeals: next.view,
+    nextWeekFrom: nextWeek(today).from,
     prioCounts: { 1: countPrio(1), 2: countPrio(2), 3: countPrio(3) },
     tags: state.tags.map((tag) => {
       const mine = state.items.filter((i) => i.tagIds.includes(tag.id));
@@ -438,8 +457,11 @@ export interface DealExplorer {
 /** Offers the register cannot place are "other", not "unsorted": nobody needs to sort them. */
 const dealDepartmentName = (id: DepartmentId) => (id === "okand" ? "Övrigt" : DEPARTMENT_BY_ID[id].name);
 
+/** Offers running now before next week's, which a search over both weeks mixes; then by title. */
 const byTitle = (a: DealRow, b: DealRow) =>
-  a.deal.title.localeCompare(b.deal.title, "sv") || a.deal.chain.localeCompare(b.deal.chain, "sv");
+  Number(a.next) - Number(b.next) ||
+  a.deal.title.localeCompare(b.deal.title, "sv") ||
+  a.deal.chain.localeCompare(b.deal.chain, "sv");
 
 /**
  * Narrows and groups offers for browsing. A search looks through every offer,
@@ -490,11 +512,17 @@ export function exploreDeals(
 
 /**
  * Offers when there is no list to relate them to: the generic offers page.
- * Nothing is "for you" and nothing is on a list.
+ * Nothing is "for you" and nothing is on a list. `next`: the offers start next week.
  */
-export function genericDealRows(deals: readonly Deal[], storeIds: readonly string[], matcher: Matcher): DealRow[] {
+export function genericDealRows(
+  deals: readonly Deal[],
+  storeIds: readonly string[],
+  matcher: Matcher,
+  next = false,
+): DealRow[] {
   return sameOfferOnce(deals.filter((d) => storeIds.includes(d.storeId)), storeIds).map((deal) => ({
       deal,
+      next,
       inList: false,
       related: [],
       relevant: false,
