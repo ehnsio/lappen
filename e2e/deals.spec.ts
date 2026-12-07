@@ -230,7 +230,7 @@ test("an offer shows its details and can be put on the list", async ({ page }) =
   await page.route("**/api/deals?*", (route) =>
     route.fulfill({ json: { deals: DEALS.filter((d) => d.title !== "Bananer" && d.storeId === "willys") } }),
   );
-  // Offers are kept on the device for an hour; start from what the store says now.
+  // Offers are kept on the device; start from what the store says now.
   await page.evaluate(() => localStorage.removeItem("lappen:deals:v3"));
   await page.reload();
   await expect(row(page, "Bananer").locator("img")).toHaveAttribute("src", "https://img.example.test/bananer.png");

@@ -153,11 +153,13 @@ async function importHemkop(db: Db | null, file?: string) {
   if (stores.length === 0) throw new Error("Hemköp: no stores in the store list");
   const only = flags.get("--only")?.split(",").filter(Boolean);
   if (only) stores = stores.filter((s) => only.includes(s.path));
+  let leftOut = 0;
   if (skipFresh && db) {
     const fresh = await pathsFetchedThisWeek(db, "Hemköp");
     const before = stores.length;
     stores = stores.filter((s) => !fresh.has(s.path));
-    console.log(`Hemköp: ${before - stores.length} stores already read this week, left out`);
+    leftOut = before - stores.length;
+    console.log(`Hemköp: ${leftOut} stores already read this week, left out`);
   }
   const limit = Number(flags.get("--limit") || 0);
   if (limit > 0) stores = stores.slice(0, limit);
@@ -196,7 +198,8 @@ async function importHemkop(db: Db | null, file?: string) {
   console.log(
     `Hemköp: ${read} stores, ${offersTotal} offers, ${matched} matched to the register, ${without} stores without offers this week, ${failed} failed${dryRun ? " (dry run, nothing stored)" : ""}`,
   );
-  if (read === 0 && stores.length > 0) throw new Error("Hemköp: no store had any offers, which is not believable");
+  // When this week's stores were read already, the ones left are those that had no offers: none again is believable.
+  if (read === 0 && stores.length > 0 && leftOut === 0) throw new Error("Hemköp: no store had any offers, which is not believable");
   if (failed > Math.max(3, read / 10)) throw new Error("Hemköp: too many stores failed");
 }
 
@@ -307,6 +310,7 @@ async function importCoop(db: Db | null) {
   let without = 0;
   let failed = 0;
   let toRead = 0;
+  let leftOut = 0;
 
   const { chromium } = await import("@playwright/test");
   const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined });
@@ -326,7 +330,8 @@ async function importCoop(db: Db | null) {
       const fresh = await pathsFetchedThisWeek(db, "Coop");
       const before = stores.length;
       stores = stores.filter((s) => !fresh.has(s.path));
-      console.log(`Coop: ${before - stores.length} stores already read this week, left out`);
+      leftOut = before - stores.length;
+      console.log(`Coop: ${leftOut} stores already read this week, left out`);
     }
     const limit = Number(flags.get("--limit") || 0);
     if (limit > 0) stores = stores.slice(0, limit);
@@ -381,7 +386,8 @@ async function importCoop(db: Db | null) {
   console.log(
     `Coop: ${read} stores, ${offersTotal} offers, ${matched} matched to the register, ${without} stores without offers this week, ${failed} failed${dryRun ? " (dry run, nothing stored)" : ""}`,
   );
-  if (read === 0 && toRead > 0) throw new Error("Coop: no store had any offers, which is not believable");
+  // When this week's stores were read already, the ones left are those that had no offers: none again is believable.
+  if (read === 0 && toRead > 0 && leftOut === 0) throw new Error("Coop: no store had any offers, which is not believable");
   if (failed > Math.max(3, read / 10)) throw new Error("Coop: too many stores failed");
 }
 

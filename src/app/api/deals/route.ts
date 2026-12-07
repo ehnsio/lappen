@@ -4,7 +4,7 @@ import { currentDeals } from "@/server/deals";
 
 /**
  * This week's deals in the stores asked for: /api/deals?stores=willys,ica-1004599.
- * The same for everyone who asks for the same stores, so shared caches may keep it for an hour.
+ * The same for everyone who asks for the same stores, so shared caches may keep it for a few minutes.
  */
 export async function GET(request: Request) {
   const asked = new URL(request.url).searchParams.get("stores") ?? "";
@@ -15,8 +15,9 @@ export async function GET(request: Request) {
   try {
     return Response.json(
       { deals: await currentDeals(await db(), ids) },
-      // Browsers ask again after a minute (the device keeps its own copy anyway); the CDN answers for an hour.
-      { headers: { "cache-control": "public, max-age=60, s-maxage=3600" } },
+      // Browsers ask again after a minute (the device keeps its own copy anyway). The CDN answers
+      // for five minutes, so a week's new offers reach the app soon after the import stores them.
+      { headers: { "cache-control": "public, max-age=60, s-maxage=300" } },
     );
   } catch (e) {
     console.error(e);

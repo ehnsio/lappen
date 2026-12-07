@@ -5,13 +5,14 @@ import type { Deal } from "@/core/types";
 
 /**
  * This week's deals in the stores that are followed. Kept on the device, store by store,
- * so they are there in the shop without reception, and refreshed at most once an hour.
+ * so they are there in the shop without reception, and asked for again whenever the app is
+ * opened or comes back into view. What the device has shows until the answer is in.
  */
 // Bump the version when the shape of a deal changes, so devices drop what they saved before.
 const KEY = "lappen:deals:v3";
 const OLD_KEYS = ["lappen:deals", "lappen:deals:v2"];
-const MAX_AGE_MS = 60 * 60 * 1000;
-const EMPTY_RETRY_MS = 60 * 1000;
+/** Opening the app again within this long does not ask again: the answer would be the same. */
+const FRESH_MS = 60 * 1000;
 const EMPTY: Deal[] = [];
 
 interface Entry {
@@ -25,13 +26,16 @@ let loading = false;
 /** Which stores each mounted view wants. */
 const wanted = new Map<() => void, string[]>();
 /** One array per set of stores, so a view that asks twice gets the same one back. */
-const snapshots = new Map<string, { from: Record<string, Entry>; deals: Deal[] }>();
+const snapshots = new Map<string, { from: Record<string, Entry>; day: string; deals: Deal[] }>();
 
 const stale = (id: string) => {
   const entry = byStore[id];
-  // An empty answer may just mean the weekly import has not reached the store yet: ask again soon.
-  return !entry || Date.now() - entry.at >= (entry.deals.length > 0 ? MAX_AGE_MS : EMPTY_RETRY_MS);
+  return !entry || Date.now() - entry.at >= FRESH_MS;
 };
+
+/** Today in Sweden, as offers give their dates: 2026-12-07. */
+const SWEDISH_DAY = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Stockholm" });
+const today = () => SWEDISH_DAY.format(new Date());
 
 async function refresh() {
   const all = [...new Set([...wanted.values()].flat())];
@@ -70,28 +74,27 @@ function start() {
     OLD_KEYS.forEach((k) => localStorage.removeItem(k));
     const saved = JSON.parse(localStorage.getItem(KEY) ?? "null") as Record<string, Entry> | null;
     if (saved && typeof saved === "object") {
-      // Offers that ran out since they were saved are dropped; the rest are good until the next refresh.
-      const today = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Stockholm" }).format(new Date());
-      byStore = Object.fromEntries(
-        Object.entries(saved)
-          .filter(([, e]) => e && Array.isArray(e.deals))
-          .map(([id, e]) => [id, { at: e.at, deals: e.deals.filter((d) => d.validTo >= today) }]),
-      );
+      byStore = Object.fromEntries(Object.entries(saved).filter(([, e]) => e && Array.isArray(e.deals)));
     }
   } catch {
     // Nothing saved, or unreadable.
   }
 }
 
-/** `key` is the stores in the order they were chosen, which is the order their offers come in. */
+/**
+ * `key` is the stores in the order they were chosen, which is the order their offers come in.
+ * Offers that have run out are left out here, every time, so an app left open over Sunday
+ * night does not go on showing last week's while it asks for this week's.
+ */
 function read(key: string): Deal[] {
   if (!key) return EMPTY;
+  const day = today();
   const cached = snapshots.get(key);
-  if (cached?.from === byStore) return cached.deals;
-  const deals = key.split(",").flatMap((id) => byStore[id]?.deals ?? []);
+  if (cached?.from === byStore && cached.day === day) return cached.deals;
+  const deals = key.split(",").flatMap((id) => (byStore[id]?.deals ?? []).filter((d) => d.validTo >= day));
   // The same offers as before are the same array, so nothing redraws for a refresh that changed nothing.
   const same = cached && cached.deals.length === deals.length && cached.deals.every((d, i) => d === deals[i]);
-  const next = { from: byStore, deals: same ? cached.deals : deals.length > 0 ? deals : EMPTY };
+  const next = { from: byStore, day, deals: same ? cached.deals : deals.length > 0 ? deals : EMPTY };
   snapshots.set(key, next);
   return next.deals;
 }

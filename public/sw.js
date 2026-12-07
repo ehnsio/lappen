@@ -35,6 +35,16 @@ self.addEventListener("activate", (event) => {
       .then((keys) =>
         Promise.all(keys.filter((k) => k.startsWith("lappen-") && k !== STATIC && k !== PAGES).map((k) => caches.delete(k))),
       )
+      // Offers saved by an older version of this worker: no longer read, so let them go.
+      .then(() => caches.open(PAGES))
+      .then((cache) =>
+        cache
+          .keys()
+          .then((requests) =>
+            Promise.all(requests.filter((r) => new URL(r.url).pathname.startsWith("/api/")).map((r) => cache.delete(r))),
+          ),
+      )
+      .catch(() => {})
       .then(() => self.clients.claim()),
   );
 });
@@ -62,7 +72,7 @@ async function cacheFirst(request) {
 }
 
 /**
- * Pages: fresh when the network answers in time, otherwise the copy from last
+ * Pages (never /api/): fresh when the network answers in time, otherwise the copy from last
  * time. A slow answer still updates the copy for next time.
  */
 async function networkFirst(request, fallbackUrl) {
@@ -95,11 +105,10 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(cacheFirst(request));
     return;
   }
-  if (url.pathname.startsWith("/api/")) {
-    // Syncing a list is the app's job and must never be answered from a cache.
-    if (url.pathname === "/api/deals") event.respondWith(networkFirst(request));
-    return;
-  }
+  // Lists and offers are the app's job and never answered from a cache here. The app keeps
+  // its own copy of the offers for when there is no connection; a copy kept here was
+  // shown in place of a slow answer, and on a Monday that was last week's offers.
+  if (url.pathname.startsWith("/api/")) return;
   // A page that was never visited has nothing cached: fall back to the home page,
   // which is always there and knows the lists on this device.
   event.respondWith(networkFirst(request, request.mode === "navigate" ? "/" : undefined));
