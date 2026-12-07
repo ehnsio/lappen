@@ -3,7 +3,19 @@ import { eq } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
 import { createLocal, type Db } from "@/db";
 import { deals, unmatched } from "@/db/schema";
-import { clearDeals, currentDeals, findStores, importDeals, productKeyFor, saveStore, stockholmDate, tallyUnmatched } from "@/server/deals";
+import {
+  clearDeals,
+  currentDeals,
+  findStores,
+  importDeals,
+  nextWeekFoundAt,
+  pathsFetchedSince,
+  productKeyFor,
+  saveStore,
+  stockholmDate,
+  storesForNextWeek,
+  tallyUnmatched,
+} from "@/server/deals";
 import { formatOffer, hemkopOffersUrl, offersUrl, parseHemkopStores, parseOffers } from "./axfood";
 
 const fixture = (name: string): unknown => JSON.parse(readFileSync(`src/scraper/fixtures/${name}`, "utf8"));
@@ -255,6 +267,70 @@ describe("importDeals", () => {
       expect(tuesday).not.toContain("Från torsdag");
       expect(await titles("willys-hemma", "2026-11-19")).toContain("Från torsdag");
     });
+  });
+
+  it("knows when a chain's next week was first stored, and which stores were read since", async () => {
+    const fresh = await createLocal();
+    const thursday = "2026-11-19";
+    const store = (n: number) => ({ id: `hemkop-${n}`, chain: "Hemköp", name: `Hemköp ${n}`, address: null, zip: null, city: null, lat: null, lng: null, path: `${n}` });
+    await importDeals(fresh, "hemkop-1", hemkop(), { today: thursday });
+    await saveStore(fresh, store(1));
+    expect(await nextWeekFoundAt(fresh, "Hemköp", thursday)).toBeNull();
+
+    const v48 = hemkop()
+      .slice(0, 2)
+      .map((o) => ({ ...o, validFrom: "2026-11-23", validTo: "2026-11-29" }));
+    await importDeals(fresh, "hemkop-2", v48, { today: thursday });
+    const found = await nextWeekFoundAt(fresh, "Hemköp", thursday);
+    expect(found).toBeInstanceOf(Date);
+    expect(await nextWeekFoundAt(fresh, "Willys", thursday)).toBeNull();
+    // Seen from the week after, those offers are this week's: no next week is found.
+    expect(await nextWeekFoundAt(fresh, "Hemköp", "2026-11-24")).toBeNull();
+
+    await saveStore(fresh, store(2));
+    expect([...(await pathsFetchedSince(fresh, "Hemköp", found!))]).toEqual(["2"]);
+  });
+
+  it("looks at a few stores for next week, reads them all once it is out, and the rest the day after", async () => {
+    const fresh = await createLocal();
+    const thursday = "2026-11-19";
+    const store = (n: number) => ({ id: `coop-${n}`, chain: "Coop", name: `Coop ${n}`, address: null, zip: null, city: null, lat: null, lng: null, path: `${n}` });
+    const all = [1, 2, 3, 4, 5, 6].map(store);
+    // Store 5 was read this week, so it is looked at first.
+    await importDeals(fresh, "coop-5", hemkop(), { today: thursday });
+    await saveStore(fresh, store(5));
+
+    const out = new Set<string>();
+    const looked: string[] = [];
+    const read = async (s: ReturnType<typeof store>) => {
+      looked.push(s.path);
+      const v48 = out.has(s.path)
+        ? hemkop()
+            .slice(0, 2)
+            .map((o) => ({ ...o, chain: "Coop" as const, validFrom: "2026-11-23", validTo: "2026-11-29" }))
+        : hemkop().map((o) => ({ ...o, chain: "Coop" as const }));
+      const summary = await importDeals(fresh, s.id, v48, { today: thursday });
+      await saveStore(fresh, s);
+      return summary.nextWeek;
+    };
+    const quiet = { log: () => {}, today: thursday };
+
+    expect(await storesForNextWeek(fresh, "Coop", all, read, quiet)).toBeNull();
+    expect(looked).toEqual(["5", "1", "2"]);
+
+    // A day later the chain has published: the first store looked at has next week.
+    out.add("1").add("2");
+    looked.length = 0;
+    const first = await storesForNextWeek(fresh, "Coop", all, read, quiet);
+    expect(looked).toEqual(["1"]);
+    expect(first?.map((s) => s.path)).toEqual(["2", "3", "4", "5", "6"]);
+
+    // The run broke off after store 2; the next morning reads what is left, and looks at nothing first.
+    await read(store(2));
+    looked.length = 0;
+    const next = await storesForNextWeek(fresh, "Coop", all, read, quiet);
+    expect(looked).toEqual([]);
+    expect(next?.map((s) => s.path)).toEqual(["3", "4", "5", "6"]);
   });
 
   it("tallies offer titles the register does not know, once each", async () => {

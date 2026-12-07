@@ -5,15 +5,15 @@ export type StartEnv = { DEALS_GITHUB_TOKEN?: string };
 
 /**
  * Which import to start. "week": the weekly import, leaving out what this week's earlier
- * runs already fetched. "sunday": next week's offers, from the chains that publish them
- * early. Sunday belongs to the old week, so nothing counts as already fetched; ICA is left
- * out, since its page cannot tell next week's offers from this week's.
+ * runs already fetched. "next": a look for next week's offers, which some chains publish
+ * days ahead (see --next-week in scripts/import-deals.ts). ICA is left out, since its page
+ * cannot tell next week's offers from this week's.
  */
-export type ImportRun = "week" | "sunday";
+export type ImportRun = "week" | "next";
 
 const INPUTS: Record<ImportRun, Record<string, string>> = {
   week: { skip_fresh: "true" },
-  sunday: { skip_fresh: "false", ica: "false" },
+  next: { next_week: "true", ica: "false" },
 };
 
 /**

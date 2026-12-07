@@ -127,6 +127,67 @@ export async function pathsFetchedThisWeek(db: Db, chain: string): Promise<Set<s
 }
 
 /**
+ * When a chain's offers for next week were first stored, or null while none is: the day
+ * the chain published them is the day its stores had to be read again.
+ */
+export async function nextWeekFoundAt(db: Db, chain: string, today = stockholmDate()): Promise<Date | null> {
+  const next = nextWeek(today);
+  const [row] = await db
+    .select({ at: sql<Date | string | null>`min(${deals.scrapedAt})` })
+    .from(deals)
+    .where(and(eq(deals.chain, chain), gte(deals.validFrom, next.from), lte(deals.validFrom, next.to)));
+  return row?.at ? new Date(row.at) : null;
+}
+
+/** The page paths of a chain's stores whose offers have been fetched since `since`. */
+export async function pathsFetchedSince(db: Db, chain: string, since: Date): Promise<Set<string>> {
+  const rows = await db
+    .select({ path: stores.path })
+    .from(stores)
+    .where(and(eq(stores.chain, chain), gte(stores.offersAt, since)));
+  return new Set(rows.map((r) => r.path));
+}
+
+/** How many of a chain's stores are looked at for next week's offers before reading them all. */
+const PROBE_STORES = 3;
+/**
+ * For --next-week: which of a chain's stores to read, or null when next week's offers are
+ * not out yet. Until next week is found, a few stores read this week are read with `read`,
+ * which answers how many of a store's offers start next week; when one has any, every
+ * store not read since next week was found is to be read.
+ */
+export async function storesForNextWeek<S extends { path: string }>(
+  db: Db | null,
+  chain: string,
+  stores: S[],
+  read: (store: S) => Promise<number>,
+  { log = console.log, today = stockholmDate() }: { log?: (line: string) => void; today?: string } = {},
+): Promise<S[] | null> {
+  let since = db ? await nextWeekFoundAt(db, chain, today) : null;
+  if (!since) {
+    const fresh = db ? await pathsFetchedThisWeek(db, chain) : new Set<string>();
+    const probes = [...stores.filter((s) => fresh.has(s.path)), ...stores.filter((s) => !fresh.has(s.path))].slice(0, PROBE_STORES);
+    let found = false;
+    for (const store of probes) {
+      if ((await read(store)) > 0) {
+        found = true;
+        break;
+      }
+    }
+    if (!found) {
+      log(`${chain}: next week's offers are not out yet (${probes.length} stores looked at)`);
+      return null;
+    }
+    log(`${chain}: next week's offers are out, reading every store`);
+    // In a dry run nothing was stored, so there is no day to count from: every store is read.
+    since = db ? await nextWeekFoundAt(db, chain, today) : null;
+  }
+  const done = db && since ? await pathsFetchedSince(db, chain, since) : new Set<string>();
+  if (done.size > 0) log(`${chain}: ${done.size} stores already read since next week's offers came out, left out`);
+  return stores.filter((s) => !done.has(s.path));
+}
+
+/**
  * The offers in the given stores that run on the given day, and those that start next week
  * (see `weekOf`). Offers starting later this week wait for their day.
  */

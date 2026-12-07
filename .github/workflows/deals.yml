@@ -10,11 +10,13 @@ name: Weekly deals
 # runs did not, and does nothing when they got everything. A run started by hand
 # fetches everything, unless skip_fresh is ticked.
 #
-# Sunday 05:15 UTC it also starts a run for next week's offers, which some chains publish
-# early: everything but ICA, without skip_fresh (Sunday belongs to the old week). The
-# import keeps the offers still running on Sunday, and each chain's line in the log says
-# how many of its offers start next week. ICA is left out: its page has no start dates,
-# so next week's offers would pass for this week's.
+# Wednesday to Sunday 05:15 UTC it also starts a look for next week's offers, which some
+# chains publish days ahead (next_week, see --next-week in scripts/import-deals.ts): Willys,
+# Willys Hemma and Lidl are fetched each time; Hemköp and Coop look at a few stores, and
+# read them all only on the day next week turns up. The import keeps the offers still
+# running, and each chain's line in the log says how many of its offers start next week.
+# ICA is left out: its page has no start dates, so next week's offers would pass for this
+# week's.
 on:
   workflow_dispatch:
     inputs:
@@ -38,6 +40,10 @@ on:
         description: Leave out what was already fetched this week
         type: boolean
         default: false
+      next_week:
+        description: Look for next week's offers (Hemköp and Coop read every store only once they are out)
+        type: boolean
+        default: false
 
 jobs:
   chains:
@@ -58,7 +64,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       # One request per chain per week, ten seconds apart; Lidl is its front page and the week's
       # handful of offer pages. Remove a chain here if the store asks.
-      - run: pnpm deals:import Willys WillysHemma Lidl ${{ inputs.skip_fresh && '--skip-fresh' || '' }}
+      - run: pnpm deals:import Willys WillysHemma Lidl ${{ inputs.skip_fresh && '--skip-fresh' || '' }} ${{ inputs.next_week && '--next-week' || '' }}
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
 
@@ -84,7 +90,7 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm deals:import Hemköp ${{ inputs.skip_fresh && '--skip-fresh' || '' }}
+      - run: pnpm deals:import Hemköp ${{ inputs.skip_fresh && '--skip-fresh' || '' }} ${{ inputs.next_week && '--next-week' || '' }}
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
 
@@ -109,7 +115,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install --with-deps chromium
-      - run: pnpm deals:import ICA ${{ inputs.skip_fresh && '--skip-fresh' || '' }}
+      - run: pnpm deals:import ICA ${{ inputs.skip_fresh && '--skip-fresh' || '' }} ${{ inputs.next_week && '--next-week' || '' }}
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
 
@@ -134,6 +140,6 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install --with-deps chromium
-      - run: pnpm deals:import Coop ${{ inputs.skip_fresh && '--skip-fresh' || '' }}
+      - run: pnpm deals:import Coop ${{ inputs.skip_fresh && '--skip-fresh' || '' }} ${{ inputs.next_week && '--next-week' || '' }}
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}

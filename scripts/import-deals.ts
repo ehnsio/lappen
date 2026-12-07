@@ -19,6 +19,8 @@
  *   pnpm deals:import Willys ICA --skip-fresh   leave out what was already fetched this week
  *                                            (a chain, or an ICA, Coop or Hemköp store), so a
  *                                            second scheduled run only makes up what is missing
+ *   pnpm deals:import Willys Hemköp Coop --next-week
+ *                                            look for next week's offers: see below
  *
  * Willys and Hemköp: their robots.txt asks for visits between 04:00 and 08:45 UTC and ten
  * seconds between requests. The weekly workflow runs inside that window. This script makes
@@ -27,6 +29,15 @@
  *
  * ICA and Coop: each store has its own offers page, and the pages are opened in a browser
  * (`pnpm exec playwright install chromium` once), with a pause between stores.
+ *
+ * --next-week, run every morning from Wednesday to Sunday: some chains publish next week's
+ * offers days ahead, and nobody knows which day. A chain followed as a whole is fetched
+ * every time: it is a request or a few. Reading every Hemköp or Coop store takes from half
+ * an hour to two hours, so until next week has been found for the chain, only a few stores
+ * read this week are looked at. When one of them has next week's offers, every store is
+ * read, and the following mornings read only the stores not read since that day: a run
+ * that broke off is made up, and nothing is read twice. ICA is never read for next week:
+ * its page does not say when an offer starts.
  */
 import { readFile } from "node:fs/promises";
 import { config } from "dotenv";
@@ -43,6 +54,7 @@ import {
   pathsFetchedThisWeek,
   saveStore,
   stockholmDate,
+  storesForNextWeek,
   tallyUnmatched,
 } from "@/server/deals";
 
@@ -75,6 +87,7 @@ const targets = args
   });
 const dryRun = flags.has("--dry-run");
 const skipFresh = flags.has("--skip-fresh");
+const nextWeekRun = flags.has("--next-week");
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 async function getJson(url: string): Promise<unknown> {
@@ -156,7 +169,39 @@ async function importHemkop(db: Db | null, file?: string) {
   const only = flags.get("--only")?.split(",").filter(Boolean);
   if (only) stores = stores.filter((s) => only.includes(s.path));
   let leftOut = 0;
-  if (skipFresh && db) {
+
+  /** Reads one store's offers and stores them; answers how many start next week. */
+  const readStore = async (store: (typeof stores)[number], i: number, of: number): Promise<number> => {
+    await wait(CRAWL_DELAY_MS);
+    const offers = parseOffers("Hemköp", await getJson(hemkopOffersUrl(store.path)));
+    if (offers.length === 0) {
+      without++;
+      if (of <= 20) console.log(`  ${i + 1}/${of} ${store.name}: no offers this week`);
+      return 0;
+    }
+    const summary = await importDeals(db!, store.id, offers, { write: !dryRun, allowEmpty: true });
+    if (!dryRun) await saveStore(db!, store);
+    read++;
+    offersTotal += summary.offers;
+    nextWeekTotal += summary.nextWeek;
+    matched += summary.matched;
+    summary.unmatchedTitles.forEach((t) => unmatchedTitles.add(t));
+    if (of <= 20 || (i + 1) % 50 === 0) console.log(`  ${i + 1}/${of} ${store.name}: ${summary.offers} offers, ${summary.nextWeek} next week`);
+    return summary.nextWeek;
+  };
+
+  if (nextWeekRun) {
+    const probe = (store: (typeof stores)[number]) =>
+      readStore(store, 0, 1).catch((e) => {
+        failed++;
+        console.error(`  ${store.name} (${store.path}): ${e instanceof Error ? e.message.split("\n")[0] : e}`);
+        return 0;
+      });
+    const toRead = await storesForNextWeek(db, "Hemköp", stores, probe);
+    if (!toRead) return;
+    leftOut = stores.length - toRead.length;
+    stores = toRead;
+  } else if (skipFresh && db) {
     const fresh = await pathsFetchedThisWeek(db, "Hemköp");
     const before = stores.length;
     stores = stores.filter((s) => !fresh.has(s.path));
@@ -169,23 +214,9 @@ async function importHemkop(db: Db | null, file?: string) {
 
   let inARow = 0;
   for (const [i, store] of stores.entries()) {
-    await wait(CRAWL_DELAY_MS);
     try {
-      const offers = parseOffers("Hemköp", await getJson(hemkopOffersUrl(store.path)));
+      await readStore(store, i, stores.length);
       inARow = 0;
-      if (offers.length === 0) {
-        without++;
-        if (stores.length <= 20) console.log(`  ${i + 1}/${stores.length} ${store.name}: no offers this week`);
-        continue;
-      }
-      const summary = await importDeals(db!, store.id, offers, { write: !dryRun, allowEmpty: true });
-      if (!dryRun) await saveStore(db!, store);
-      read++;
-      offersTotal += summary.offers;
-      nextWeekTotal += summary.nextWeek;
-      matched += summary.matched;
-      summary.unmatchedTitles.forEach((t) => unmatchedTitles.add(t));
-      if (stores.length <= 20 || (i + 1) % 50 === 0) console.log(`  ${i + 1}/${stores.length} ${store.name}: ${summary.offers} offers`);
     } catch (e) {
       failed++;
       console.error(`  ${store.name} (${store.path}): ${e instanceof Error ? e.message.split("\n")[0] : e}`);
@@ -213,6 +244,10 @@ async function importHemkop(db: Db | null, file?: string) {
  * offers it had. `file` is the saved data of one page, for trying the parser.
  */
 async function importIca(db: Db | null, file?: string) {
+  if (nextWeekRun) {
+    console.log("ICA: not read for next week: its page does not say when an offer starts");
+    return;
+  }
   const today = stockholmDate();
   // ICA's page does not say when an offer starts (see parseIcaOffers): read on a Sunday,
   // next week's offers would pass for this week's. ICA is read from Monday.
@@ -338,7 +373,52 @@ async function importCoop(db: Db | null) {
     if (stores.length === 0) throw new Error("Coop: no stores in the store list");
     const only = flags.get("--only")?.split(",").filter(Boolean);
     if (only) stores = stores.filter((s) => only.some((o) => s.path.includes(`/${o}/`)));
-    if (skipFresh && db) {
+    /** Reads one store's offers and stores them; answers how many start next week. */
+    const readStore = async (store: (typeof stores)[number], i: number, of: number): Promise<number> => {
+      await wait(COOP_DELAY_MS);
+      const ledger = store.id.replace("coop-", "");
+      const asked = page
+        .waitForResponse((r) => isCoopOffers(r.url()) && r.url().includes(`/${ledger}?`), { timeout: COOP_OFFERS_WAIT_MS })
+        .catch(() => null);
+      const res = await page.goto(coopStoreUrl(store.path), { waitUntil: "domcontentloaded", timeout: 45_000 });
+      // Coop's list has a few entries whose page is gone: a store that is no more.
+      const gone = res?.status() === 404;
+      if (!res?.ok() && !gone) throw new Error(`HTTP ${res?.status()}`);
+      const answer = gone ? null : await asked;
+      if (answer && !answer.ok()) throw new Error(`offers: HTTP ${answer.status()}`);
+      const offers = answer ? parseCoopOffers(await answer.json()) : [];
+      // No offers this week, on a page that asks for none or gets an empty answer: nothing
+      // to store, and not a fault. What the store had before runs out by its own dates.
+      if (offers.length === 0) {
+        without++;
+        if (of <= 20) console.log(`  ${i + 1}/${of} ${store.name}, ${store.city ?? "?"}: ${gone ? "its page is gone" : "no offers this week"}`);
+        return 0;
+      }
+      const summary = await importDeals(db!, store.id, offers, { write: !dryRun, allowEmpty: true });
+      if (!dryRun) await saveStore(db!, store);
+      read++;
+      offersTotal += summary.offers;
+      nextWeekTotal += summary.nextWeek;
+      matched += summary.matched;
+      summary.unmatchedTitles.forEach((t) => unmatchedTitles.add(t));
+      if (of <= 20 || (i + 1) % 50 === 0) {
+        console.log(`  ${i + 1}/${of} ${store.name}, ${store.city ?? "?"}: ${summary.offers} offers, ${summary.nextWeek} next week`);
+      }
+      return summary.nextWeek;
+    };
+
+    if (nextWeekRun) {
+      const probe = (store: (typeof stores)[number]) =>
+        readStore(store, 0, 1).catch((e) => {
+          failed++;
+          console.error(`  ${store.path}: ${e instanceof Error ? e.message.split("\n")[0] : e}`);
+          return 0;
+        });
+      const found = await storesForNextWeek(db, "Coop", stores, probe);
+      if (!found) return;
+      leftOut = stores.length - found.length;
+      stores = found;
+    } else if (skipFresh && db) {
       const fresh = await pathsFetchedThisWeek(db, "Coop");
       const before = stores.length;
       stores = stores.filter((s) => !fresh.has(s.path));
@@ -352,39 +432,9 @@ async function importCoop(db: Db | null) {
 
     let inARow = 0;
     for (const [i, store] of stores.entries()) {
-      await wait(COOP_DELAY_MS);
       try {
-        const ledger = store.id.replace("coop-", "");
-        const asked = page
-          .waitForResponse((r) => isCoopOffers(r.url()) && r.url().includes(`/${ledger}?`), { timeout: COOP_OFFERS_WAIT_MS })
-          .catch(() => null);
-        const res = await page.goto(coopStoreUrl(store.path), { waitUntil: "domcontentloaded", timeout: 45_000 });
-        // Coop's list has a few entries whose page is gone: a store that is no more.
-        const gone = res?.status() === 404;
-        if (!res?.ok() && !gone) throw new Error(`HTTP ${res?.status()}`);
-        const answer = gone ? null : await asked;
+        await readStore(store, i, stores.length);
         inARow = 0;
-        if (answer && !answer.ok()) throw new Error(`offers: HTTP ${answer.status()}`);
-        const offers = answer ? parseCoopOffers(await answer.json()) : [];
-        // No offers this week, on a page that asks for none or gets an empty answer: nothing
-        // to store, and not a fault. What the store had before runs out by its own dates.
-        if (offers.length === 0) {
-          without++;
-          if (stores.length <= 20) {
-            console.log(`  ${i + 1}/${stores.length} ${store.name}, ${store.city ?? "?"}: ${gone ? "its page is gone" : "no offers this week"}`);
-          }
-          continue;
-        }
-        const summary = await importDeals(db!, store.id, offers, { write: !dryRun, allowEmpty: true });
-        if (!dryRun) await saveStore(db!, store);
-        read++;
-        offersTotal += summary.offers;
-        nextWeekTotal += summary.nextWeek;
-        matched += summary.matched;
-        summary.unmatchedTitles.forEach((t) => unmatchedTitles.add(t));
-        if (stores.length <= 20 || (i + 1) % 50 === 0) {
-          console.log(`  ${i + 1}/${stores.length} ${store.name}, ${store.city ?? "?"}: ${summary.offers} offers`);
-        }
       } catch (e) {
         failed++;
         console.error(`  ${store.path}: ${e instanceof Error ? e.message.split("\n")[0] : e}`);
